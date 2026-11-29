@@ -7459,9 +7459,9 @@ if (isMingImageModel(options.model)) {
   if (options.transparentBackground) options.outputFormat ??= 'png';
   if (!cliSet.width && !widthFromConfig && !widthFromPrompt) options.width = 1024;
   if (!cliSet.height && !heightFromConfig && !heightFromPrompt) options.height = 1024;
-  if ([options.width, options.height].some(side => side < 512 || side > 2048 || side % 16)
+  if ([options.width, options.height].some(side => side < 512 || side > 1536 || side % 16)
     || options.width * options.height > 1_048_576) {
-    fatalCliError('Ming dimensions must be 512–2048 per side, in multiples of 16, and at most 1,048,576 pixels.');
+    fatalCliError('Ming dimensions must be 512–1536 per side, in multiples of 16, and at most 1,048,576 pixels.');
   }
   const defaults = getSharedModelDefaults(options.model);
   for (const field of ['steps', 'guidance', 'sampler', 'scheduler']) {

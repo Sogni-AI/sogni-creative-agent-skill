@@ -505,6 +505,7 @@ test('Ming requests keep the artist prompt and only request alpha explicitly', (
   assert.equal(batch.state.lastImageProject.numberOfMedia, 2);
   expectCliError(['-m', 'ming-image-design', '--transparent', '--format', 'jpeg', 'A sticker'], 'needs PNG or WebP');
   expectCliError(['-m', 'z-turbo', '--transparent', 'A sticker'], 'only available for Ming');
+  expectCliError(['-m', 'ming-image-design', '--width', '2048', '--height', '512', 'A label'], '512–1536');
   expectCliError(['-m', 'ming-image-design', '--width', '2048', '--height', '2048', 'A sticker'], '1,048,576');
 });
 

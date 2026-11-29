@@ -108,6 +108,8 @@ import {
   normalizeGptImageQuality,
   getGptImageRequestOptions,
   gptImageGifDimensions,
+  isMingImageModel,
+  MING_IMAGE_MODEL_ID,
   isGptImageModel,
   isKreaIdentityEditModel,
   // Seedream 5.0 Pro Uncensored and Seedream 5.5 Uncensored: external-API image
@@ -2447,6 +2449,7 @@ function imageOptionsFromCli() {
     }
     if (value !== 1) rope[name] = value;
   }
+  if (options.transparentBackground && isMingImageModel(options.model)) return { transparentBackground: true };
   if (Object.keys(rope).length) return rope;
   if (!isGptImage2ModelSelection(options.model)) return {};
   return {
@@ -4737,6 +4740,8 @@ for (let i = 0; i < args.length; i++) {
     i++;
     options.guidance = parseNumberValue(raw, arg);
     cliSet.guidance = true;
+  } else if (arg === '--transparent') {
+    options.transparentBackground = true;
   } else if (arg === '--moss-rope-scale-x' || arg === '--moss-rope-scale-y') {
     const raw = requireFlagValue(args, i, arg);
     i++;
@@ -6053,6 +6058,7 @@ General:
                         including --result --wait and -q runs
   --steps <num>         Override steps (model-dependent)
   --guidance <num>      Override guidance (model-dependent)
+  --transparent         Ming Image 0.2 Design only. Render a transparent PNG or WebP.
   --moss-rope-scale-x <num>  MOSS horizontal composition scale (0–100; neutral 1)
   --moss-rope-scale-y <num>  MOSS vertical composition scale (0–100; neutral 1)
   --token-type <type>   Token type: spark|sogni|auto (default: spark, auto retries with alternate)
@@ -6161,6 +6167,7 @@ Image Models:
                                      5.0 Pro. Same likeness agreement (error 4103 until accepted). Premium Spark only.
   flux3_image_klein_sd_int8_convrot  FLUX 3 Image Klein: text-to-image, image-to-image, edits (up to 10 context images)
   krea2_turbo_fp8_scaled          Krea 2 Turbo text-to-image
+  ming-image-design               Ming Image 0.2 Design (12 steps, text-to-image, optional transparency)
   moss_image_sft_int8_convrot     MOSS-Image SFT text-to-image (50 steps, no reference editing)
   moss_image_sft_dmd8_int8_convrot MOSS-Image 8-Step text-to-image (CFG 1, Personal LoRAs)
   dark_beast_krea2_fp8            Dark Beast Krea 2 text-to-image
@@ -7436,6 +7443,33 @@ if (options.music) {
   }
 } else {
   options.model = options.model || openclawConfig?.defaultImageModel || 'z_image_turbo_bf16';
+}
+
+if (options.transparentBackground && !isMingImageModel(options.model)) {
+  fatalCliError('Transparent background is only available for Ming Image 0.2 Design');
+}
+if (isMingImageModel(options.model)) {
+  options.model = MING_IMAGE_MODEL_ID;
+  if (options.contextImages.length || options.refImage || options.loras.length || options.loraStrengths.length) {
+    fatalCliError('Ming Image 0.2 Design accepts text only and does not support LoRAs.');
+  }
+  if (options.transparentBackground && options.outputFormat === 'jpg') {
+    fatalCliError('Transparent background needs PNG or WebP output');
+  }
+  if (options.transparentBackground) options.outputFormat ??= 'png';
+  if (!cliSet.width && !widthFromConfig && !widthFromPrompt) options.width = 1024;
+  if (!cliSet.height && !heightFromConfig && !heightFromPrompt) options.height = 1024;
+  if ([options.width, options.height].some(side => side < 512 || side > 2048 || side % 16)
+    || options.width * options.height > 1_048_576) {
+    fatalCliError('Ming dimensions must be 512–2048 per side, in multiples of 16, and at most 1,048,576 pixels.');
+  }
+  const defaults = getSharedModelDefaults(options.model);
+  for (const field of ['steps', 'guidance', 'sampler', 'scheduler']) {
+    if (cliSet[field] && options[field] !== defaults[field]) {
+      fatalCliError(`Ming Image 0.2 Design requires ${field} ${defaults[field]}.`);
+    }
+    options[field] = defaults[field];
+  }
 }
 
 if (!options.video && !options.music && isGptImage2ModelSelection(options.model)) {
@@ -17923,7 +17957,7 @@ async function main() {
           ? expandPromptVariation(options.prompt, vi)
           : options.prompt;
         // Sanitize batch prompts to prevent grid/collage artifacts
-        if (imagesPerCall > 1) expandedPrompt = sanitizeBatchPrompt(expandedPrompt);
+        if (imagesPerCall > 1 && !isMingImageModel(options.model)) expandedPrompt = sanitizeBatchPrompt(expandedPrompt);
         if (useVariations) {
           log(`Variation ${vi + 1}/${variationCount}: "${expandedPrompt}"`);
         }
@@ -17931,7 +17965,7 @@ async function main() {
         const projectConfig = {
           modelId: options.model,
           positivePrompt: expandedPrompt,
-          negativePrompt: '',
+          ...(isMingImageModel(options.model) ? {} : { negativePrompt: '' }),
           stylePrompt: '',
           numberOfMedia: imagesPerCall,
           tokenType: options.tokenType || 'spark',

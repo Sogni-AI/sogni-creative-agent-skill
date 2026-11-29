@@ -98,6 +98,7 @@ dimensions. "high quality" / "best quality" / "pro" → `-Q pro`; quick drafts �
 | `qwen_image_2512_fp8_lightning` | Variable | Qwen Image 2512 Lightning |
 | `flux3_image_klein_sd_int8_convrot` | Variable | FLUX 3 Image Klein (Black Forest Labs): text-to-image, image-to-image, and edits from up to 10 optional context images; the edit model for type and graphic design, and the `-c` default for 3-10 references |
 | `krea2_turbo_fp8_scaled` | Fast | Krea 2 Turbo text-to-image, fast high-quality generations with strong prompt adherence |
+| `ming-image-design` (`ming_image_02_design_int8_convrot`) | 12 steps | Posters, labels and product shots. Use `--transparent` for cutout PNGs or WebPs. Default 1024×1024. |
 | `moss_image_sft_int8_convrot` | Full-step | Uncensored MOSS-Image SFT text-to-image with compatible Personal LoRAs; natural-language captions, tags and experimental JSON layouts; 50 steps, CFG 3, Euler / sgm_uniform |
 | `moss_image_sft_dmd8_int8_convrot` | 8-step | Uncensored MOSS-Image with the built-in DMD adapter; CFG 1, Euler / sgm_uniform; compatible Personal LoRAs |
 | `dark_beast_krea2_fp8` | Fast | Dark Beast Krea 2 community text-to-image fine-tune |

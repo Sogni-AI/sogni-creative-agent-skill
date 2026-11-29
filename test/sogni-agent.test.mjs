@@ -487,6 +487,22 @@ test('default image generation uses 512x512 and prompt', () => {
   assert.equal(state.lastImageProject.sizePreset, 'custom');
 });
 
+test('Ming requests keep the artist prompt and only request alpha explicitly', () => {
+  for (const [flags, expected] of [[[], undefined], [['--transparent'], 'png'], [['--transparent', '--format', 'webp'], 'webp']]) {
+    const { exitCode, state, stderr } = runCli(['-m', 'ming-image-design', ...flags, 'A sticker']);
+    assert.equal(exitCode, 0, stderr);
+    const project = state.lastImageProject;
+    assert.equal(project.modelId, 'ming_image_02_design_int8_convrot');
+    assert.equal(project.positivePrompt, 'A sticker');
+    assert.deepEqual([project.width, project.height, project.steps, project.guidance], [1024, 1024, 12, 1]);
+    assert.equal(project.transparentBackground, expected ? true : undefined);
+    assert.equal(project.outputFormat, expected);
+  }
+  expectCliError(['-m', 'ming-image-design', '--transparent', '--format', 'jpeg', 'A sticker'], 'needs PNG or WebP');
+  expectCliError(['-m', 'z-turbo', '--transparent', 'A sticker'], 'only available for Ming');
+  expectCliError(['-m', 'ming-image-design', '--width', '2048', '--height', '2048', 'A sticker'], '1,048,576');
+});
+
 test('MOSS composition scales reach image projects and preserve zero', () => {
   const { exitCode, state, stderr } = runCli([
     '-m', 'moss_image_sft_int8_convrot', '--moss-rope-scale-x', '0.5',

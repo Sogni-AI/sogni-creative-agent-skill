@@ -498,6 +498,11 @@ test('Ming requests keep the artist prompt and only request alpha explicitly', (
     assert.equal(project.transparentBackground, expected ? true : undefined);
     assert.equal(project.outputFormat, expected);
   }
+  const copy = 'Print the label "{size|fit}" on each shipping box';
+  const batch = runCli(['-m', 'ming-image-design', '--count', '2', copy]);
+  assert.equal(batch.exitCode, 0, batch.stderr);
+  assert.equal(batch.state.lastImageProject.positivePrompt, copy);
+  assert.equal(batch.state.lastImageProject.numberOfMedia, 2);
   expectCliError(['-m', 'ming-image-design', '--transparent', '--format', 'jpeg', 'A sticker'], 'needs PNG or WebP');
   expectCliError(['-m', 'z-turbo', '--transparent', 'A sticker'], 'only available for Ming');
   expectCliError(['-m', 'ming-image-design', '--width', '2048', '--height', '2048', 'A sticker'], '1,048,576');

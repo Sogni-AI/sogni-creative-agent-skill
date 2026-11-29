@@ -17943,7 +17943,8 @@ async function main() {
             : 'medium'
         : null;
 
-      const useVariations = options.count > 1 && hasPromptVariations(options.prompt);
+      const isMing = isMingImageModel(options.model);
+      const useVariations = !isMing && options.count > 1 && hasPromptVariations(options.prompt);
       if (useVariations && options.quote) {
         throw quoteUnavailableError('Sogni has no quote for this request: a prompt with variations submits one project per variation.', {
           hint: 'Quote one variation with --count 1.'
@@ -17957,7 +17958,7 @@ async function main() {
           ? expandPromptVariation(options.prompt, vi)
           : options.prompt;
         // Sanitize batch prompts to prevent grid/collage artifacts
-        if (imagesPerCall > 1 && !isMingImageModel(options.model)) expandedPrompt = sanitizeBatchPrompt(expandedPrompt);
+        if (imagesPerCall > 1 && !isMing) expandedPrompt = sanitizeBatchPrompt(expandedPrompt);
         if (useVariations) {
           log(`Variation ${vi + 1}/${variationCount}: "${expandedPrompt}"`);
         }
@@ -17965,7 +17966,7 @@ async function main() {
         const projectConfig = {
           modelId: options.model,
           positivePrompt: expandedPrompt,
-          ...(isMingImageModel(options.model) ? {} : { negativePrompt: '' }),
+          ...(isMing ? {} : { negativePrompt: '' }),
           stylePrompt: '',
           numberOfMedia: imagesPerCall,
           tokenType: options.tokenType || 'spark',

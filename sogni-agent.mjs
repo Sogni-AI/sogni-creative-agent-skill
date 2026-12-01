@@ -6214,7 +6214,8 @@ Seedance Video Model Selectors:
                                      --ref/--ref-end, up to 30 image / 10 video / 10 audio refs (50 total)
   seedance2-5-ia2v                  Seedance 2.5 image+audio-to-video
   seedance2-5-v2v                   Seedance 2.5 video-to-video, editing, and extension, no ControlNet
-  seedance2-5-flash-uncensored      Seedance 2.5 Flash with the shared likeness agreement. Uses Flash limits and a premium rate.
+  seedance2-5-flash                 Seedance 2.5 Flash with provider moderation: 4-30s clips at 480p/720p, native audio
+  seedance2-5-flash-uncensored      Seedance 2.5 Flash Uncensored, with the shared likeness agreement. Uses Flash limits and a premium rate.
   seedance2-5-uncensored            Seedance 2.5 Uncensored (also "Seedance Uncensored", "Seedance Spicy",
                                      seedance-2-5-uncensored): every Seedance 2.5 mode, limit, and option above.
                                      Use it only when asked for. Each account first accepts a one-time

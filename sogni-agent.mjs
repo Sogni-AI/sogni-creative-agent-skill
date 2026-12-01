@@ -5937,7 +5937,8 @@ Video Options:
   --audio-duration <sec> Duration slice from --ref-audio (not MiniMax H3 FastH3 audio-to-video)
   --reference-audio-identity <path>  Voice identity clip for LTX native audio
   --voice-persona <name>  Use saved persona voice clip as LTX voice identity
-  --ref-video <path|url> Video reference. Repeatable on Seedance and H3 r2v (up to 3 total);
+  --ref-video <path|url> Video reference. Repeatable on Seedance and H3 r2v (up to 3 on Seedance 2.0
+                         and H3, 5 on 2.5 Flash, 10 on 2.5);
                          first entry is the primary, extras must be HTTPS URLs in CLI
                          direct-gen for Seedance. On LTX/WAN: single primary for animate/v2v.
   --generate-audio, --no-generate-audio  Keep/strip H3 audio; enable/disable Wan 3 and Seedance native audio

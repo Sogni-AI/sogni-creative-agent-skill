@@ -15520,9 +15520,6 @@ async function buildVideoEstimateParams({ tokenType, steps }) {
 
 async function ensureSufficientVideoBalance(client, log) {
   if (!options.video || options.estimateVideoCost || options.quote) return;
-  // Wan 3.0 Enhanced launch credits live in the server-side model ledger and
-  // cannot be inferred from wallet balance. Let the socket apply credit first,
-  // then enforce PAYG balance for any remainder.
   // Sogni Unlimited bills covered video jobs to the subscription, so a low
   // token balance must not block them client-side. Vendor models
   // (Seedance/HappyHorse) always bill Premium Spark and keep the check, as
@@ -15569,10 +15566,13 @@ async function ensureSufficientVideoBalance(client, log) {
     }
     return;
   }
+  // Wan 3.0 Enhanced launch credits live in the server-side model ledger and
+  // cannot be inferred from wallet balance. Only the signed-in account quote
+  // includes them; without one, let the socket apply credit and enforce PAYG
+  // balance for any remainder. A preflight quote never becomes a Spark ceiling:
+  // only an explicit --max-project-spark binds the submission.
+  if (!estimate.accountPrice && isWan3EnhancedModelLocal(options.model)) return;
   const required = parseCostEstimate(estimate.accountPrice ?? estimate, tokenType);
-  if (estimate.accountPrice && tokenType === 'spark' && options.maxProjectSpark === undefined) {
-    options.maxProjectSpark = estimate.accountPrice.spark;
-  }
   if (Number.isFinite(required) && available < required) {
     throw buildBalanceError(
       `Insufficient ${tokenLabel} balance for video render (need ~${formatTokenValue(required)}, ` +

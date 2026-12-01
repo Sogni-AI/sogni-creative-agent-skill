@@ -783,6 +783,7 @@ here.
 | `seedance2-fast`, `seedance2-fast-t2v` | `seedance-2-0-fast` |
 | `seedance2-5`, `seedance2-5-t2v`, `seedance2-5-ia2v`, `seedance2-5-v2v` | `seedance-2-5` (suffix picks the workflow) |
 | `seedance2-5-uncensored`, `seedance2-5-uncensored-t2v`, `seedance2-5-uncensored-ia2v`, `seedance2-5-uncensored-v2v`, `seedance-uncensored`, `seedance-spicy` | `seedance-2-5-uncensored` (Seedance 2.5 Uncensored; never `seedance-2-5`) |
+| `seedance2-5-flash`, `seedance2-5-flash-t2v`, `seedance2-5-flash-ia2v`, `seedance2-5-flash-v2v` | `seedance-2-5-flash` (Seedance 2.5 Flash with provider moderation) |
 | `seedance2-5-flash-uncensored`, `seedance2-5-flash-uncensored-t2v`, `seedance2-5-flash-uncensored-ia2v`, `seedance2-5-flash-uncensored-v2v` | `seedance-2-5-flash-uncensored` (Seedance 2.5 Flash Uncensored; never `seedance-2-5-flash`) |
 
 ### Default image-to-video routing

@@ -5882,7 +5882,7 @@ Photobooth (Face Transfer):
   --decompose-image <image>    Split one original file or URL into editable PNGs; -o selects a new directory
   --layers N                  Number of layers (default 6)
   --layer-list <file>         JSON parts with description, optional name and box, front to back
-  --layer-mode <mode>         general, boxes, or rigging (without a list, save a plan for review)
+  --layer-mode <mode>         Use a mode offered by the model on the selected network
   --boxes <file>              JSON part list or xyxy boxes paired with --layer-list (0–999)
   --bucket <size>             1024 (default) or 512 (draft); --quote prices one layer set
   --remove-background <image>  BiRefNet transparent PNG; --matte returns soft mask

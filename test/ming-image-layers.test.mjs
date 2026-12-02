@@ -15,7 +15,9 @@ async function setup(t) {
   const job = { id: 'j', layerSet: { primaryRole: 'composite', width: 4, height: 4,
     layers: pngs.slice(1).map((_, i) => ({ index: i + 1, zIndex: 6 - i })) },
     getResultData: async () => new Blob([pngs[0]]), getLayerUrl: async z => String(z) };
-  const sdk = { projects: { planLayers: async args => { calls.push(['plan', args]); return { layers: [{ description: 'Head' }] }; },
+  const sdk = { projects: { getModelOptions: async () => ({ mingLayerModes: ['general', 'boxes'],
+    mingLayerCounts: { 512: [3, 4, 5, 6, 7, 8], 1024: [3, 4, 5, 6, 7, 8] } }),
+    planLayers: async args => { calls.push(['plan', args]); return { layers: [{ description: 'Head' }] }; },
     estimateCost: async args => { calls.push(['quote', args]); return { spark: '1.23' }; },
     create: async args => { calls.push(['create', args]); return { id: 'p', jobs: [job], waitForCompletion: async () => {} }; } },
     mediaEncryption: { fetchDecrypted: async z => new Blob([pngs[7 - Number(z)]]) } };
@@ -37,7 +39,14 @@ test('default and draft quotes carry the exact requested settings without dispat
 
 test('rigging saves only the editable plan', async t => {
   const { args, calls } = await setup(t);
+  args.mingLayers = await readLayerOptions({ layers: '7' });
+  await assert.rejects(runLayerDecomposition(args), /Count-only/);
   args.mingLayers = await readLayerOptions({ 'layer-mode': 'rigging' });
+  await assert.rejects(runLayerDecomposition(args), /Available modes: general, boxes/);
+  const caps = { mingLayerModes: ['rigging'], mingLayerCounts: { 1024: [6] } };
+  args.sdk.projects.getModelOptions = async () => caps;
+  await assert.rejects(runLayerDecomposition(args), /planning is unavailable/);
+  caps.mingLayerPlan = true;
   const result = await runLayerDecomposition(args);
   assert.deepEqual(calls.map(c => c[0]), ['plan']);
   assert.deepEqual(JSON.parse(await readFile(result.path)), [{ description: 'Head' }]);

@@ -185,6 +185,7 @@ function makeSdkProjects(appId) {
     return estimateResponse();
   };
   projects.getModelOptions = async (modelId) => {
+    if (modelId === 'ming_image_02_design_layer_int8_convrot') return { mingLayerModes: ['general', 'boxes'], mingLayerCounts: { 512: [3, 4, 5, 6, 7, 8], 1024: [3, 4, 5, 6, 7, 8] } };
     const steps = envJson('SOGNI_AGENT_TEST_MODEL_STEPS_JSON') ?? {};
     return { steps: { default: steps[modelId] ?? 8 } };
   };

@@ -36,4 +36,4 @@ Edit, restore, restyle, refine, upscale, or change the camera angle of an existi
 - For source-preserving style edits such as "anime version of this image", "keep everything the same", or requests that preserve pose, clothing, background, framing, or composition, use image editing with the provided image as context. Do not switch to photobooth/face-transfer just because the user asks to preserve the face.
 - Photobooth/face-transfer is for generating a new portrait from a face reference. It is not full-image editing and may change pose, clothing, background, framing, and composition.
 
-Split one original with `sogni-agent --decompose-image FILE --layers 6 --quote`. Use 1024 by default or `--bucket 512` for a draft. Rigging plans, ordered part lists, boxes and PNG export are documented in references/models.md.
+Split one original with `sogni-agent --decompose-image FILE --layers 6 --quote`. Use 1024 by default or `--bucket 512` for a draft. Ordered part lists, boxes and PNG export are documented in references/models.md.

@@ -12,7 +12,7 @@ export async function readLayerOptions(values, expand = value => value) {
   }
   const mode = values['layer-mode'] ?? (values.boxes ? 'boxes' : 'general');
   const bucket = Number(values.bucket ?? 1024);
-  if (!['general', 'boxes', 'rigging'].includes(mode) || ![512, 1024].includes(bucket)) throw new Error('Invalid layer mode or bucket');
+  if (![512, 1024].includes(bucket)) throw new Error('Invalid layer bucket');
   let layers = values['layer-list'] ? await readList(values['layer-list']) : undefined;
   if (values.boxes) {
     if (mode !== 'boxes') throw new Error('--boxes requires boxes mode');
@@ -37,8 +37,14 @@ async function newDirectory(path) {
 }
 
 export async function runLayerDecomposition({ sdk, source, mingLayers, directory, quoteOnly, settings, log }) {
-  if (typeof sdk?.projects?.planLayers !== 'function') throw new Error('Install the SDK release with Ming layer support.');
+  const options = await sdk.projects.getModelOptions(MING_LAYER_MODEL_ID);
+  const modes = options.mingLayerModes ?? [];
+  if (!modes.includes(mingLayers.mode)) throw new Error(`Layer mode unavailable. Available modes: ${modes.join(', ') || 'none'}.`);
+  const count = mingLayers.layers?.length ?? mingLayers.layerCount ?? 6;
+  if (!mingLayers.layers && count > 6) throw new Error('Count-only requests support up to 6 layers. Supply --layer-list for more.');
+  if (!options.mingLayerCounts?.[mingLayers.bucket]?.includes(count)) throw new Error('This layer count is unavailable at the selected resolution.');
   if (mingLayers.mode === 'rigging' && !mingLayers.layers) {
+    if (options.mingLayerPlan !== true) throw new Error('Layer planning is unavailable.');
     const { format } = await sharp(source).metadata();
     if (!['png', 'jpeg', 'webp'].includes(format)) throw new Error('Use a PNG, JPEG or WebP original to plan parts');
     const plan = await sdk.projects.planLayers({ source_image_url: `data:image/${format};base64,${source.toString('base64')}`,

@@ -36,19 +36,29 @@ async function newDirectory(path) {
   return resolve(path);
 }
 
-export async function runLayerDecomposition({ sdk, source, mingLayers, directory, quoteOnly, settings, log }) {
+export async function runLayerDecomposition({ sdk, source, mingLayers, directory, quoteOnly, showOptions, planOnly, settings, log }) {
   const options = await sdk.projects.getModelOptions(MING_LAYER_MODEL_ID);
   const modes = options.mingLayerModes ?? [];
+  const counts = options.mingLayerCounts?.[mingLayers.bucket] ?? [];
+  const maxCountOnly = 6;
+  if (showOptions) {
+    const countOnly = counts.filter(count => count <= maxCountOnly);
+    const planModes = options.mingLayerPlan === true ? modes.filter(mode => mode !== 'boxes') : [];
+    const message = [`Modes: ${modes.join(', ') || 'none'}`, `Count only: ${countOnly.join(', ') || 'none'}`, `Ordered list: ${counts.join(', ') || 'none'}`];
+    if (planModes.length) message.push(`Plan layers: --plan-layers with --layer-mode ${planModes.join(' or ')}`);
+    return { success: true, modes, countOnly, counts, ...(planModes.length && { planModes }), message: message.join('\n') };
+  }
   if (!modes.includes(mingLayers.mode)) throw new Error(`Layer mode unavailable. Available modes: ${modes.join(', ') || 'none'}.`);
   const count = mingLayers.layers?.length ?? mingLayers.layerCount ?? 6;
-  if (!mingLayers.layers && count > 6) throw new Error('Count-only requests support up to 6 layers. Supply --layer-list for more.');
-  if (!options.mingLayerCounts?.[mingLayers.bucket]?.includes(count)) throw new Error('This layer count is unavailable at the selected resolution.');
-  if (mingLayers.mode === 'rigging' && !mingLayers.layers) {
+  if (!mingLayers.layers && count > maxCountOnly) throw new Error(`Count-only requests support up to ${maxCountOnly} layers. Supply --layer-list for more.`);
+  if (!counts.includes(count)) throw new Error('This layer count is unavailable at the selected resolution.');
+  if (planOnly || (mingLayers.mode === 'rigging' && !mingLayers.layers)) {
+    if (mingLayers.layers || mingLayers.mode === 'boxes') throw new Error('Plan layers with a count and an original image.');
     if (options.mingLayerPlan !== true) throw new Error('Layer planning is unavailable.');
     const { format } = await sharp(source).metadata();
     if (!['png', 'jpeg', 'webp'].includes(format)) throw new Error('Use a PNG, JPEG or WebP original to plan parts');
     const plan = await sdk.projects.planLayers({ source_image_url: `data:image/${format};base64,${source.toString('base64')}`,
-      mode: 'rigging', ...(mingLayers.layerCount !== undefined && { layerCount: mingLayers.layerCount }) });
+      mode: mingLayers.mode, ...(mingLayers.layerCount !== undefined && { layerCount: mingLayers.layerCount }) });
     const path = join(await newDirectory(directory), 'planned-layers.json');
     await writeFile(path, JSON.stringify(plan.layers, null, 2) + '\n');
     return { success: true, path, message: `Review ${path}, then pass it with --layer-list to quote or render.` };

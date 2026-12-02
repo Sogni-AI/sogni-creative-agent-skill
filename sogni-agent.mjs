@@ -5099,6 +5099,8 @@ for (let i = 0; i < args.length; i++) {
   } else if (arg === '--decompose-image') {
     if (options.decomposeImage) fatalCliError('--decompose-image takes one source.', { code: 'INVALID_ARGUMENT' });
     options.decomposeImage = expandHomePath(requireFlagValue(args, i++, arg));
+  } else if (arg === '--layer-options' || arg === '--plan-layers') {
+    options.layerOptions[arg.slice(2)] = true;
   } else if (arg === '--layers' || arg === '--layer-list' || arg === '--layer-mode' || arg === '--boxes' || arg === '--bucket') {
     options.layerOptions[arg.slice(2)] = requireFlagValue(args, i++, arg);
   } else if (arg === '--segment') {
@@ -5882,7 +5884,8 @@ Photobooth (Face Transfer):
   --decompose-image <image>    Split one original file or URL into editable PNGs; -o selects a new directory
   --layers N                  Number of layers (default 6)
   --layer-list <file>         JSON parts with description, optional name and box, front to back
-  --layer-mode <mode>         Use a mode offered by the model on the selected network
+  --layer-options             Show the available layer modes, counts and actions
+  --layer-mode <mode>         Select a mode from --layer-options
   --boxes <file>              JSON part list or xyxy boxes paired with --layer-list (0–999)
   --bucket <size>             1024 (default) or 512 (draft); --quote prices one layer set
   --remove-background <image>  BiRefNet transparent PNG; --matte returns soft mask
@@ -16721,7 +16724,8 @@ async function main() {
 
     if (layerOptions) {
       const result = await runLayerDecomposition({
-        sdk: sdkClientOf(client), source: await fetchMediaBuffer(options.decomposeImage), mingLayers: layerOptions,
+        sdk: sdkClientOf(client), source: options.layerOptions['layer-options'] ? undefined : await fetchMediaBuffer(options.decomposeImage),
+        mingLayers: layerOptions, showOptions: options.layerOptions['layer-options'], planOnly: options.layerOptions['plan-layers'],
         directory: options.output, quoteOnly: options.quote, log,
         settings: withBillingMode({ modelId: MING_LAYER_MODEL_ID, tokenType: options.tokenType || 'spark',
           disableNSFWFilter: options.noFilter === true }),

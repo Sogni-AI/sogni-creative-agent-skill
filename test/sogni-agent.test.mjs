@@ -12540,6 +12540,13 @@ test('a result download retries transient DNS lookup failures instead of failing
 test('decomposition command quotes a list and refuses unadvertised modes and count-only overflow', () => {
   const directory = makeTempHome('sogni-layers-');
   const input = ['--decompose-image', SCREENSHOT_FIXTURE, '--no-update-check', '--json'];
+  const offered = runCli([...input, '--layer-options']);
+  assert.equal(offered.exitCode, 0, offered.stderr);
+  const available = JSON.parse(offered.stdout);
+  assert.deepEqual(available.modes, ['general', 'boxes']);
+  assert.deepEqual(available.countOnly, [3, 4, 5, 6]);
+  assert.deepEqual(available.counts, [3, 4, 5, 6, 7, 8]);
+  assert.doesNotMatch(offered.stdout, /--plan-layers|rigging/);
   const hidden = runCli([...input, '--layer-mode', 'rigging']);
   assert.notEqual(hidden.exitCode, 0);
   assert.match(hidden.stderr + hidden.stdout, /Available modes: general, boxes/);

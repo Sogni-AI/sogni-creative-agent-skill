@@ -52,6 +52,20 @@ test('rigging saves only the editable plan', async t => {
   assert.deepEqual(JSON.parse(await readFile(result.path)), [{ description: 'Head' }]);
 });
 
+test('the CLI advertises and runs general planning only when the catalog enables it', async t => {
+  const { args, calls } = await setup(t);
+  const caps = { mingLayerModes: ['general', 'boxes'], mingLayerCounts: { 1024: [3, 4, 5, 6, 7, 8] } };
+  args.sdk.projects.getModelOptions = async () => caps;
+  await assert.rejects(runLayerDecomposition({ ...args, planOnly: true }), /planning is unavailable/);
+  caps.mingLayerPlan = true;
+  const offered = await runLayerDecomposition({ ...args, showOptions: true });
+  assert.deepEqual(offered.planModes, ['general']);
+  assert.match(offered.message, /Plan layers: --plan-layers/);
+  assert.deepEqual(calls, []);
+  await runLayerDecomposition({ ...args, planOnly: true });
+  assert.deepEqual(calls.map(([action, options]) => [action, options.mode]), [['plan', 'general']]);
+});
+
 test('one job exports seven distinct original RGBA PNGs in manifest order', async t => {
   const { args, calls, pngs } = await setup(t);
   const { manifest } = await runLayerDecomposition(args);

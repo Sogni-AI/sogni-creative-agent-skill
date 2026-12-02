@@ -12546,7 +12546,7 @@ test('decomposition command plans rigging parts, requests a draft quote and refu
   assert.equal(plan.state.lastEstimateImageCost, null);
   const file = join(directory, 'planned-layers.json');
   assert.equal(JSON.parse(readFileSync(file)).length, 2);
-  const quote = runCli([...input, '--layer-mode', 'rigging', '--layer-list', file, '--bucket', '512', '--quote']);
+  const quote = runCli([...input, '-m', 'ming-image-design-layer', '--layer-mode', 'rigging', '--layer-list', file, '--bucket', '512', '--quote']);
   assert.equal(quote.exitCode, 0, quote.stderr);
   assert.equal(quote.state.lastEstimateImageCost.mingLayers.bucket, 512);
   assert.deepEqual(quote.state.lastEstimateImageCost.mingLayers.layers, JSON.parse(readFileSync(file)));

@@ -7427,7 +7427,9 @@ if (options.music) {
   options.model = SAM3_VIDEO_MODEL_ID;
   if (!cliSet.timeout && !timeoutFromConfig) options.timeout = 1800000;
 } else if (options.decomposeImage) {
-  if (cliSet.model && options.model !== MING_LAYER_MODEL_ID) fatalCliError('--decompose-image requires Ming Image 0.2 Design-Layer.', { code: 'INVALID_ARGUMENT' });
+  if (cliSet.model && ![MING_LAYER_MODEL_ID, 'ming-image-design-layer'].includes(options.model)) {
+    fatalCliError('--decompose-image requires Ming Image 0.2 Design-Layer.', { code: 'INVALID_ARGUMENT' });
+  }
   options.model = MING_LAYER_MODEL_ID;
 } else if (options.segmentImage) {
   if (options.model && options.model !== SAM3_MODEL_ID) fatalCliError(`--segment requires model ${SAM3_MODEL_ID}.`, { code: 'INVALID_ARGUMENT' });

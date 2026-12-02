@@ -270,3 +270,5 @@ Sogni-AI/sogni-creative-agent-skill
 - `sogni-agent.mjs` — CLI used by the skill (`sogni-agent --help` is canonical)
 
 Priority Fast: direct renders support explicit --priority on paid Unlimited worker jobs. Explain 1.5x daily/monthly fair-use consumption and obtain the user’s choice first. --network fast|relaxed chooses the worker pool. Hosted modes do not accept these flags. GPT Image 2.6 GIFs, planning complexity and annotation PNGs are documented in references/models.md.
+
+Split one original with `sogni-agent --decompose-image FILE --layers 6 --quote`. Use 1024 by default or `--bucket 512` for a draft. Rigging plans, ordered part lists, boxes and PNG export are documented in references/models.md.

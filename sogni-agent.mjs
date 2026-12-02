@@ -38,6 +38,7 @@ import {
   QUOTE_UNAVAILABLE, buildQuoteResult, chargeFromProjectRecords, quoteUnavailableError
 } from './render-accounting.mjs';
 import { attachProgressEvents, createProgressEventWriter } from './progress-events.mjs';
+import { MING_LAYER_MODEL_ID, readLayerOptions, runLayerDecomposition } from './ming-image-layers.mjs';
 import { SAM3_MODEL_ID, segmentPoint, segmentBox, validateSegmentationPrompts, segmentationConfig } from './sam-segmentation.mjs';
 import {
   INTERNAL_FLAG as UPDATE_CHECK_INTERNAL_FLAG,
@@ -4423,6 +4424,8 @@ const options = {
   segmentFrame: 0,
   segmentObject: 0,
   segmentImage: null,
+  decomposeImage: null,
+  layerOptions: {},
   segmentPoints: [],
   segmentBoxes: [],
   segmentText: null,
@@ -5093,6 +5096,11 @@ for (let i = 0; i < args.length; i++) {
     const value = Number(requireFlagValue(args, i++, arg));
     if (!Number.isSafeInteger(value) || value < 0) fatalCliError(`${arg} requires a non-negative integer.`, { code: 'INVALID_ARGUMENT' });
     options[arg === '--segment-frame' ? 'segmentFrame' : 'segmentObject'] = value;
+  } else if (arg === '--decompose-image') {
+    if (options.decomposeImage) fatalCliError('--decompose-image takes one source.', { code: 'INVALID_ARGUMENT' });
+    options.decomposeImage = expandHomePath(requireFlagValue(args, i++, arg));
+  } else if (arg === '--layers' || arg === '--layer-list' || arg === '--layer-mode' || arg === '--boxes' || arg === '--bucket') {
+    options.layerOptions[arg.slice(2)] = requireFlagValue(args, i++, arg);
   } else if (arg === '--segment') {
     options.segmentImage = expandHomePath(requireFlagValue(args, i++, arg));
   } else if (arg === '--segment-point' || arg === '--segment-exclude') {
@@ -5871,6 +5879,12 @@ Photobooth (Face Transfer):
                          "left" build a model turned 180 degrees.
   --shape-resolution <n> 1024 (default) or 1536; optional --mesh-faces 5000–700000
   --texture-size <n>     1024–4096; --normal-map-size 512–2048; --ao-map-size 256–1024
+  --decompose-image <image>    Split one original file or URL into editable PNGs; -o selects a new directory
+  --layers N                  Number of layers (default 6)
+  --layer-list <file>         JSON parts with description, optional name and box, front to back
+  --layer-mode <mode>         general, boxes, or rigging (without a list, save a plan for review)
+  --boxes <file>              JSON part list or xyxy boxes paired with --layer-list (0–999)
+  --bucket <size>             1024 (default) or 512 (draft); --quote prices one layer set
   --remove-background <image>  BiRefNet transparent PNG; --matte returns soft mask
 
 Speech Options:
@@ -6093,7 +6107,7 @@ General:
   self-update           Upgrade sogni-agent in place (npm/pnpm/yarn/bun auto-detected)
   prompt-guide <model> [--mode <mode>] [--json]
                         Print the prompt rules Sogni's own writers use for a model and mode
-                        (t2v|i2v|l2v|flf|r2v|v2v|a2v|ia2v|extend|generate|edit|...); read them
+                        (t2v|i2v|l2v|flf|r2v|v2v|a2v|ia2v|extend|generate|edit|decompose|...); read them
                         before writing that model's prompt. Free and offline. With no model it
                         lists every guide
   --extract-last-frame <video> <image>  Extract last frame from a video (safe ffmpeg wrapper)
@@ -7412,6 +7426,9 @@ if (options.music) {
   if (options.model && options.model !== SAM3_VIDEO_MODEL_ID) fatalCliError(`--segment-video requires model ${SAM3_VIDEO_MODEL_ID}.`, { code: 'INVALID_ARGUMENT' });
   options.model = SAM3_VIDEO_MODEL_ID;
   if (!cliSet.timeout && !timeoutFromConfig) options.timeout = 1800000;
+} else if (options.decomposeImage) {
+  if (cliSet.model && options.model !== MING_LAYER_MODEL_ID) fatalCliError('--decompose-image requires Ming Image 0.2 Design-Layer.', { code: 'INVALID_ARGUMENT' });
+  options.model = MING_LAYER_MODEL_ID;
 } else if (options.segmentImage) {
   if (options.model && options.model !== SAM3_MODEL_ID) fatalCliError(`--segment requires model ${SAM3_MODEL_ID}.`, { code: 'INVALID_ARGUMENT' });
   options.model = SAM3_MODEL_ID;
@@ -7672,6 +7689,17 @@ if (options.personalLoraAction !== 'import' && (options.personalLoraName || opti
 if (typeof options.prompt === 'string' && options.prompt.trim() === '') {
   options.prompt = '';
 }
+if (Object.keys(options.layerOptions).length && !options.decomposeImage) {
+  fatalCliError('Layer options require --decompose-image.', { code: 'INVALID_ARGUMENT' });
+}
+if (options.decomposeImage && (options.prompt || options.video || options.music || options.speech || options.segmentImage ||
+    options.segmentVideo || options.imageTo3d || options.removeBackground || options.upscaleImage || options.upscaleVideo ||
+    options.apiChat || options.apiWorkflowAction || options.refImage || options.contextImages.length || options.loras.length ||
+    options.refImageEnd || options.refAudio || options.refVideo || options.refAudios.length || options.refVideos.length ||
+    cliSet.angleStrength || options.loraStrengths.length || options.negativePrompt || options.count !== 1 || (cliSet.steps && options.steps !== 12) ||
+    (cliSet.guidance && options.guidance !== 2) || (cliSet.outputFormat && options.outputFormat !== 'png'))) {
+  fatalCliError('Decomposition takes one source image and produces one transparent PNG layer set.', { code: 'INVALID_ARGUMENT' });
+}
 const wan3ReferenceMediaCache = new Map();
 const wan3ReferencePreparationPlan = new Map();
 let wan3ReferenceVideoDurationSeconds = 0;
@@ -7686,7 +7714,7 @@ const wan3HasMediaInput = isWan3ModelLocal(options.model) && Boolean(
   || options.wan3ReferenceFileUrl
   || options.wan3ReferenceLinkUrl
 );
-if (!options.prompt && !options.projectLookup && !options.seedanceFinalize && !wan3HasMediaInput && !options.segmentImage && !options.segmentVideo && !options.imageTo3d && !options.removeBackground && !options.upscaleImage && !options.upscaleVideo && !options.apiChat && !apiWorkflowUtilityAction && !apiWorkflowStartAction && !apiModelUtilityAction && !liveModelUtilityAction && !loraCatalogUtilityAction && !apiReplayUtilityAction && !contractUtilityAction && !storyboardPlanUtilityAction && !options.estimateVideoCost && !options.multiAngle && !options.showBalance && !options.showVersion && !options.doctor && !options.extractLastFrame && !options.extractFirstFrame && !options.extractFrameAt && !options.trimVideo && !options.verifyVideo && !options.concatVideos && !options.sourceReelDir && !options.remixAudio && !options.listMedia && !options.memoryAction && !options.personalityAction && !personaUtilityAction) {
+if (!options.prompt && !options.decomposeImage && !options.projectLookup && !options.seedanceFinalize && !wan3HasMediaInput && !options.segmentImage && !options.segmentVideo && !options.imageTo3d && !options.removeBackground && !options.upscaleImage && !options.upscaleVideo && !options.apiChat && !apiWorkflowUtilityAction && !apiWorkflowStartAction && !apiModelUtilityAction && !liveModelUtilityAction && !loraCatalogUtilityAction && !apiReplayUtilityAction && !contractUtilityAction && !storyboardPlanUtilityAction && !options.estimateVideoCost && !options.multiAngle && !options.showBalance && !options.showVersion && !options.doctor && !options.extractLastFrame && !options.extractFirstFrame && !options.extractFrameAt && !options.trimVideo && !options.verifyVideo && !options.concatVideos && !options.sourceReelDir && !options.remixAudio && !options.listMedia && !options.memoryAction && !options.personalityAction && !personaUtilityAction) {
   fatalCliError('No prompt provided. Use --help for usage.', { code: 'INVALID_ARGUMENT' });
 }
 
@@ -16680,6 +16708,7 @@ async function main() {
       return;
     }
 
+    const layerOptions = options.decomposeImage ? await readLayerOptions(options.layerOptions, expandHomePath) : null;
     const creds = loadCredentials();
     log('Connecting to Sogni...');
     client = createSkillSogniClient(creds, getOrCreateSogniAppId());
@@ -16687,6 +16716,17 @@ async function main() {
     await connectSogniClient(client);
     await disableLiveModelAvailabilityEvents(client);
     log('Connected.');
+
+    if (layerOptions) {
+      const result = await runLayerDecomposition({
+        sdk: sdkClientOf(client), source: await fetchMediaBuffer(options.decomposeImage), mingLayers: layerOptions,
+        directory: options.output, quoteOnly: options.quote, log,
+        settings: withBillingMode({ modelId: MING_LAYER_MODEL_ID, tokenType: options.tokenType || 'spark',
+          disableNSFWFilter: options.noFilter === true }),
+      });
+      console.log(options.json ? JSON.stringify(result) : result.message);
+      return;
+    }
 
     if (options.projectLookup) {
       await runProjectLookup(client, options.projectLookup, { log, creds });

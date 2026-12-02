@@ -1725,3 +1725,9 @@ For a still-image edit, supply the original as the first `-c` reference and its 
 sogni-agent -m gpt-image-2.6-flare --output-format gif --image-frame-count 9 --image-frame-duration-ms 200 -o ./wave.gif "A small robot waves, seamless loop"
 sogni-agent -m gpt-image-2.6-sunburst -c original.jpg --image-markup-url https://example.com/annotation.png -o ./edited.png "Replace the circled chair with a red armchair"
 ```
+
+## Split an image into editable layers
+
+Run `sogni-agent --decompose-image poster.png --layers 6 --quote` for the exact price. Remove `--quote` and add `-o poster-layers` to save the composite, numbered transparent PNGs and manifest in a new directory. The default bucket is 1024. Use `--bucket 512` for a softer draft.
+
+Pass `--layer-list parts.json` for an ordered JSON array of objects with a description and optional name. Put the frontmost part first and the background last. For a character, `--layer-mode rigging` without a list saves a free plan to review. Pass the edited plan with `--layer-list` to quote or render. For boxes, pass `--layer-mode boxes --boxes boxes.json` with a description and integer xyxy box on a 0–999 grid for each foreground part. The final background can omit its box.

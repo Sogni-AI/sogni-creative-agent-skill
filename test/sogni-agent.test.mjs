@@ -12536,3 +12536,21 @@ test('a result download retries transient DNS lookup failures instead of failing
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('decomposition command plans rigging parts, requests a draft quote and refuses non-PNG output', () => {
+  const directory = join(makeTempHome('sogni-rigging-'), 'plan');
+  const input = ['--decompose-image', SCREENSHOT_FIXTURE, '--no-update-check', '--json'];
+  const plan = runCli([...input, '--layer-mode', 'rigging', '--layers', '2', '-o', directory]);
+  assert.equal(plan.exitCode, 0, plan.stderr);
+  assert.deepEqual(plan.state.lastLayerPlan, { mode: 'rigging', layerCount: 2 });
+  assert.equal(plan.state.lastEstimateImageCost, null);
+  const file = join(directory, 'planned-layers.json');
+  assert.equal(JSON.parse(readFileSync(file)).length, 2);
+  const quote = runCli([...input, '--layer-mode', 'rigging', '--layer-list', file, '--bucket', '512', '--quote']);
+  assert.equal(quote.exitCode, 0, quote.stderr);
+  assert.equal(quote.state.lastEstimateImageCost.mingLayers.bucket, 512);
+  assert.deepEqual(quote.state.lastEstimateImageCost.mingLayers.layers, JSON.parse(readFileSync(file)));
+  const denied = runCli([...input, '--output-format', 'jpg']);
+  assert.notEqual(denied.exitCode, 0);
+  assert.match(denied.stderr + denied.stdout, /transparent PNG/);
+});

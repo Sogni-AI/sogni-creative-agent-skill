@@ -28,7 +28,7 @@ export const VIDEO_DOC = 'references/video-prompting.md';
 export const IMAGE_DOC = 'references/image-prompting.md';
 export const IMAGE_SECTION = 'image-models';
 
-const IMAGE_MODES = new Set(['generate', 'edit']);
+const IMAGE_MODES = new Set(['generate', 'edit', 'decompose']);
 
 // The mode shown in full for each video family: its first registry mode
 // (t2v), except WAN 2.2, whose everyday use is the default single-image

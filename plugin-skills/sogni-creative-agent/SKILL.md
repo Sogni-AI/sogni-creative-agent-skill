@@ -36,6 +36,8 @@ Do not run the default `npx setup-sogni-agent-skill` from an installed plugin un
 
 **Uninstall:** remove `sogni-creative-agent@sogni` with Claude Code's plugin manager. To also remove the global CLI and Sogni data, run `npx setup-sogni-agent-skill --uninstall --remove-cli --purge` after the plugin is removed; it backs up `~/.config/sogni/` to `~/.config/sogni.backup-<timestamp>.tar.gz` first. Tell the user the backup path; it holds their API key. Omit `--purge` to keep data. This cleanup command does not uninstall the Claude Code plugin itself.
 
+To split a finished image into editable transparent PNGs, use `sogni-agent --decompose-image <original> --layers 6`. The default bucket is 1024. Use `--bucket 512` for a draft or `--layer-mode rigging` to plan editable parts before quoting.
+
 ## Quick examples
 
 Preserve the requested stage: answer capability questions, deliver drafts for

@@ -103,19 +103,20 @@
     "sam-segmentation.mjs",
     "ming-image-layers.mjs",
     "media-utilities.mjs",
+    "seed-media-helpers.mjs",
     "sam-video-segmentation.mjs",
     "account-personas.mjs",
     "render-accounting.mjs",
     "progress-events.mjs"
   ],
   "dependencies": {
-    "@sogni-ai/sogni-intelligence-client": "4.38.0",
+    "@sogni-ai/sogni-intelligence-client": "4.41.1",
     "execa": "^10.0.1",
     "json5": "^2.2.3",
     "sharp": "0.35.5"
   },
   "overrides": {
-    "@sogni-ai/sogni-client": "5.91.0",
+    "@sogni-ai/sogni-client": "5.98.0",
     "undici@7": "7.30.1"
   },
   "openclaw": {

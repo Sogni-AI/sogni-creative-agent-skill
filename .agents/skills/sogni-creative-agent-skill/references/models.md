@@ -101,6 +101,7 @@ dimensions. "high quality" / "best quality" / "pro" → `-Q pro`; quick drafts �
 | `ming-image-design` (`ming_image_02_design_int8_convrot`) | 12 steps | Posters, labels and product shots. Use `--transparent` for cutout PNGs or WebPs. Default 1024×1024. |
 | `moss_image_sft_int8_convrot` | Full-step | Uncensored MOSS-Image SFT text-to-image with compatible Personal LoRAs; natural-language captions, tags and experimental JSON layouts; 50 steps, CFG 3, Euler / sgm_uniform |
 | `moss_image_sft_dmd8_int8_convrot` | 8-step | Uncensored MOSS-Image with the built-in DMD adapter; CFG 1, Euler / sgm_uniform; compatible Personal LoRAs |
+| `moss-steppe-2x` (`moss_image_sft_int8_convrot_steppe_2x`) | Full-step + 2x | Opt-in MOSS-Image SFT with Steppe 2x latent upscale; delivered square sizes `1024x1024` or `2048x2048` only; Personal LoRAs supported, no rope scales |
 | `dark_beast_krea2_fp8` | Fast | Dark Beast Krea 2 community text-to-image fine-tune |
 | `krea2_identity_edit_v1_2` | Fast | Krea 2 Identity Edit LoRA v1.2, identity-preserving edits with 1-2 references; the edit model for people, and the `-c` default for 1-2 references |
 | `dark_beast_krea2_identity_edit_v1_2` | Fast | Dark Beast Krea 2 Identity Edit community LoRA with 1-2 references; the edit model for NSFW |
@@ -112,6 +113,7 @@ dimensions. "high quality" / "best quality" / "pro" → `-Q pro`; quick drafts �
 | `qwen_image_edit_2511_fp8_lightning` | Fast | Older fast edit model: only when the user names it |
 | `coreml-sogniXLturbo_alpha1_ad` | Fast | Photobooth face transfer (SDXL Turbo) |
 | `rtx_vsr_pro` | Fast | Promptless, deterministic NVIDIA RTX VSR upscale from one starting image; 512-15360 target box, 8px step |
+| `kandinsky-imagesr2` (`kandinsky_imagesr2_int8_convrot`) | Tiled SR | Promptless Kandinsky ImageSR 2.0 tiled image upscaler (`x1`, `x2` default, `x4`) from one starting image; `--upscale <image> -m kandinsky-imagesr2 --upscale-scale 1|2|4` |
 
 RTX VSR is not a text-to-image or restoration model. Invoke it with
 `sogni-agent --upscale <path|url>` (optionally `--upscale-scale 2|3|4` or
@@ -121,6 +123,14 @@ fits the result inside the requested box without cropping or stretching. Both
 8px-aligned output edges must be 512-15360px. Use 7680 for 8K or 15360 for
 16K; targets above 7680px return JPG. If a scale leaves the short edge below
 512px, use the minimum target longest edge reported by the CLI/tool.
+
+**Kandinsky ImageSR 2.0** (`kandinsky_imagesr2_int8_convrot`, alias `kandinsky-imagesr2`)
+is an opt-in promptless tiled super-resolution upscaler. Invoke it with
+`sogni-agent --upscale <path|url> -m kandinsky-imagesr2 --upscale-scale 1|2|4`
+(default `2`, corresponding to `templateVariant` `x1`, `x2`, or `x4`; `x1` enhances
+at the original size). Both source edges must be at least 64px and fit the tile
+budget (at most 9 tiles at `x1`, 25 at `x2`, or 121 at `x4`; timed up to 2048×2048
+at all three scales). Sources past the tile rule are refused rather than clamped.
 
 ### Video upscaling
 
@@ -653,6 +663,38 @@ and a matching filename extension. `-n` saves each requested audio result.
 | `qwen3_tts_1.7b_custom_voice_bf16` | `voice` | Exact script, studio `voice`, optional `voiceDescription` |
 | `qwen3_tts_1.7b_voice_clone_bf16` | `clone` | Exact script and `voiceSourceIndex`; include known `voiceTranscript` |
 | `qwen3_tts_1.7b_voice_design_bf16` | `design` | Exact script and required `voiceDescription` |
+| `seed-tts-3-0` | _(direct CLI/SDK)_ | ByteDance Seed TTS 3.0: catalog speaker or private voice ID, performance direction (`--voice-description`), delivery (`--speech-speed`/`--speech-volume`/`--speech-pitch`), 68 languages, SSML (`--speech-ssml`), and timed captions (`--speech-captions`) |
+
+### Seed TTS 3.0 (`seed-tts-3-0`)
+
+ByteDance's **Seed TTS 3.0** (`seed-tts-3-0`, alias `seed-tts`) is available through
+direct `--speech -m seed-tts-3-0` and Sogni SDK audio projects (Premium Spark only;
+there is one model ID `seed-tts-3-0` with no `-uncensored` SKU). Quote billable
+characters per take with `--quote` (Han characters count twice).
+
+```bash
+sogni-agent --speech -m seed-tts-3-0 --speech-voice multi_male_michael_v3_uranus_bigtts \
+  --language en --voice-description "Watch the rough cut with a friend. Say the last line like the decision is made." \
+  --speech-speed 1.0 --speech-captions -o narration.wav "Wait. Is the cat flying this thing? [chuckles] Keep that shot."
+```
+
+### Seed Audio 1.5 (`seed-audio-1-5`, `seed-audio-1-5-uncensored`)
+
+ByteDance's **Seed Audio 1.5** provides script-to-scene audio, video-to-audio/Foley,
+video dubbing across 30 languages (`translate`), and stem separation (`separate`)
+in standard (`seed-audio-1-5`) and uncensored (`seed-audio-1-5-uncensored`) editions
+via `--seed-audio <generate|translate|separate>` (Premium Spark).
+
+```bash
+# Script-to-scene or video-to-audio / Foley
+sogni-agent --seed-audio generate -m seed-audio-1-5 --ref-video https://example.com/scene.mp4 -o foley.mp3 "Rain on glass, distant harbor foghorn, soft wooden floorboards."
+
+# Video dubbing (quote first with --quote, then submit with --seed-audio-quote-id)
+sogni-agent --seed-audio translate -m seed-audio-1-5 --ref-video https://example.com/scene.mp4 --seed-audio-target-language es-MX --seed-audio-include video_url,subtitles.srt --quote
+
+# Stem separation
+sogni-agent --seed-audio separate -m seed-audio-1-5 --ref-audio https://example.com/mix.mp3 -o stems.mp3
+```
 
 `prompt` contains only the words to speak (up to 4096 characters); put delivery
 and speaker descriptions in `voiceDescription` (up to 512 characters).
@@ -985,8 +1027,8 @@ Learned on Sogni's own productions (Sogni Meme World, 2026-10 and 2026-11). They
 ## Seedance 2.5 Uncensored
 
 `seedance2-5-uncensored` (Sogni model `seedance-2-5-uncensored`) is **Seedance 2.5
-Uncensored**: the same BytePlus model as `seedance2-5`, run on a separate
-uncensored account. Everything in [Seedance 2.5](#seedance-25) applies to it
+Uncensored**: the same ByteDance model as `seedance2-5`, run on a separate
+uncensored path. Everything in [Seedance 2.5](#seedance-25) applies to it
 unchanged: 4-30 s at 24 fps, 480p/720p/1080p/4K, MP4/MOV and
 `--return-last-frame`, first/last frames, `--seedance-task-type`, audio-only
 references, the 30 / 10 / 10 / 50 reference budget and Premium Spark only. It
@@ -1015,8 +1057,8 @@ comes at a premium rate above Seedance 2.5; quote a render with
 ## Seedance 2.0 Mini Uncensored
 
 `seedance2-mini-uncensored` (Sogni model `seedance-2-0-mini-uncensored`) is
-**Seedance 2.0 Mini Uncensored**: the same BytePlus model as `seedance2-mini`,
-run on the uncensored account Seedance 2.5 Uncensored uses. Everything about
+**Seedance 2.0 Mini Uncensored**: the same ByteDance model as `seedance2-mini`,
+run on the uncensored path Seedance 2.5 Uncensored uses. Everything about
 `seedance2-mini` applies to it unchanged: 4-15 s at 24 fps, 480p/720p, MP4
 only, the 9 / 3 / 3 / 12 reference budget, no `--seedance-task-type`, no
 audio-only references and Premium Spark only. It comes at a premium rate above
@@ -1193,6 +1235,7 @@ the user picks one or asks for it by name; see
 | `minimax-h3-i2v-turbo` | Turbo image-to-video | 4-step animation from one first frame |
 | `minimax-h3-flf2v-turbo` | Turbo first → last frame | 4-step interpolation between `--ref` and `--ref-end` |
 | `minimax-h3-r2v-turbo` | Turbo reference-to-video | Dedicated 4-step Ref2VA LoRA; Euler/simple and 960×544 by default |
+| `minimax-h3-control` (`minimax-h3-ref2va-fp8_v2v_controlnet`) | Video Control (`v2v`) | Controlled video-to-video with 5 advertised guides: `depth`, `hed` (soft edges), `mlsd` (straight lines), `pose` (body, hands & face via DWPose), and `inpaint` (plus `canny`); supports `--mask` / `--mask-video`, `--preserve-unmasked`, `--control-video`, `--control-guidance-start` / `--control-guidance-end`, and `--control-preprocess` / `--no-control-preprocess` |
 | `minimax-h3-fasth3-r2v-turbo` | FastH3 Reference reference-to-video | FastH3's own Ref2VA model with the same reference set as `minimax-h3-r2v`; 1344×768 by default |
 | `minimax-h3-fasth3-r2v-turbo-2stage` | FastH3 Reference Two-Stage | The `minimax-h3-fasth3-r2v-turbo` request, delivered at twice the canvas |
 | `minimax-h3-fasth3-turbo` / `minimax-h3-fasth3-t2v-turbo` | FastH3 text-to-video | Separate FastVideo VSA four-step engine; generic selector infers frame workflows |

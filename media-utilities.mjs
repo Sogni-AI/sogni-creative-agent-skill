@@ -2,6 +2,11 @@ import {
   SpeechModel, getSpeechMode, validateSpeechRequest, DEFAULT_SPEECH_VOICE,
   SPEECH_CREATIVITY, SPEECH_REFERENCE_SECONDS, MUSIC_MODELS, MusicModel
 } from '@sogni-ai/sogni-intelligence-client/media';
+import {
+  SEED_TTS_MODEL_ID,
+  buildSeedTtsConfig,
+  isSeedTtsModel
+} from './seed-media-helpers.mjs';
 
 export const PIXAL3D_MODEL_ID = 'pixal3d_int8_i23d';
 // A front view (--image-to-3d) plus any subset of three orbit views.
@@ -38,6 +43,10 @@ export const MESH_FLAGS = {
 // Validate explicit controls before image/video inference can reinterpret them.
 export function prepareMediaUtilityOptions(options, explicit) {
   const fail = message => { throw new Error(message); };
+  if (isSeedTtsModel(options.model)) {
+    options.speech = true;
+    options.model = SEED_TTS_MODEL_ID;
+  }
   const selectedSpeechMode = getSpeechMode(options.model);
   if (selectedSpeechMode) {
     if (options.speechMode && options.speechMode !== selectedSpeechMode) fail('--speech-mode conflicts with --model.');
@@ -60,9 +69,9 @@ export function prepareMediaUtilityOptions(options, explicit) {
   }
   const active = options.speech || options.imageTo3d || options.removeBackground;
   if (!active) return;
-  if ([options.speech, options.imageTo3d, options.removeBackground, options.music, options.video,
+  if ([options.speech, options.seedAudio, options.imageTo3d, options.removeBackground, options.music, options.video,
     options.segmentImage, options.upscaleImage, options.upscaleVideo, options.apiChat, options.apiWorkflowAction].filter(Boolean).length !== 1) {
-    fail('Choose one generation mode: speech, image-to-3d, remove-background, music, video, segmentation, or upscale.');
+    fail('Choose one generation mode: speech, seed-audio, image-to-3d, remove-background, music, video, segmentation, or upscale.');
   }
   const unsupported = ['quality', 'width', 'height', 'strictSize', 'duration', 'fps', 'frames', 'steps', 'guidance',
     'sampler', 'scheduler', 'context', 'refImage', 'refImageEnd', 'refAudio', 'refVideo', 'targetResolution',
@@ -73,23 +82,38 @@ export function prepareMediaUtilityOptions(options, explicit) {
     fail('This mode does not accept image/video references, sizing, diffusion, or music controls. Use its dedicated input flags.');
   }
   if (options.speech) {
-    options.speechMode ||= 'voice';
-    const model = SpeechModel[options.speechMode];
-    if (!model) fail('Speech mode must be voice, clone, or design.');
-    if (explicit.model && options.model !== model) fail('--model conflicts with the selected speech mode.');
-    options.model = model;
-    options.musicLanguage = (options.musicLanguage || 'auto').toLowerCase();
-    const error = validateSpeechRequest({ mode: options.speechMode, script: options.prompt,
-      language: options.musicLanguage, voice: options.speechVoice || undefined,
-      instruct: options.voiceDescription || undefined, referenceText: options.voiceTranscript || undefined,
-      hasReferenceAudio: Boolean(options.voiceReference) });
-    if (error) fail(error);
-    if (options.speechMode === 'voice') options.speechVoice ||= DEFAULT_SPEECH_VOICE;
-    if (options.speechCreativity !== null && (!Number.isFinite(options.speechCreativity) ||
-      options.speechCreativity < SPEECH_CREATIVITY.min || options.speechCreativity > SPEECH_CREATIVITY.max)) {
-      fail(`--speech-creativity must be between ${SPEECH_CREATIVITY.min} and ${SPEECH_CREATIVITY.max}.`);
+    if (options.model === SEED_TTS_MODEL_ID) {
+      if (options.speechMode && options.speechMode !== 'voice') {
+        fail('Seed TTS 3.0 uses catalog speakers or private voice IDs; omit --speech-mode or use voice.');
+      }
+      if (options.voiceReference || options.voiceTranscript || options.speechCreativity !== null) {
+        fail('Seed TTS 3.0 does not accept Qwen3-TTS --voice-reference, --voice-transcript, or --speech-creativity flags.');
+      }
+      if (!options.prompt || !String(options.prompt).trim()) {
+        fail('Seed TTS 3.0 requires a spoken script prompt.');
+      }
+      options.speechMode = 'voice';
+      options.musicLanguage = options.musicLanguage || 'auto';
+      options.outputFormat = (options.outputFormat || 'wav').toLowerCase();
+    } else {
+      options.speechMode ||= 'voice';
+      const model = SpeechModel[options.speechMode];
+      if (!model) fail('Speech mode must be voice, clone, or design.');
+      if (explicit.model && options.model !== model) fail('--model conflicts with the selected speech mode.');
+      options.model = model;
+      options.musicLanguage = (options.musicLanguage || 'auto').toLowerCase();
+      const error = validateSpeechRequest({ mode: options.speechMode, script: options.prompt,
+        language: options.musicLanguage, voice: options.speechVoice || undefined,
+        instruct: options.voiceDescription || undefined, referenceText: options.voiceTranscript || undefined,
+        hasReferenceAudio: Boolean(options.voiceReference) });
+      if (error) fail(error);
+      if (options.speechMode === 'voice') options.speechVoice ||= DEFAULT_SPEECH_VOICE;
+      if (options.speechCreativity !== null && (!Number.isFinite(options.speechCreativity) ||
+        options.speechCreativity < SPEECH_CREATIVITY.min || options.speechCreativity > SPEECH_CREATIVITY.max)) {
+        fail(`--speech-creativity must be between ${SPEECH_CREATIVITY.min} and ${SPEECH_CREATIVITY.max}.`);
+      }
+      options.outputFormat = (options.outputFormat || 'wav').toLowerCase();
     }
-    options.outputFormat = (options.outputFormat || 'wav').toLowerCase();
   } else {
     if (options.prompt) fail('Pixal3D and BiRefNet are promptless; supply only the original image.');
     if (options.count !== 1) fail('Image utilities accept one image and produce one result; --count must be 1.');
@@ -130,6 +154,9 @@ export function imageUtilityConfig(options, bytes, viewBytes = {}) {
 }
 
 export function speechConfig(options, referenceAudio) {
+  if (options.model === SEED_TTS_MODEL_ID) {
+    return buildSeedTtsConfig(options);
+  }
   return {
     modelId: options.model, positivePrompt: options.prompt, numberOfMedia: options.count,
     tokenType: options.tokenType || 'spark', waitForCompletion: false,

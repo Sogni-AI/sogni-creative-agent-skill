@@ -39,6 +39,30 @@ import {
 } from './render-accounting.mjs';
 import { attachProgressEvents, createProgressEventWriter } from './progress-events.mjs';
 import { MING_LAYER_MODEL_ID, readLayerOptions, runLayerDecomposition } from './ming-image-layers.mjs';
+import {
+  KANDINSKY_IMAGESR2_MODEL_ID,
+  MINIMAX_H3_CONTROL_MODEL_ID,
+  MINIMAX_H3_CONTROL_TYPES,
+  MOSS_STEPPE_2X_MODEL_ID,
+  SEED_AUDIO_MODEL_ID,
+  SEED_AUDIO_UNCENSORED_MODEL_ID,
+  SEED_TTS_MODEL_ID,
+  buildMiniMaxH3ControlNetPayload,
+  buildSeedAudioConfig,
+  countSeedTtsCharacters,
+  isKandinskyImageSr2Model,
+  isMiniMaxH3ControlModel,
+  isMossSteppe2xModel,
+  isSeedAudioModel,
+  isSeedTtsModel,
+  resolveKandinskyVariantFromScale,
+  resolveMiniMaxH3ControlAlias,
+  resolveSeedAudioModel,
+  validateKandinskyImageSr2Source,
+  validateMiniMaxH3ControlCliOptions,
+  validateMossSteppe2xSize,
+  validateSeedAudioOptions
+} from './seed-media-helpers.mjs';
 import { SAM3_MODEL_ID, segmentPoint, segmentBox, validateSegmentationPrompts, segmentationConfig } from './sam-segmentation.mjs';
 import {
   INTERNAL_FLAG as UPDATE_CHECK_INTERNAL_FLAG,
@@ -2442,7 +2466,7 @@ function imageOptionsFromCli() {
   for (const name of ['mossRopeScaleX', 'mossRopeScaleY']) {
     const value = options[name];
     if (value === undefined) continue;
-    if (getSharedModelDefaults(options.model)?.family !== 'moss-image') {
+    if (getSharedModelDefaults(options.model)?.family !== 'moss-image' || options.model === MOSS_STEPPE_2X_MODEL_ID) {
       fatalCliError(`${name} is only supported by MOSS-Image.`);
     }
     if (!Number.isFinite(value) || value < 0 || value > 100) {
@@ -2865,7 +2889,7 @@ function nextSemanticWorkloadAttribution(options = {}) {
 function withBillingMode(config, attributionOptions = {}) {
   return {
     ...config,
-    ...(!options.video && !options.upscaleVideo && !options.segmentVideo && !options.music && !options.speech && !options.imageTo3d && options.embedPromptMetadata !== undefined
+    ...(!options.video && !options.upscaleVideo && !options.segmentVideo && !options.music && !options.speech && !options.seedAudio && !options.imageTo3d && options.embedPromptMetadata !== undefined
       ? { embedPromptMetadata: options.embedPromptMetadata } : {}),
     ...(options.billingMode ? { billingMode: options.billingMode } : {}),
     ...(options.priorityMode ? { priorityMode: true, billingMode: 'subscription' } : {}),
@@ -3310,7 +3334,7 @@ const MULTI_ANGLE_DISTANCE_ALIASES = new Map([
   ['wide shot', 'wide']
 ]);
 
-const VIDEO_CONTROLNET_NAMES = ['canny', 'pose', 'depth', 'detailer', 'outpaint', 'inpaint'];
+const VIDEO_CONTROLNET_NAMES = ['canny', 'pose', 'depth', 'hed', 'mlsd', 'detailer', 'outpaint', 'inpaint'];
 const VIDEO_CONTROLNET_NAME_SET = new Set(VIDEO_CONTROLNET_NAMES);
 const OUTPAINT_POSITIONS = ['center', 'top', 'bottom', 'left', 'right'];
 const OUTPAINT_POSITION_SET = new Set(OUTPAINT_POSITIONS);
@@ -3342,6 +3366,7 @@ const MINIMAX_H3_MODEL_MODES = new Map([
   ['minimax-h3-prism-int8_r2v_2stage', 'r2v'],
   ['minimax-h3-ref2va-fp8_r2v_2stage', 'r2v'],
   ['minimax-h3-ref2va-fp8_r2v_balanced_2stage', 'r2v'],
+  [MINIMAX_H3_CONTROL_MODEL_ID, 'v2v'],
   ['minimax-h3-fastvideo-omni-int8_r2v_turbo', 'r2v'],
   ['minimax-h3-fastvideo-omni-int8_r2v_turbo_2stage', 'r2v'],
   ['minimax-h3-fastvideo-int8_t2v_turbo', 't2v'],
@@ -3572,6 +3597,8 @@ function resolveSkillVideoModelAlias(
   if (normalized === 'ltx25-a2v') return LTX25_DISTILLED_WORKFLOW_MODELS.a2v;
   if (normalized === 'ltx25-ia2v') return LTX25_DISTILLED_WORKFLOW_MODELS.ia2v;
   if (normalized === 'ltx25-v2v') return LTX25_DISTILLED_WORKFLOW_MODELS.v2v;
+  const h3ControlResolved = resolveMiniMaxH3ControlAlias(normalized, workflow);
+  if (h3ControlResolved) return h3ControlResolved;
   if (normalized === 'minimax-h3' && workflow) {
     if (workflow === 'r2v') return MINIMAX_H3_FASTH3_R2V_MODEL_ID;
     if (workflow === 'i2v') {
@@ -3852,6 +3879,7 @@ function isMiniMaxH3ModelSelectionLocal(modelId) {
     || normalized === 'minimax-h3-r2v-balanced-2stage'
     || normalized === 'minimax-h3-fasth3-r2v-turbo'
     || normalized === 'minimax-h3-fasth3-r2v-turbo-2stage'
+    || resolveMiniMaxH3ControlAlias(normalized, 'v2v') !== null
     || isMiniMaxH3Model(normalized);
 }
 
@@ -4415,11 +4443,32 @@ const options = {
   refVideo: null, // Reference video for animate workflows (primary)
   refVideos: [], // Additional Seedance loose video refs; first --ref-video fills refVideo, subsequent calls append here
   videoStart: null, // Optional start offset into reference video
-  refMask: null, // Inpaint mask image for LTX v2v inpaint
+  refMask: null, // Inpaint mask image for LTX v2v inpaint or MiniMax H3 Control
+  refMaskVideo: null, // Moving mask video for MiniMax H3 Control
+  controlVideo: null, // Prepared control guide video for MiniMax H3 Control
+  preserveUnmasked: false, // Keep source outside still mask on MiniMax H3 Control
+  controlGuidanceStart: null, // MiniMax H3 Control guidanceStart (0..1)
+  controlGuidanceEnd: null, // MiniMax H3 Control guidanceEnd (0..1)
+  controlPreprocess: null, // MiniMax H3 Control preprocess toggle
   outpaintPosition: null, // LTX v2v outpaint canvas anchor
   outpaintAspectRatio: null, // Optional target aspect ratio for outpaint canvas growth
   contextImages: [], // Context images for image editing
-  upscaleImage: null, // Source image for promptless RTX VSR upscaling
+  upscaleImage: null, // Source image for promptless RTX VSR or Kandinsky ImageSR 2.0 upscaling
+  speechSpeed: null,
+  speechVolume: null,
+  speechPitch: null,
+  speechCaptions: false,
+  speechSampleRate: null,
+  speechSsml: false,
+  seedAudio: false,
+  seedAudioOperation: null,
+  seedAudioTargetLanguage: null,
+  seedAudioInclude: [],
+  seedAudioQuoteId: null,
+  seedAudioSampleRate: null,
+  seedAudioSpeechRate: null,
+  seedAudioPitchRate: null,
+  seedAudioLoudnessRate: null,
   segmentVideo: null,
   segmentFrame: 0,
   segmentObject: 0,
@@ -5090,6 +5139,44 @@ for (let i = 0; i < args.length; i++) {
     options[key] = key === 'voiceReference' ? expandHomePath(value) : value;
   } else if (arg === '--speech-creativity') {
     options.speechCreativity = parseNumberValue(requireFlagValue(args, i++, arg), arg);
+  } else if (arg === '--speech-speed') {
+    options.speechSpeed = parseNumberValue(requireFlagValue(args, i++, arg), arg);
+  } else if (arg === '--speech-volume') {
+    options.speechVolume = parseNumberValue(requireFlagValue(args, i++, arg), arg);
+  } else if (arg === '--speech-pitch') {
+    options.speechPitch = parseNumberValue(requireFlagValue(args, i++, arg), arg);
+  } else if (arg === '--speech-captions') {
+    options.speechCaptions = true;
+  } else if (arg === '--speech-sample-rate') {
+    options.speechSampleRate = parsePositiveIntegerValue(requireFlagValue(args, i++, arg), arg, 8000, 96000);
+  } else if (arg === '--speech-ssml') {
+    options.speechSsml = true;
+  } else if (arg === '--seed-audio' || arg === '--seed-audio-operation') {
+    options.seedAudio = true;
+    options.seedAudioOperation = requireFlagValue(args, i++, arg).trim().toLowerCase();
+  } else if (arg === '--seed-audio-target-language') {
+    options.seedAudio = true;
+    options.seedAudioTargetLanguage = requireFlagValue(args, i++, arg).trim();
+  } else if (arg === '--seed-audio-include') {
+    options.seedAudio = true;
+    options.seedAudioInclude.push(
+      ...requireFlagValue(args, i++, arg).split(',').map((item) => item.trim()).filter(Boolean)
+    );
+  } else if (arg === '--seed-audio-quote-id') {
+    options.seedAudio = true;
+    options.seedAudioQuoteId = requireFlagValue(args, i++, arg).trim();
+  } else if (arg === '--seed-audio-sample-rate') {
+    options.seedAudio = true;
+    options.seedAudioSampleRate = parsePositiveIntegerValue(requireFlagValue(args, i++, arg), arg, 8000, 96000);
+  } else if (arg === '--seed-audio-speech-rate') {
+    options.seedAudio = true;
+    options.seedAudioSpeechRate = parseNumberValue(requireFlagValue(args, i++, arg), arg);
+  } else if (arg === '--seed-audio-pitch-rate') {
+    options.seedAudio = true;
+    options.seedAudioPitchRate = parseNumberValue(requireFlagValue(args, i++, arg), arg);
+  } else if (arg === '--seed-audio-loudness-rate') {
+    options.seedAudio = true;
+    options.seedAudioLoudnessRate = parseNumberValue(requireFlagValue(args, i++, arg), arg);
   } else if (arg === '--segment-video') {
     options.segmentVideo = expandHomePath(requireFlagValue(args, i++, arg));
   } else if (arg === '--segment-frame' || arg === '--segment-object') {
@@ -5121,7 +5208,7 @@ for (let i = 0; i < args.length; i++) {
   } else if (arg === '--upscale-scale') {
     const raw = requireFlagValue(args, i, arg);
     i++;
-    options.upscaleScale = parsePositiveIntegerValue(raw, arg, 2, 4);
+    options.upscaleScale = parsePositiveIntegerValue(raw, arg, 1, 4);
     cliSet.upscaleScale = true;
   } else if (arg === '--target-longest-edge') {
     const raw = requireFlagValue(args, i, arg);
@@ -5181,6 +5268,24 @@ for (let i = 0; i < args.length; i++) {
     i++;
     options.refMask = raw;
     cliSet.refMask = true;
+  } else if (arg === '--mask-video' || arg === '--reference-mask-video') {
+    const raw = expandHomePath(requireFlagValue(args, i, arg));
+    i++;
+    options.refMaskVideo = raw;
+  } else if (arg === '--control-video') {
+    const raw = expandHomePath(requireFlagValue(args, i, arg));
+    i++;
+    options.controlVideo = raw;
+  } else if (arg === '--preserve-unmasked') {
+    options.preserveUnmasked = true;
+  } else if (arg === '--control-guidance-start') {
+    options.controlGuidanceStart = parseNumberValue(requireFlagValue(args, i++, arg), arg);
+  } else if (arg === '--control-guidance-end') {
+    options.controlGuidanceEnd = parseNumberValue(requireFlagValue(args, i++, arg), arg);
+  } else if (arg === '--control-preprocess') {
+    options.controlPreprocess = true;
+  } else if (arg === '--no-control-preprocess') {
+    options.controlPreprocess = false;
   } else if (arg === '--outpaint-position') {
     const raw = requireFlagValue(args, i, arg);
     i++;
@@ -5898,6 +6003,18 @@ Speech Options:
   --voice-reference <audio>   Required 3–30 second recording for clone (needs ffprobe)
   --voice-transcript <text>   Optional transcript of clone reference
   --speech-creativity <n>     Speech temperature 0.1–2; --language auto or language name
+  --speech-speed <n>          Seed TTS 3.0 speed multiplier (-m seed-tts-3-0)
+  --speech-volume <n>         Seed TTS 3.0 volume multiplier (-m seed-tts-3-0)
+  --speech-pitch <n>          Seed TTS 3.0 pitch shift (-m seed-tts-3-0)
+  --speech-captions           Seed TTS 3.0 timed SRT/JSON captions (-m seed-tts-3-0)
+  --speech-sample-rate <hz>   Seed TTS 3.0 sample rate (-m seed-tts-3-0)
+  --speech-ssml               Seed TTS 3.0 SSML input mode (-m seed-tts-3-0)
+
+Seed Audio 1.5 Options:
+  --seed-audio <op>           Seed Audio 1.5 operation: generate|translate|separate (-m seed-audio-1-5 | seed-audio-1-5-uncensored)
+  --seed-audio-target-language <lang>  Target dubbing language for translate (e.g. es-MX)
+  --seed-audio-include <csv>  Optional artifact IDs (e.g. video_url,subtitles.srt)
+  --seed-audio-quote-id <id>  Optional pinned quote ID from /api/v1/job-audio/quote
 
 Music Options:
   --music               Generate music/audio instead of image
@@ -6188,6 +6305,8 @@ Image Models:
   ming-image-design               Ming Image 0.2 Design (12 steps, text-to-image, optional transparency)
   moss_image_sft_int8_convrot     MOSS-Image SFT text-to-image (50 steps, no reference editing)
   moss_image_sft_dmd8_int8_convrot MOSS-Image 8-Step text-to-image (CFG 1, Personal LoRAs)
+  moss-steppe-2x                  MOSS Upscale 2x (Steppe, moss_image_sft_int8_convrot_steppe_2x, 1024x1024 or 2048x2048)
+  kandinsky-imagesr2              Kandinsky ImageSR 2.0 tiled upscaler (--upscale -m kandinsky-imagesr2 --upscale-scale 1|2|4)
   dark_beast_krea2_fp8            Dark Beast Krea 2 text-to-image
   krea2_identity_edit_v1_2        Krea 2 Identity Edit LoRA (up to 2 context images)
   dark_beast_krea2_identity_edit_v1_2  Dark Beast Krea 2 Identity Edit (up to 2 context images)
@@ -6718,16 +6837,34 @@ if (options.multiAngle) {
 }
 
 if (!options.video && !options.music && options.model) {
-  options.model = normalizeSeedreamModelAlias(normalizeGptImageModelAlias(options.model));
+  if (isSeedAudioModel(options.model)) {
+    options.seedAudio = true;
+    options.model = resolveSeedAudioModel(options.model);
+  } else if (isMossSteppe2xModel(options.model)) {
+    options.model = MOSS_STEPPE_2X_MODEL_ID;
+  } else if (isKandinskyImageSr2Model(options.model)) {
+    options.model = KANDINSKY_IMAGESR2_MODEL_ID;
+  } else {
+    options.model = normalizeSeedreamModelAlias(normalizeGptImageModelAlias(options.model));
+  }
+}
+if (options.seedAudio) {
+  options.model = resolveSeedAudioModel(options.model) || SEED_AUDIO_MODEL_ID;
+  options.seedAudioOperation ||= 'generate';
+  try {
+    options.seedAudioOperation = validateSeedAudioOptions(options);
+  } catch (error) {
+    fatalCliError(error.message, { code: 'INVALID_ARGUMENT' });
+  }
 }
 if (options.outputFormat) {
   const normalized = options.outputFormat.toLowerCase();
   options.outputFormat = normalized === 'jpeg' ? 'jpg' : normalized;
   if (options.imageTo3d) {
     // GLB is a model artifact, not an SDK image outputFormat.
-  } else if (options.music || options.speech) {
+  } else if (options.music || options.speech || options.seedAudio) {
     if (!MUSIC_OUTPUT_FORMATS.has(options.outputFormat)) {
-      fatalCliError(`${options.speech ? 'Speech' : 'Music'} output format must be "mp3", "flac", or "wav".`, {
+      fatalCliError(`${options.speech ? 'Speech' : options.seedAudio ? 'Seed Audio' : 'Music'} output format must be "mp3", "flac", or "wav".`, {
         code: 'INVALID_ARGUMENT',
         details: { outputFormat: options.outputFormat }
       });
@@ -7004,6 +7141,9 @@ if (options.video) {
 
   applyCreativeBrainPreflight();
 
+  if (!options.videoWorkflow && resolveMiniMaxH3ControlAlias(String(options.model || '').trim().toLowerCase(), null) !== null) {
+    options.videoWorkflow = 'v2v';
+  }
   if (!options.videoWorkflow && isSeedanceModelSelection(options.model)) {
     if (options.refVideo) {
       options.videoWorkflow = 'v2v';
@@ -7222,7 +7362,7 @@ if (options.music) {
   if (!cliSet.timeout && !timeoutFromConfig && options.timeout === 30000) {
     options.timeout = 600000;
   }
-} else if (options.speech || options.imageTo3d || options.removeBackground) {
+} else if (options.speech || options.seedAudio || options.imageTo3d || options.removeBackground) {
   if (!cliSet.timeout && !timeoutFromConfig) options.timeout = 600000;
 } else if (options.video) {
   if (!options.model) {
@@ -7441,15 +7581,33 @@ if (options.music) {
   options.model = SAM3_MODEL_ID;
   if (!cliSet.timeout && !timeoutFromConfig) options.timeout = 180000;
 } else if (options.upscaleImage) {
-  if (options.model && options.model !== RTX_VSR_MODEL_ID) {
-    fatalCliError(`--upscale requires model ${RTX_VSR_MODEL_ID}.`, {
+  if (options.model && options.model !== RTX_VSR_MODEL_ID && options.model !== KANDINSKY_IMAGESR2_MODEL_ID) {
+    fatalCliError(`--upscale requires model ${RTX_VSR_MODEL_ID} or ${KANDINSKY_IMAGESR2_MODEL_ID}.`, {
       code: 'INVALID_ARGUMENT',
-      details: { model: options.model, requiredModel: RTX_VSR_MODEL_ID }
+      details: { model: options.model, requiredModels: [RTX_VSR_MODEL_ID, KANDINSKY_IMAGESR2_MODEL_ID] }
     });
   }
-  options.model = RTX_VSR_MODEL_ID;
+  options.model = options.model || RTX_VSR_MODEL_ID;
+  if (options.model === RTX_VSR_MODEL_ID && options.upscaleScale < 2) {
+    fatalCliError('--upscale-scale must be between 2 and 4 for rtx_vsr_pro.', {
+      code: 'INVALID_ARGUMENT',
+      details: { flag: '--upscale-scale', value: options.upscaleScale, min: 2, max: 4 }
+    });
+  }
+  if (options.model === KANDINSKY_IMAGESR2_MODEL_ID) {
+    if (cliSet.upscaleTargetLongestEdge) {
+      fatalCliError('--target-longest-edge is only supported by rtx_vsr_pro; use --upscale-scale 1, 2, or 4 for Kandinsky ImageSR 2.0.', {
+        code: 'INVALID_ARGUMENT'
+      });
+    }
+    try {
+      resolveKandinskyVariantFromScale(options.upscaleScale);
+    } catch (error) {
+      fatalCliError(error.message, { code: 'INVALID_ARGUMENT' });
+    }
+  }
   if (!cliSet.timeout && !timeoutFromConfig && options.timeout === 30000) {
-    options.timeout = 120000;
+    options.timeout = options.model === KANDINSKY_IMAGESR2_MODEL_ID ? 300000 : 120000;
   }
 } else if (options.photobooth) {
   // Photobooth uses SDXL Turbo + InstantID ControlNet
@@ -7467,6 +7625,21 @@ if (options.music) {
   }
 } else {
   options.model = options.model || openclawConfig?.defaultImageModel || 'z_image_turbo_bf16';
+}
+
+if (options.model === MOSS_STEPPE_2X_MODEL_ID) {
+  if (options.contextImages.length || options.refImage) {
+    fatalCliError('MOSS-Image SFT generates from text and does not accept guide or reference images.', {
+      code: 'INVALID_ARGUMENT'
+    });
+  }
+  if (!cliSet.width && !widthFromConfig && !widthFromPrompt) options.width = 1024;
+  if (!cliSet.height && !heightFromConfig && !heightFromPrompt) options.height = 1024;
+  try {
+    validateMossSteppe2xSize(options.width, options.height);
+  } catch (error) {
+    fatalCliError(error.message, { code: 'INVALID_ARGUMENT' });
+  }
 }
 
 if (options.transparentBackground && !isMingImageModel(options.model)) {
@@ -7721,7 +7894,7 @@ const wan3HasMediaInput = isWan3ModelLocal(options.model) && Boolean(
   || options.wan3ReferenceFileUrl
   || options.wan3ReferenceLinkUrl
 );
-if (!options.prompt && !options.decomposeImage && !options.projectLookup && !options.seedanceFinalize && !wan3HasMediaInput && !options.segmentImage && !options.segmentVideo && !options.imageTo3d && !options.removeBackground && !options.upscaleImage && !options.upscaleVideo && !options.apiChat && !apiWorkflowUtilityAction && !apiWorkflowStartAction && !apiModelUtilityAction && !liveModelUtilityAction && !loraCatalogUtilityAction && !apiReplayUtilityAction && !contractUtilityAction && !storyboardPlanUtilityAction && !options.estimateVideoCost && !options.multiAngle && !options.showBalance && !options.showVersion && !options.doctor && !options.extractLastFrame && !options.extractFirstFrame && !options.extractFrameAt && !options.trimVideo && !options.verifyVideo && !options.concatVideos && !options.sourceReelDir && !options.remixAudio && !options.listMedia && !options.memoryAction && !options.personalityAction && !personaUtilityAction) {
+if (!options.prompt && !options.seedAudio && !options.decomposeImage && !options.projectLookup && !options.seedanceFinalize && !wan3HasMediaInput && !options.segmentImage && !options.segmentVideo && !options.imageTo3d && !options.removeBackground && !options.upscaleImage && !options.upscaleVideo && !options.apiChat && !apiWorkflowUtilityAction && !apiWorkflowStartAction && !apiModelUtilityAction && !liveModelUtilityAction && !loraCatalogUtilityAction && !apiReplayUtilityAction && !contractUtilityAction && !storyboardPlanUtilityAction && !options.estimateVideoCost && !options.multiAngle && !options.showBalance && !options.showVersion && !options.doctor && !options.extractLastFrame && !options.extractFirstFrame && !options.extractFrameAt && !options.trimVideo && !options.verifyVideo && !options.concatVideos && !options.sourceReelDir && !options.remixAudio && !options.listMedia && !options.memoryAction && !options.personalityAction && !personaUtilityAction) {
   fatalCliError('No prompt provided. Use --help for usage.', { code: 'INVALID_ARGUMENT' });
 }
 
@@ -7903,7 +8076,7 @@ if (options.legacyWan3TaskType !== null) {
   );
 }
 
-if (!options.video && !options.apiChat && !options.apiWorkflowAction && (options.refAudio || options.refVideo || options.refMask || options.referenceAudioIdentity || options.voicePersonaName || options.videoWorkflow || options.seedanceTaskType || options.seedanceDraft || options.seedanceFinalize || options.wan3SmartDuration || options.wan3ReferenceFileUrl || options.wan3ReferenceLinkUrl || cliSet.wan3Ratio || options.frames || options.targetResolution || options.audioStart !== null || options.audioDuration !== null || options.videoStart !== null || options.outpaintPosition || options.outpaintAspectRatio)) {
+if (!options.video && !options.seedAudio && !options.apiChat && !options.apiWorkflowAction && (options.refAudio || options.refVideo || options.refMask || options.refMaskVideo || options.controlVideo || options.referenceAudioIdentity || options.voicePersonaName || options.videoWorkflow || options.seedanceTaskType || options.seedanceDraft || options.seedanceFinalize || options.wan3SmartDuration || options.wan3ReferenceFileUrl || options.wan3ReferenceLinkUrl || cliSet.wan3Ratio || options.frames || options.targetResolution || options.audioStart !== null || options.audioDuration !== null || options.videoStart !== null || options.outpaintPosition || options.outpaintAspectRatio)) {
   fatalCliError('Video-only options (--workflow/--seedance-task-type/--seedance-draft/--seedance-finalize/--wan3-ratio/--smart-duration/--reference-file-url/--reference-link-url/--frames/--target-resolution/--ref-audio/--ref-video/--mask/--outpaint-position/--reference-audio-identity/--voice-persona) require --video.', {
     code: 'INVALID_ARGUMENT'
   });
@@ -8176,8 +8349,26 @@ if (options.video) {
         { code: 'INVALID_ARGUMENT', details: { model: options.model, audioDuration: options.audioDuration } }
       );
     }
+  } else if (isMiniMaxH3ControlModel(options.model)) {
+    if (options.videoWorkflow !== 'v2v') {
+      fatalCliError('MiniMax H3 Video Control requires --workflow v2v.', {
+        code: 'INVALID_ARGUMENT',
+        details: { workflow: options.videoWorkflow, model: options.model }
+      });
+    }
+    if (options.referenceAudioIdentity) {
+      fatalCliError('MiniMax H3 Video Control does not support LTX voice-identity references.', {
+        code: 'INVALID_ARGUMENT',
+        details: { model: options.model }
+      });
+    }
+    try {
+      options.videoControlNetName = validateMiniMaxH3ControlCliOptions(options);
+    } catch (error) {
+      fatalCliError(error.message, { code: 'INVALID_ARGUMENT', details: { model: options.model } });
+    }
   } else if (isMiniMaxH3Video && !['t2v', 'i2v', 'r2v'].includes(options.videoWorkflow)) {
-    fatalCliError('MiniMax H3 models support only t2v, i2v/flf2v, or r2v workflows; FastH3 also has ia2v/flfa2v/a2v audio-to-video.', {
+    fatalCliError('MiniMax H3 models support only t2v, i2v/flf2v, or r2v workflows; FastH3 also has ia2v/flfa2v/a2v audio-to-video, and minimax-h3-control supports v2v.', {
       code: 'INVALID_ARGUMENT',
       details: { workflow: options.videoWorkflow, model: options.model }
     });
@@ -8194,8 +8385,8 @@ if (options.video) {
       details: { model: options.model }
     });
   }
-  if (isMiniMaxH3Video && (options.videoControlNetName || options.refMask || options.referenceAudioIdentity)) {
-    fatalCliError('MiniMax H3 does not support ControlNet, masks, or LTX voice-identity references.', {
+  if (isMiniMaxH3Video && !isMiniMaxH3ControlModel(options.model) && (options.videoControlNetName || options.refMask || options.refMaskVideo || options.controlVideo || options.referenceAudioIdentity)) {
+    fatalCliError('This MiniMax H3 model does not support ControlNet, masks, or LTX voice-identity references. Use -m minimax-h3-control --workflow v2v for H3 Video Control.', {
       code: 'INVALID_ARGUMENT',
       details: { model: options.model }
     });
@@ -8455,10 +8646,10 @@ if (options.video) {
       fatalCliError('a2v does not accept reference image/video.', { code: 'INVALID_ARGUMENT' });
     }
   } else if (options.videoWorkflow === 'v2v') {
-    if (!options.refVideo) {
+    if (!options.refVideo && !(isMiniMaxH3ControlModel(options.model) && options.controlVideo)) {
       fatalCliError('v2v requires --ref-video.', { code: 'INVALID_ARGUMENT' });
     }
-    if (!options.videoControlNetName && !isSeedanceModel(options.model)) {
+    if (!options.videoControlNetName && !isSeedanceModel(options.model) && !isMiniMaxH3ControlModel(options.model)) {
       fatalCliError(`v2v requires --controlnet-name/--control-type (${VIDEO_CONTROLNET_NAMES.join('|')}).`, { code: 'INVALID_ARGUMENT' });
     }
     if (
@@ -8585,25 +8776,41 @@ if (options.video) {
         details: { flag: '--controlnet-name', value: options.videoControlNetName, allowed: VIDEO_CONTROLNET_NAMES }
       });
     }
-    if ((options.videoControlNetName === 'outpaint' || options.videoControlNetName === 'inpaint') && !isLtxV2VModelId(options.model)) {
+    if ((options.videoControlNetName === 'hed' || options.videoControlNetName === 'mlsd') && !isMiniMaxH3ControlModel(options.model)) {
+      fatalCliError(`${options.videoControlNetName} control requires MiniMax H3 Video Control (-m minimax-h3-control --workflow v2v).`, {
+        code: 'INVALID_ARGUMENT',
+        details: { controlNetName: options.videoControlNetName, model: options.model }
+      });
+    }
+    if (options.videoControlNetName === 'outpaint' && !isLtxV2VModelId(options.model)) {
       fatalCliError(`${options.videoControlNetName} control requires an LTX v2v model.`, {
         code: 'INVALID_ARGUMENT',
         details: { controlNetName: options.videoControlNetName, model: options.model },
         hint: 'Use --workflow v2v -m ltx25-v2v --control-type ' + options.videoControlNetName
       });
     }
-    if (options.videoControlNetName === 'inpaint' && !options.refMask) {
-      fatalCliError('LTX v2v inpaint requires --mask <image> (white pixels = region to regenerate).', {
-        code: 'INVALID_ARGUMENT'
+    if (options.videoControlNetName === 'inpaint' && !isLtxV2VModelId(options.model) && !isMiniMaxH3ControlModel(options.model)) {
+      fatalCliError('inpaint control requires an LTX v2v model or MiniMax H3 Video Control (-m minimax-h3-control).', {
+        code: 'INVALID_ARGUMENT',
+        details: { controlNetName: options.videoControlNetName, model: options.model },
+        hint: 'Use --workflow v2v -m ltx25-v2v --control-type inpaint or -m minimax-h3-control --control-type inpaint'
       });
+    }
+    if (options.videoControlNetName === 'inpaint' && !options.refMask && !(isMiniMaxH3ControlModel(options.model) && options.refMaskVideo)) {
+      fatalCliError(
+        isLtxV2VModelId(options.model)
+          ? 'LTX v2v inpaint requires --mask <image> (white pixels = region to regenerate).'
+          : 'MiniMax H3 inpaint requires --mask <image> or --mask-video <video>.',
+        { code: 'INVALID_ARGUMENT' }
+      );
     }
     if (options.videoControlNetName === 'outpaint' && !options.outpaintPosition) {
       options.outpaintPosition = 'center';
     }
   }
 
-  if (options.refMask && options.videoControlNetName !== 'inpaint') {
-    fatalCliError('--mask is only supported with --control-type inpaint.', {
+  if (options.refMask && options.videoControlNetName !== 'inpaint' && !isMiniMaxH3ControlModel(options.model)) {
+    fatalCliError('--mask is only supported with --control-type inpaint (or MiniMax H3 Video Control).', {
       code: 'INVALID_ARGUMENT'
     });
   }
@@ -15647,7 +15854,7 @@ const QUOTE_SKIPPED_UPLOAD_URL = 'https://quote.invalid/reference-not-uploaded';
 
 // GPT Image options that change an image quote, as the SDK's estimate names them.
 const IMAGE_ESTIMATE_PASSTHROUGH = [
-  'gptImageQuality', 'gptImageFrameCount', 'gptImageFrameDurationMs', 'gptImageComplexity'
+  'gptImageQuality', 'gptImageFrameCount', 'gptImageFrameDurationMs', 'gptImageComplexity', 'templateVariant'
 ];
 const IMAGE_ESTIMATE_OUTPUT_FORMATS = new Set(['png', 'jpg', 'webp', 'gif']);
 
@@ -15805,15 +16012,41 @@ async function quoteAudioConfig(client, config) {
     throw quoteUnavailableError(`Sogni has no quote for ${config.modelId}: its default step count is unknown.`);
   }
   const count = config.numberOfMedia || 1;
+  if (options.seedAudio) {
+    const socket = sdkClientOf(client)?.apiClient?.socket;
+    if (typeof socket?.post !== 'function') throw quoteUnavailableError('This Sogni SDK cannot quote Seed Audio 1.5.');
+    const response = await socket.post('/api/v1/job-audio/quote', {
+      model: config.modelId,
+      seedAudioOperation: config.seedAudioOperation,
+      ...(config.referenceVideoUrls?.length ? { referenceVideoUrls: config.referenceVideoUrls } : {}),
+      ...(config.referenceAudioUrls?.length ? { referenceAudioUrls: config.referenceAudioUrls } : {}),
+      ...(config.referenceImageUrls?.length ? { referenceImageUrls: config.referenceImageUrls } : {}),
+      tokenType,
+      numberOfMedia: count
+    });
+    const project = response?.quote?.project;
+    if (!project) throw quoteUnavailableError('Sogni returned no price for this Seed Audio request.');
+    return {
+      estimate: {
+        spark: project.costInSpark,
+        sogni: project.costInSogni,
+        usd: project.costInUSD,
+        ...(response.quoteId ? { quoteId: response.quoteId } : {})
+      },
+      settings: { operation: config.seedAudioOperation, count }
+    };
+  }
   if (options.speech) {
-    // Speech is priced per character of script. The SDK's audio estimate has
-    // no field for the script length, so the socket's estimate route is read
-    // directly with the same parameters the SDK sends.
+    // Speech is priced per character of script. Seed TTS 3.0 counts Han
+    // characters as 2 billable units; Qwen3-TTS counts UTF-16 length.
     const socket = sdkClientOf(client)?.apiClient?.socket;
     if (typeof socket?.get !== 'function') throw quoteUnavailableError('This Sogni SDK cannot quote speech.');
-    const characters = String(config.positivePrompt || '').length;
+    const characters = config.modelId === SEED_TTS_MODEL_ID
+      ? countSeedTtsCharacters(config.positivePrompt || '')
+      : String(config.positivePrompt || '').length;
+    const speechSteps = config.modelId === SEED_TTS_MODEL_ID ? 1 : steps;
     const path = '/api/v1/job-audio/estimate/'
-      + [tokenType, config.modelId, 30, steps, count].map((part) => encodeURIComponent(part)).join('/');
+      + [tokenType, config.modelId, 30, speechSteps, count].map((part) => encodeURIComponent(part)).join('/');
     const response = await socket.get(path, {
       characters,
       ...(config.network ? { network: config.network } : {}),
@@ -17169,6 +17402,8 @@ async function main() {
       let audioBuffer = options.refAudio && !useRefAudioUrl ? await fetchMediaBuffer(options.refAudio) : undefined;
       let videoBuffer = options.refVideo && !useRefVideoUrl ? await fetchMediaBuffer(options.refVideo) : undefined;
       let maskBuffer = options.refMask ? await fetchMediaBuffer(options.refMask) : undefined;
+      let maskVideoBuffer = options.refMaskVideo ? await fetchMediaBuffer(options.refMaskVideo) : undefined;
+      let controlVideoBuffer = options.controlVideo ? await fetchMediaBuffer(options.controlVideo) : undefined;
       const contextImageBuffers = isMiniMaxH3R2v
         ? await Promise.all(options.contextImages.map((reference) => fetchMediaBuffer(reference)))
         : [];
@@ -17565,7 +17800,12 @@ async function main() {
       if (modelDefaults?.shift !== null && modelDefaults?.shift !== undefined && !isMiniMaxH3Model(options.model) && !isWan3Video) {
         projectConfig.shift = modelDefaults.shift;
       }
-      if (options.videoControlNetName && !isSeedanceModel(options.model)) {
+      if (isMiniMaxH3ControlModel(options.model)) {
+        projectConfig.controlNet = buildMiniMaxH3ControlNetPayload(options);
+        if (maskBuffer) projectConfig.referenceMask = maskBuffer;
+        if (maskVideoBuffer) projectConfig.referenceMaskVideo = maskVideoBuffer;
+        if (controlVideoBuffer) projectConfig.controlVideo = controlVideoBuffer;
+      } else if (options.videoControlNetName && !isSeedanceModel(options.model)) {
         const isInOutpaintControl = options.videoControlNetName === 'outpaint' || options.videoControlNetName === 'inpaint';
         projectConfig.controlNet = {
           name: options.videoControlNetName,
@@ -17740,6 +17980,12 @@ async function main() {
       if (upscaleVideoResult?.error || upscaleVideoResult?.message) {
         throw annotateVideoUpscaleError(buildProjectResultError(upscaleVideoResult));
       }
+    } else if (options.seedAudio) {
+      const seedAudioConfig = buildSeedAudioConfig(options);
+      options.outputFormat = seedAudioConfig.outputFormat;
+      log(`Running Seed Audio 1.5 (${seedAudioConfig.seedAudioOperation}) with ${seedAudioConfig.modelId}...`);
+      const result = trackProjectResult(await client.createAudioProject(withBillingMode(seedAudioConfig)));
+      if (result?.error || result?.message) throw buildProjectResultError(result);
     } else if (options.speech) {
       log(`Generating speech (${options.speechMode}) with ${options.model}...`);
       let referenceAudio;
@@ -17780,47 +18026,78 @@ async function main() {
       const result = trackProjectResult(await client.createImageProject(withBillingMode(config)));
       if (result?.error || result?.message) throw buildProjectResultError(result);
     } else if (options.upscaleImage) {
-      log(`Upscaling with ${RTX_VSR_MODEL_ID}...`);
+      const isKandinsky = options.model === KANDINSKY_IMAGESR2_MODEL_ID;
+      log(`Upscaling with ${options.model}...`);
       const sourceBuffer = await fetchMediaBuffer(options.upscaleImage);
       const sourceDimensions = getImageDimensionsFromBuffer(sourceBuffer);
-      const targetDimensions = resolveRtxVsrDimensions(
-        sourceDimensions?.width,
-        sourceDimensions?.height,
-        {
-          scale: options.upscaleScale,
-          targetLongestEdge: options.upscaleTargetLongestEdge
-        }
-      );
-      options.width = targetDimensions.width;
-      options.height = targetDimensions.height;
-      const upscaleOutputFormat = Math.max(options.width, options.height) > RTX_VSR_JPG_THRESHOLD_EDGE
-        ? 'jpg'
-        : 'png';
-      options.outputFormat = upscaleOutputFormat;
-      log(
-        `Source ${sourceDimensions.width}x${sourceDimensions.height}; ` +
-        `target box ${options.width}x${options.height} (aspect ratio preserved).`
-      );
+      let upscaleConfig;
+      if (isKandinsky) {
+        const variant = resolveKandinskyVariantFromScale(options.upscaleScale);
+        validateKandinskyImageSr2Source(variant, sourceDimensions?.width, sourceDimensions?.height);
+        options.width = sourceDimensions.width;
+        options.height = sourceDimensions.height;
+        options.outputFormat = options.outputFormat || 'png';
+        log(
+          `Source ${sourceDimensions.width}x${sourceDimensions.height}; ` +
+          `Kandinsky ImageSR 2.0 scale ${variant} (output ${sourceDimensions.width * options.upscaleScale}x${sourceDimensions.height * options.upscaleScale}).`
+        );
+        upscaleConfig = {
+          modelId: KANDINSKY_IMAGESR2_MODEL_ID,
+          positivePrompt: '',
+          negativePrompt: '',
+          stylePrompt: '',
+          numberOfMedia: 1,
+          tokenType: options.tokenType || 'spark',
+          waitForCompletion: false,
+          sizePreset: 'custom',
+          width: sourceDimensions.width,
+          height: sourceDimensions.height,
+          templateVariant: variant,
+          numberOfPreviews: 0,
+          outputFormat: options.outputFormat,
+          disableNSFWFilter: options.noFilter === true,
+          startingImage: sourceBuffer
+        };
+      } else {
+        const targetDimensions = resolveRtxVsrDimensions(
+          sourceDimensions?.width,
+          sourceDimensions?.height,
+          {
+            scale: options.upscaleScale,
+            targetLongestEdge: options.upscaleTargetLongestEdge
+          }
+        );
+        options.width = targetDimensions.width;
+        options.height = targetDimensions.height;
+        const upscaleOutputFormat = Math.max(options.width, options.height) > RTX_VSR_JPG_THRESHOLD_EDGE
+          ? 'jpg'
+          : 'png';
+        options.outputFormat = upscaleOutputFormat;
+        log(
+          `Source ${sourceDimensions.width}x${sourceDimensions.height}; ` +
+          `target box ${options.width}x${options.height} (aspect ratio preserved).`
+        );
 
-      const upscaleConfig = {
-        modelId: RTX_VSR_MODEL_ID,
-        positivePrompt: '',
-        negativePrompt: '',
-        stylePrompt: '',
-        numberOfMedia: 1,
-        tokenType: options.tokenType || 'spark',
-        waitForCompletion: false,
-        sizePreset: 'custom',
-        width: options.width,
-        height: options.height,
-        steps: 1,
-        numberOfPreviews: 0,
-        outputFormat: upscaleOutputFormat,
-        disableNSFWFilter: true,
-        startingImage: sourceBuffer,
-        startingImageStrength: 1,
-        sourceType: 'upscale-rtx-vsr'
-      };
+        upscaleConfig = {
+          modelId: RTX_VSR_MODEL_ID,
+          positivePrompt: '',
+          negativePrompt: '',
+          stylePrompt: '',
+          numberOfMedia: 1,
+          tokenType: options.tokenType || 'spark',
+          waitForCompletion: false,
+          sizePreset: 'custom',
+          width: options.width,
+          height: options.height,
+          steps: 1,
+          numberOfPreviews: 0,
+          outputFormat: upscaleOutputFormat,
+          disableNSFWFilter: true,
+          startingImage: sourceBuffer,
+          startingImageStrength: 1,
+          sourceType: 'upscale-rtx-vsr'
+        };
+      }
 
       const upscaleResult = trackProjectResult(
         await client.createImageProject(withBillingMode(upscaleConfig))

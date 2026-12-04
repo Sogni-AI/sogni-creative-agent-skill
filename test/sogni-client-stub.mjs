@@ -47,6 +47,7 @@ function persistState() {
       lastEstimateAudioCost: state.lastEstimateAudioCost ?? null,
       lastSdkEstimateVideoCost: state.lastSdkEstimateVideoCost ?? null,
       socketGets: state.socketGets ?? null,
+      socketPosts: state.socketPosts ?? null,
       canceledProjectIds: state.canceledProjectIds ?? null,
       emittedJobs: state.emittedJobs ?? null,
       projectLookups: state.projectLookups ?? null,
@@ -224,6 +225,17 @@ class SogniClientWrapper extends EventEmitter {
         ...(estimate.estimatedRenderSeconds !== undefined
           ? { benchmark: { estimatedRenderTimeSec: estimate.estimatedRenderSeconds, estimatedTotalTimeSec: estimate.estimatedTotalSeconds } }
           : {})
+      };
+    };
+    socket.post = async (path, body) => {
+      const state = getState();
+      state.socketPosts = state.socketPosts || [];
+      state.socketPosts.push({ path, body: body ?? null });
+      persistState();
+      const estimate = estimateResponse();
+      return {
+        quoteId: 'stub-quote-1',
+        quote: { project: { costInSpark: estimate.spark, costInSogni: estimate.sogni, costInUSD: estimate.usd } }
       };
     };
     this.client = {

@@ -490,12 +490,10 @@ Eligible Sogni-hosted renders use Unlimited coverage when active; otherwise rend
 | [`references/loop-maker.md`](./references/loop-maker.md) | One-click image-folder loops with visual deduplication, direct LTX first/last-frame clips, music, and verification |
 | [`references/hosted-api.md`](./references/hosted-api.md) | `--api-chat`, `--durable-chat`, `--api-workflow`, workflow templates, replays, Seedance reference modes, cost controls |
 | [`references/seamless-tiling.md`](./references/seamless-tiling.md) | Seamless repeating patterns, wallpapers, tiling textures, Escher tessellations |
-| [`references/models.md`](./references/models.md) | Choosing models, sizing/divisibility rules, image edit reference limits, music model options, SAM 3 segmentation and Pixal3D 3D options |
+| [`references/models.md`](./references/models.md) | Choosing models, sizing/divisibility rules, image edit reference limits, music/speech/Seed Audio options, Kandinsky/MOSS Steppe upscaling, MiniMax H3 Control, SAM 3, Pixal3D, and layer decomposition (`sogni-agent --decompose-image FILE --layers 6 --quote`, 1024 default or `--bucket 512`) |
 | [`references/krea2-loras.md`](./references/krea2-loras.md) | The 25 Krea 2 LoRAs: IDs, strength ranges, bipolar directions, community fine-tunes, live `--list-loras` discovery |
 | [`references/h3-video-loras.md`](./references/h3-video-loras.md) | MiniMax H3 video LoRAs: per-mode availability, trigger words, positive-only strength bands, live catalog discovery |
 | [`references/personas-memory.md`](./references/personas-memory.md) | Persona CRUD/voice cloning, multi-persona scenes, memories, personality, style transfer, photo restoration |
 | [`references/openclaw-config.md`](./references/openclaw-config.md) | OpenClaw plugin config defaults and overrides |
 | [`references/long-jobs-and-queues.md`](./references/long-jobs-and-queues.md) | Long videos and batches, `--detach` / `--status` / `--result` / `--recent`, why a project is queued (plan limit vs workers), timeouts that no longer cancel |
 | [`skills/README.md`](./skills/README.md) | Hosted per-skill tool surface (for hosts that load focused capability subsets) |
-
-Split one original with `sogni-agent --decompose-image FILE --layers 6 --quote`. Use 1024 by default or `--bucket 512` for a draft. Ordered part lists, boxes and PNG export are documented in references/models.md.

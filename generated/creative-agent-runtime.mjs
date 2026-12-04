@@ -46,7 +46,8 @@ const GATING_POLICIES = [
                 "add_subtitles",
                 "stitch_video",
                 "orbit_video",
-                "dance_montage"
+                "dance_montage",
+                "decompose_image"
             ]
         },
         "rationale": "The latest user message asks about a previous error. Do not retry media; answer from prior tool calls and context."
@@ -85,7 +86,8 @@ const GATING_POLICIES = [
                 "add_subtitles",
                 "stitch_video",
                 "orbit_video",
-                "dance_montage"
+                "dance_montage",
+                "decompose_image"
             ]
         },
         "rationale": "The latest user message asks about prior generation details. Do not create or retry media; answer only from prior tool calls."
@@ -123,7 +125,8 @@ const GATING_POLICIES = [
                 "add_subtitles",
                 "stitch_video",
                 "orbit_video",
-                "dance_montage"
+                "dance_montage",
+                "decompose_image"
             ]
         },
         "rationale": "The latest user message requests a text-only response. Do not call any media generation tools."
@@ -162,7 +165,8 @@ const GATING_POLICIES = [
                 "add_subtitles",
                 "stitch_video",
                 "orbit_video",
-                "dance_montage"
+                "dance_montage",
+                "decompose_image"
             ]
         },
         "rationale": "The latest user message is a diagnostic complaint about prior output. Do not create or retry media; explain what likely went wrong."
@@ -652,6 +656,15 @@ const REPAIR_RECIPES = [
         "repairNoteTemplate": "I need more details before I can run {{toolName}}. {{missingDetail}}"
     },
     {
+        "recipeId": "decompose_image.user_input_incomplete",
+        "version": "1.0.0",
+        "toolName": "decompose_image",
+        "errorCode": "USER_INPUT_INCOMPLETE",
+        "mode": "stopAndAsk",
+        "maxRetries": 0,
+        "repairNoteTemplate": "I need more details before I can run {{toolName}}. {{missingDetail}}"
+    },
+    {
         "recipeId": "generate_image.cost_limit_exceeded",
         "version": "1.0.0",
         "toolName": "generate_image",
@@ -868,6 +881,15 @@ const REPAIR_RECIPES = [
         "repairNoteTemplate": "You have hit the credit limit for this turn. Buy Spark Packs to continue: https://docs.sogni.ai/pricing/#spark-packs"
     },
     {
+        "recipeId": "decompose_image.cost_limit_exceeded",
+        "version": "1.0.0",
+        "toolName": "decompose_image",
+        "errorCode": "COST_LIMIT_EXCEEDED",
+        "mode": "stopAndAsk",
+        "maxRetries": 0,
+        "repairNoteTemplate": "You have hit the credit limit for this turn. Buy Spark Packs to continue: https://docs.sogni.ai/pricing/#spark-packs"
+    },
+    {
         "recipeId": "generate_image.asset_not_found",
         "version": "1.0.0",
         "toolName": "generate_image",
@@ -1078,6 +1100,15 @@ const REPAIR_RECIPES = [
         "recipeId": "dance_montage.asset_not_found",
         "version": "1.0.0",
         "toolName": "dance_montage",
+        "errorCode": "ASSET_NOT_FOUND",
+        "mode": "stopAndAsk",
+        "maxRetries": 0,
+        "repairNoteTemplate": "I cannot find the asset that {{toolName}} needs. {{message}} Which uploaded or generated asset did you want?"
+    },
+    {
+        "recipeId": "decompose_image.asset_not_found",
+        "version": "1.0.0",
+        "toolName": "decompose_image",
         "errorCode": "ASSET_NOT_FOUND",
         "mode": "stopAndAsk",
         "maxRetries": 0,
@@ -1327,6 +1358,15 @@ const REPAIR_RECIPES = [
         "repairNoteTemplate": "{{toolName}} could not run: {{message}}"
     },
     {
+        "recipeId": "decompose_image.workflow_validation_failed",
+        "version": "1.0.0",
+        "toolName": "decompose_image",
+        "errorCode": "WORKFLOW_VALIDATION_FAILED",
+        "mode": "stopAndAsk",
+        "maxRetries": 0,
+        "repairNoteTemplate": "{{toolName}} could not run: {{message}}"
+    },
+    {
         "recipeId": "generate_image.parameter_invalid",
         "version": "1.0.0",
         "toolName": "generate_image",
@@ -1519,6 +1559,15 @@ const REPAIR_RECIPES = [
         "recipeId": "dance_montage.parameter_invalid",
         "version": "1.0.0",
         "toolName": "dance_montage",
+        "errorCode": "PARAMETER_INVALID",
+        "mode": "stopAndAsk",
+        "maxRetries": 0,
+        "repairNoteTemplate": "{{toolName}} rejected the arguments: {{message}}"
+    },
+    {
+        "recipeId": "decompose_image.parameter_invalid",
+        "version": "1.0.0",
+        "toolName": "decompose_image",
         "errorCode": "PARAMETER_INVALID",
         "mode": "stopAndAsk",
         "maxRetries": 0,
@@ -1726,6 +1775,15 @@ const REPAIR_RECIPES = [
         "recipeId": "dance_montage.gpu_worker_failed",
         "version": "1.0.0",
         "toolName": "dance_montage",
+        "errorCode": "GPU_WORKER_FAILED",
+        "mode": "stopAndAsk",
+        "maxRetries": 0,
+        "repairNoteTemplate": "The {{toolName}} worker failed. {{message}} Want me to try again or change the request?"
+    },
+    {
+        "recipeId": "decompose_image.gpu_worker_failed",
+        "version": "1.0.0",
+        "toolName": "decompose_image",
         "errorCode": "GPU_WORKER_FAILED",
         "mode": "stopAndAsk",
         "maxRetries": 0,
@@ -1948,6 +2006,15 @@ const REPAIR_RECIPES = [
         "repairNoteTemplate": "The model {{toolName}} wanted is offline. {{message}} Pick a different model or try again later."
     },
     {
+        "recipeId": "decompose_image.model_unavailable",
+        "version": "1.0.0",
+        "toolName": "decompose_image",
+        "errorCode": "MODEL_UNAVAILABLE",
+        "mode": "stopAndAsk",
+        "maxRetries": 0,
+        "repairNoteTemplate": "The model {{toolName}} wanted is offline. {{message}} Pick a different model or try again later."
+    },
+    {
         "recipeId": "generate_image.permission_required",
         "version": "1.0.0",
         "toolName": "generate_image",
@@ -2158,6 +2225,15 @@ const REPAIR_RECIPES = [
         "recipeId": "dance_montage.permission_required",
         "version": "1.0.0",
         "toolName": "dance_montage",
+        "errorCode": "PERMISSION_REQUIRED",
+        "mode": "stopAndAsk",
+        "maxRetries": 0,
+        "repairNoteTemplate": "{{toolName}} needs permission you have not granted yet. {{message}}"
+    },
+    {
+        "recipeId": "decompose_image.permission_required",
+        "version": "1.0.0",
+        "toolName": "decompose_image",
         "errorCode": "PERMISSION_REQUIRED",
         "mode": "stopAndAsk",
         "maxRetries": 0,
@@ -2490,6 +2566,15 @@ const REPAIR_RECIPES = [
         "repairNoteTemplate": "{{toolName}} timed out. {{message}} Want me to retry, or simplify the request?"
     },
     {
+        "recipeId": "decompose_image.provider_timeout",
+        "version": "1.0.0",
+        "toolName": "decompose_image",
+        "errorCode": "PROVIDER_TIMEOUT",
+        "mode": "stopAndAsk",
+        "maxRetries": 0,
+        "repairNoteTemplate": "{{toolName}} timed out. {{message}} Want me to retry, or simplify the request?"
+    },
+    {
         "recipeId": "generate_image.user_cancelled",
         "version": "1.0.0",
         "toolName": "generate_image",
@@ -2700,6 +2785,15 @@ const REPAIR_RECIPES = [
         "recipeId": "dance_montage.user_cancelled",
         "version": "1.0.0",
         "toolName": "dance_montage",
+        "errorCode": "USER_CANCELLED",
+        "mode": "stopAndAsk",
+        "maxRetries": 0,
+        "repairNoteTemplate": "The {{toolName}} run was cancelled by the user. I will stop here unless you ask me to try again."
+    },
+    {
+        "recipeId": "decompose_image.user_cancelled",
+        "version": "1.0.0",
+        "toolName": "decompose_image",
         "errorCode": "USER_CANCELLED",
         "mode": "stopAndAsk",
         "maxRetries": 0,
@@ -3216,6 +3310,16 @@ const PROMPT_CONTRACTS = [
             "include_audio": "When true, include a generate_music step in the example plan. Defaults to false.",
             "return_format": "Reserved for future use; only \"json\" is supported in Phase 2. Omit if unsure.",
             "existing_template": "Optional full WorkflowTemplate JSON. When supplied, the planner edits this template per the brief instead of designing from scratch — preserves stage ids and unchanged stages, bumps version, and applies the requested modifications. Use this for the chat \"edit this workflow\" flow and the builder \"regenerate from prompt\" button."
+        }
+    },
+    {
+        "contractId": "decompose_image_v1",
+        "version": "1.0.0",
+        "toolName": "decompose_image",
+        "baseDescription": "Split a selected original into editable transparent layers when the artist requests decomposition. Keep their ordered layer descriptions verbatim. For character rigging, plan parts for artist review before quoting. Use the composite by default and select an individual child by its artifact ID for a later edit.",
+        "parameterDocs": {
+            "layers": "Front to back with the background last.",
+            "bucket": "1024 by default, 512 for a draft."
         }
     }
 ];

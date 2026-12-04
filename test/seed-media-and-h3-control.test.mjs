@@ -314,28 +314,18 @@ test('MiniMax H3 Video Control supports all 5 advertised guides (incl. pose) and
   }
 });
 
-test('hand-authored reference docs and Hermes mirrors contain no upstream API provider wording', () => {
+test('reference docs and Hermes mirrors contain no upstream API provider wording', () => {
   for (const rel of [
     'references/models.md',
-    '.agents/skills/sogni-creative-agent-skill/references/models.md'
+    '.agents/skills/sogni-creative-agent-skill/references/models.md',
+    'references/video-prompting.md',
+    '.agents/skills/sogni-creative-agent-skill/references/video-prompting.md',
+    'SKILL.md'
   ]) {
     const text = readFileSync(join(REPO_ROOT, rel), 'utf8').toLowerCase();
     assert.ok(!text.includes('byteplus'), `${rel} must not mention BytePlus`);
     assert.ok(!text.includes('modelark'), `${rel} must not mention ModelArk`);
     assert.ok(!text.includes('volcengine'), `${rel} must not mention Volcengine`);
     assert.ok(!text.includes('runware'), `${rel} must not mention Runware`);
-  }
-  for (const rel of [
-    'references/video-prompting.md',
-    '.agents/skills/sogni-creative-agent-skill/references/video-prompting.md'
-  ]) {
-    const raw = readFileSync(join(REPO_ROOT, rel), 'utf8');
-    // Strip generated prompt-guide blocks (validated verbatim against pinned @sogni-ai/sogni-intelligence-client).
-    const handAuthored = raw.replace(
-      /<!-- BEGIN GENERATED PROMPT GUIDE:[\s\S]*?<!-- END GENERATED PROMPT GUIDE:[^>]+-->/g,
-      ''
-    ).toLowerCase();
-    assert.ok(!handAuthored.includes('byteplus'), `${rel} hand-authored prose must not mention BytePlus`);
-    assert.ok(!handAuthored.includes('modelark'), `${rel} hand-authored prose must not mention ModelArk`);
   }
 });

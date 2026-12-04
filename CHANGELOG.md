@@ -1,3 +1,9 @@
+## [3.77.0] - 2026-12-03
+
+- Added Ming Image 0.2 Design (`-m ming-image-design`, with optional `--transparent`) and Ming Image 0.2 Design-Layer (`--decompose-image`), Kandinsky ImageSR 2.0 tiled image upscaling (`--upscale -m kandinsky-imagesr2 --upscale-scale 1|2|4`), MOSS Upscale 2x Steppe (`-m moss-steppe-2x`), ByteDance Seed TTS 3.0 (`--speech -m seed-tts-3-0`), ByteDance Seed Audio 1.5 (`--seed-audio generate|translate|separate`), and MiniMax H3 Video Control (`-m minimax-h3-control` with `depth`, `hed`, `mlsd`, `pose`, `inpaint`, and `canny` guides).
+- Updated Seedance 2.5 Flash help and reference-video limits, and replaced upstream API-provider mentions in reference docs and prompt guides with ByteDance model attribution.
+- Use Sogni SDK 5.98.0 and intelligence-client 4.42.0.
+
 ## [3.76.0] - 2026-11-28
 
 - Select `seedream-5-5` (Seedream 5.5 Standard; also "Seedream" and "Seedream 5.5 Filtered") or `seedream-5-0-pro` (Seedream 5.0 Pro) to generate images or edit from 1-10 references with the content filter on and no likeness agreement. Both Seedream 5.5 models now render up to 3840x2160 (8,294,400 pixels) with eight 4K presets.

@@ -1,1 +1,1 @@
-export const PACKAGE_VERSION = '3.76.0';
+export const PACKAGE_VERSION = '3.77.0';

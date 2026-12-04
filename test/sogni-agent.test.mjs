@@ -487,6 +487,28 @@ test('default image generation uses 512x512 and prompt', () => {
   assert.equal(state.lastImageProject.sizePreset, 'custom');
 });
 
+test('Ming requests keep the artist prompt and only request alpha explicitly', () => {
+  for (const [flags, expected] of [[[], undefined], [['--transparent'], 'png'], [['--transparent', '--format', 'webp'], 'webp']]) {
+    const { exitCode, state, stderr } = runCli(['-m', 'ming-image-design', ...flags, 'A sticker']);
+    assert.equal(exitCode, 0, stderr);
+    const project = state.lastImageProject;
+    assert.equal(project.modelId, 'ming_image_02_design_int8_convrot');
+    assert.equal(project.positivePrompt, 'A sticker');
+    assert.deepEqual([project.width, project.height, project.steps, project.guidance], [1024, 1024, 12, 1]);
+    assert.equal(project.transparentBackground, expected ? true : undefined);
+    assert.equal(project.outputFormat, expected);
+  }
+  const copy = 'Print the label "{size|fit}" on each shipping box';
+  const batch = runCli(['-m', 'ming-image-design', '--count', '2', copy]);
+  assert.equal(batch.exitCode, 0, batch.stderr);
+  assert.equal(batch.state.lastImageProject.positivePrompt, copy);
+  assert.equal(batch.state.lastImageProject.numberOfMedia, 2);
+  expectCliError(['-m', 'ming-image-design', '--transparent', '--format', 'jpeg', 'A sticker'], 'needs PNG or WebP');
+  expectCliError(['-m', 'z-turbo', '--transparent', 'A sticker'], 'only available for Ming');
+  expectCliError(['-m', 'ming-image-design', '--width', '2048', '--height', '512', 'A label'], '512–1536');
+  expectCliError(['-m', 'ming-image-design', '--width', '2048', '--height', '2048', 'A sticker'], '1,048,576');
+});
+
 test('MOSS composition scales reach image projects and preserve zero', () => {
   const { exitCode, state, stderr } = runCli([
     '-m', 'moss_image_sft_int8_convrot', '--moss-rope-scale-x', '0.5',
@@ -12513,4 +12535,32 @@ test('a result download retries transient DNS lookup failures instead of failing
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('decomposition command quotes a list and refuses unadvertised modes and count-only overflow', () => {
+  const directory = makeTempHome('sogni-layers-');
+  const input = ['--decompose-image', SCREENSHOT_FIXTURE, '--no-update-check', '--json'];
+  const offered = runCli([...input, '--layer-options']);
+  assert.equal(offered.exitCode, 0, offered.stderr);
+  const available = JSON.parse(offered.stdout);
+  assert.deepEqual(available.modes, ['general', 'boxes']);
+  assert.deepEqual(available.countOnly, [3, 4, 5, 6]);
+  assert.deepEqual(available.counts, [3, 4, 5, 6, 7, 8]);
+  assert.doesNotMatch(offered.stdout, /--plan-layers|rigging/);
+  const hidden = runCli([...input, '--layer-mode', 'rigging']);
+  assert.notEqual(hidden.exitCode, 0);
+  assert.match(hidden.stderr + hidden.stdout, /Available modes: general, boxes/);
+  const overflow = runCli([...input, '--layers', '7', '--quote']);
+  assert.notEqual(overflow.exitCode, 0);
+  assert.match(overflow.stderr + overflow.stdout, /Count-only/);
+  const file = join(directory, 'parts.json');
+  const layers = Array.from({ length: 8 }, (_, i) => ({ description: `Part ${i + 1}` }));
+  writeFileSync(file, JSON.stringify(layers));
+  const quote = runCli([...input, '-m', 'ming-image-design-layer', '--layer-list', file, '--bucket', '512', '--quote']);
+  assert.equal(quote.exitCode, 0, quote.stderr);
+  assert.equal(quote.state.lastEstimateImageCost.mingLayers.bucket, 512);
+  assert.deepEqual(quote.state.lastEstimateImageCost.mingLayers.layers, layers);
+  const denied = runCli([...input, '--output-format', 'jpg']);
+  assert.notEqual(denied.exitCode, 0);
+  assert.match(denied.stderr + denied.stdout, /transparent PNG/);
 });

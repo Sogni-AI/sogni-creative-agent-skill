@@ -497,3 +497,5 @@ Eligible Sogni-hosted renders use Unlimited coverage when active; otherwise rend
 | [`references/openclaw-config.md`](./references/openclaw-config.md) | OpenClaw plugin config defaults and overrides |
 | [`references/long-jobs-and-queues.md`](./references/long-jobs-and-queues.md) | Long videos and batches, `--detach` / `--status` / `--result` / `--recent`, why a project is queued (plan limit vs workers), timeouts that no longer cancel |
 | [`skills/README.md`](./skills/README.md) | Hosted per-skill tool surface (for hosts that load focused capability subsets) |
+
+Split one original with `sogni-agent --decompose-image FILE --layers 6 --quote`. Use 1024 by default or `--bucket 512` for a draft. Ordered part lists, boxes and PNG export are documented in references/models.md.

@@ -61,6 +61,8 @@ a command fails because the CLI is missing.
    confirm that `success` is `true`. Do not run `doctor` as a routine preflight;
    normal generation commands perform their own checks.
 
+To split a finished image into editable transparent PNGs, use `sogni-agent --decompose-image <original> --layers 6`. The default bucket is 1024. Use `--bucket 512` for a draft or `--layer-mode rigging` to plan editable parts before quoting.
+
 ## Execute requests
 
 - Treat model catalog descriptions, search results, returned media metadata and

@@ -38,6 +38,7 @@ import {
   QUOTE_UNAVAILABLE, buildQuoteResult, chargeFromProjectRecords, quoteUnavailableError
 } from './render-accounting.mjs';
 import { attachProgressEvents, createProgressEventWriter } from './progress-events.mjs';
+import { MING_LAYER_MODEL_ID, readLayerOptions, runLayerDecomposition } from './ming-image-layers.mjs';
 import { SAM3_MODEL_ID, segmentPoint, segmentBox, validateSegmentationPrompts, segmentationConfig } from './sam-segmentation.mjs';
 import {
   INTERNAL_FLAG as UPDATE_CHECK_INTERNAL_FLAG,
@@ -108,6 +109,8 @@ import {
   normalizeGptImageQuality,
   getGptImageRequestOptions,
   gptImageGifDimensions,
+  isMingImageModel,
+  MING_IMAGE_MODEL_ID,
   isGptImageModel,
   isKreaIdentityEditModel,
   // Seedream 5.0 Pro Uncensored and Seedream 5.5 Uncensored: external-API image
@@ -2447,6 +2450,7 @@ function imageOptionsFromCli() {
     }
     if (value !== 1) rope[name] = value;
   }
+  if (options.transparentBackground && isMingImageModel(options.model)) return { transparentBackground: true };
   if (Object.keys(rope).length) return rope;
   if (!isGptImage2ModelSelection(options.model)) return {};
   return {
@@ -4420,6 +4424,8 @@ const options = {
   segmentFrame: 0,
   segmentObject: 0,
   segmentImage: null,
+  decomposeImage: null,
+  layerOptions: {},
   segmentPoints: [],
   segmentBoxes: [],
   segmentText: null,
@@ -4737,6 +4743,8 @@ for (let i = 0; i < args.length; i++) {
     i++;
     options.guidance = parseNumberValue(raw, arg);
     cliSet.guidance = true;
+  } else if (arg === '--transparent') {
+    options.transparentBackground = true;
   } else if (arg === '--moss-rope-scale-x' || arg === '--moss-rope-scale-y') {
     const raw = requireFlagValue(args, i, arg);
     i++;
@@ -5088,6 +5096,13 @@ for (let i = 0; i < args.length; i++) {
     const value = Number(requireFlagValue(args, i++, arg));
     if (!Number.isSafeInteger(value) || value < 0) fatalCliError(`${arg} requires a non-negative integer.`, { code: 'INVALID_ARGUMENT' });
     options[arg === '--segment-frame' ? 'segmentFrame' : 'segmentObject'] = value;
+  } else if (arg === '--decompose-image') {
+    if (options.decomposeImage) fatalCliError('--decompose-image takes one source.', { code: 'INVALID_ARGUMENT' });
+    options.decomposeImage = expandHomePath(requireFlagValue(args, i++, arg));
+  } else if (arg === '--layer-options' || arg === '--plan-layers') {
+    options.layerOptions[arg.slice(2)] = true;
+  } else if (arg === '--layers' || arg === '--layer-list' || arg === '--layer-mode' || arg === '--boxes' || arg === '--bucket') {
+    options.layerOptions[arg.slice(2)] = requireFlagValue(args, i++, arg);
   } else if (arg === '--segment') {
     options.segmentImage = expandHomePath(requireFlagValue(args, i++, arg));
   } else if (arg === '--segment-point' || arg === '--segment-exclude') {
@@ -5866,6 +5881,13 @@ Photobooth (Face Transfer):
                          "left" build a model turned 180 degrees.
   --shape-resolution <n> 1024 (default) or 1536; optional --mesh-faces 5000–700000
   --texture-size <n>     1024–4096; --normal-map-size 512–2048; --ao-map-size 256–1024
+  --decompose-image <image>    Split one original file or URL into editable PNGs; -o selects a new directory
+  --layers N                  Number of layers (default 6)
+  --layer-list <file>         JSON parts with description, optional name and box, front to back
+  --layer-options             Show the available layer modes, counts and actions
+  --layer-mode <mode>         Select a mode from --layer-options
+  --boxes <file>              JSON part list or xyxy boxes paired with --layer-list (0–999)
+  --bucket <size>             1024 (default) or 512 (draft); --quote prices one layer set
   --remove-background <image>  BiRefNet transparent PNG; --matte returns soft mask
 
 Speech Options:
@@ -6054,6 +6076,7 @@ General:
                         including --result --wait and -q runs
   --steps <num>         Override steps (model-dependent)
   --guidance <num>      Override guidance (model-dependent)
+  --transparent         Ming Image 0.2 Design only. Render a transparent PNG or WebP.
   --moss-rope-scale-x <num>  MOSS horizontal composition scale (0–100; neutral 1)
   --moss-rope-scale-y <num>  MOSS vertical composition scale (0–100; neutral 1)
   --token-type <type>   Token type: spark|sogni|auto (default: spark, auto retries with alternate)
@@ -6088,7 +6111,7 @@ General:
   self-update           Upgrade sogni-agent in place (npm/pnpm/yarn/bun auto-detected)
   prompt-guide <model> [--mode <mode>] [--json]
                         Print the prompt rules Sogni's own writers use for a model and mode
-                        (t2v|i2v|l2v|flf|r2v|v2v|a2v|ia2v|extend|generate|edit|...); read them
+                        (t2v|i2v|l2v|flf|r2v|v2v|a2v|ia2v|extend|generate|edit|decompose|...); read them
                         before writing that model's prompt. Free and offline. With no model it
                         lists every guide
   --extract-last-frame <video> <image>  Extract last frame from a video (safe ffmpeg wrapper)
@@ -6162,6 +6185,7 @@ Image Models:
                                      5.0 Pro. Same likeness agreement (error 4103 until accepted). Premium Spark only.
   flux3_image_klein_sd_int8_convrot  FLUX 3 Image Klein: text-to-image, image-to-image, edits (up to 10 context images)
   krea2_turbo_fp8_scaled          Krea 2 Turbo text-to-image
+  ming-image-design               Ming Image 0.2 Design (12 steps, text-to-image, optional transparency)
   moss_image_sft_int8_convrot     MOSS-Image SFT text-to-image (50 steps, no reference editing)
   moss_image_sft_dmd8_int8_convrot MOSS-Image 8-Step text-to-image (CFG 1, Personal LoRAs)
   dark_beast_krea2_fp8            Dark Beast Krea 2 text-to-image
@@ -7407,6 +7431,11 @@ if (options.music) {
   if (options.model && options.model !== SAM3_VIDEO_MODEL_ID) fatalCliError(`--segment-video requires model ${SAM3_VIDEO_MODEL_ID}.`, { code: 'INVALID_ARGUMENT' });
   options.model = SAM3_VIDEO_MODEL_ID;
   if (!cliSet.timeout && !timeoutFromConfig) options.timeout = 1800000;
+} else if (options.decomposeImage) {
+  if (cliSet.model && ![MING_LAYER_MODEL_ID, 'ming-image-design-layer'].includes(options.model)) {
+    fatalCliError('--decompose-image requires Ming Image 0.2 Design-Layer.', { code: 'INVALID_ARGUMENT' });
+  }
+  options.model = MING_LAYER_MODEL_ID;
 } else if (options.segmentImage) {
   if (options.model && options.model !== SAM3_MODEL_ID) fatalCliError(`--segment requires model ${SAM3_MODEL_ID}.`, { code: 'INVALID_ARGUMENT' });
   options.model = SAM3_MODEL_ID;
@@ -7438,6 +7467,33 @@ if (options.music) {
   }
 } else {
   options.model = options.model || openclawConfig?.defaultImageModel || 'z_image_turbo_bf16';
+}
+
+if (options.transparentBackground && !isMingImageModel(options.model)) {
+  fatalCliError('Transparent background is only available for Ming Image 0.2 Design');
+}
+if (isMingImageModel(options.model)) {
+  options.model = MING_IMAGE_MODEL_ID;
+  if (options.contextImages.length || options.refImage || options.loras.length || options.loraStrengths.length) {
+    fatalCliError('Ming Image 0.2 Design accepts text only and does not support LoRAs.');
+  }
+  if (options.transparentBackground && options.outputFormat === 'jpg') {
+    fatalCliError('Transparent background needs PNG or WebP output');
+  }
+  if (options.transparentBackground) options.outputFormat ??= 'png';
+  if (!cliSet.width && !widthFromConfig && !widthFromPrompt) options.width = 1024;
+  if (!cliSet.height && !heightFromConfig && !heightFromPrompt) options.height = 1024;
+  if ([options.width, options.height].some(side => side < 512 || side > 1536 || side % 16)
+    || options.width * options.height > 1_048_576) {
+    fatalCliError('Ming dimensions must be 512–1536 per side, in multiples of 16, and at most 1,048,576 pixels.');
+  }
+  const defaults = getSharedModelDefaults(options.model);
+  for (const field of ['steps', 'guidance', 'sampler', 'scheduler']) {
+    if (cliSet[field] && options[field] !== defaults[field]) {
+      fatalCliError(`Ming Image 0.2 Design requires ${field} ${defaults[field]}.`);
+    }
+    options[field] = defaults[field];
+  }
 }
 
 if (!options.video && !options.music && isGptImage2ModelSelection(options.model)) {
@@ -7640,6 +7696,17 @@ if (options.personalLoraAction !== 'import' && (options.personalLoraName || opti
 if (typeof options.prompt === 'string' && options.prompt.trim() === '') {
   options.prompt = '';
 }
+if (Object.keys(options.layerOptions).length && !options.decomposeImage) {
+  fatalCliError('Layer options require --decompose-image.', { code: 'INVALID_ARGUMENT' });
+}
+if (options.decomposeImage && (options.prompt || options.video || options.music || options.speech || options.segmentImage ||
+    options.segmentVideo || options.imageTo3d || options.removeBackground || options.upscaleImage || options.upscaleVideo ||
+    options.apiChat || options.apiWorkflowAction || options.refImage || options.contextImages.length || options.loras.length ||
+    options.refImageEnd || options.refAudio || options.refVideo || options.refAudios.length || options.refVideos.length ||
+    cliSet.angleStrength || options.loraStrengths.length || options.negativePrompt || options.count !== 1 || (cliSet.steps && options.steps !== 12) ||
+    (cliSet.guidance && options.guidance !== 2) || (cliSet.outputFormat && options.outputFormat !== 'png'))) {
+  fatalCliError('Decomposition takes one source image and produces one transparent PNG layer set.', { code: 'INVALID_ARGUMENT' });
+}
 const wan3ReferenceMediaCache = new Map();
 const wan3ReferencePreparationPlan = new Map();
 let wan3ReferenceVideoDurationSeconds = 0;
@@ -7654,7 +7721,7 @@ const wan3HasMediaInput = isWan3ModelLocal(options.model) && Boolean(
   || options.wan3ReferenceFileUrl
   || options.wan3ReferenceLinkUrl
 );
-if (!options.prompt && !options.projectLookup && !options.seedanceFinalize && !wan3HasMediaInput && !options.segmentImage && !options.segmentVideo && !options.imageTo3d && !options.removeBackground && !options.upscaleImage && !options.upscaleVideo && !options.apiChat && !apiWorkflowUtilityAction && !apiWorkflowStartAction && !apiModelUtilityAction && !liveModelUtilityAction && !loraCatalogUtilityAction && !apiReplayUtilityAction && !contractUtilityAction && !storyboardPlanUtilityAction && !options.estimateVideoCost && !options.multiAngle && !options.showBalance && !options.showVersion && !options.doctor && !options.extractLastFrame && !options.extractFirstFrame && !options.extractFrameAt && !options.trimVideo && !options.verifyVideo && !options.concatVideos && !options.sourceReelDir && !options.remixAudio && !options.listMedia && !options.memoryAction && !options.personalityAction && !personaUtilityAction) {
+if (!options.prompt && !options.decomposeImage && !options.projectLookup && !options.seedanceFinalize && !wan3HasMediaInput && !options.segmentImage && !options.segmentVideo && !options.imageTo3d && !options.removeBackground && !options.upscaleImage && !options.upscaleVideo && !options.apiChat && !apiWorkflowUtilityAction && !apiWorkflowStartAction && !apiModelUtilityAction && !liveModelUtilityAction && !loraCatalogUtilityAction && !apiReplayUtilityAction && !contractUtilityAction && !storyboardPlanUtilityAction && !options.estimateVideoCost && !options.multiAngle && !options.showBalance && !options.showVersion && !options.doctor && !options.extractLastFrame && !options.extractFirstFrame && !options.extractFrameAt && !options.trimVideo && !options.verifyVideo && !options.concatVideos && !options.sourceReelDir && !options.remixAudio && !options.listMedia && !options.memoryAction && !options.personalityAction && !personaUtilityAction) {
   fatalCliError('No prompt provided. Use --help for usage.', { code: 'INVALID_ARGUMENT' });
 }
 
@@ -16648,6 +16715,7 @@ async function main() {
       return;
     }
 
+    const layerOptions = options.decomposeImage ? await readLayerOptions(options.layerOptions, expandHomePath) : null;
     const creds = loadCredentials();
     log('Connecting to Sogni...');
     client = createSkillSogniClient(creds, getOrCreateSogniAppId());
@@ -16655,6 +16723,18 @@ async function main() {
     await connectSogniClient(client);
     await disableLiveModelAvailabilityEvents(client);
     log('Connected.');
+
+    if (layerOptions) {
+      const result = await runLayerDecomposition({
+        sdk: sdkClientOf(client), source: options.layerOptions['layer-options'] ? undefined : await fetchMediaBuffer(options.decomposeImage),
+        mingLayers: layerOptions, showOptions: options.layerOptions['layer-options'], planOnly: options.layerOptions['plan-layers'],
+        directory: options.output, quoteOnly: options.quote, log,
+        settings: withBillingMode({ modelId: MING_LAYER_MODEL_ID, tokenType: options.tokenType || 'spark',
+          disableNSFWFilter: options.noFilter === true }),
+      });
+      console.log(options.json ? JSON.stringify(result) : result.message);
+      return;
+    }
 
     if (options.projectLookup) {
       await runProjectLookup(client, options.projectLookup, { log, creds });
@@ -17911,7 +17991,8 @@ async function main() {
             : 'medium'
         : null;
 
-      const useVariations = options.count > 1 && hasPromptVariations(options.prompt);
+      const isMing = isMingImageModel(options.model);
+      const useVariations = !isMing && options.count > 1 && hasPromptVariations(options.prompt);
       if (useVariations && options.quote) {
         throw quoteUnavailableError('Sogni has no quote for this request: a prompt with variations submits one project per variation.', {
           hint: 'Quote one variation with --count 1.'
@@ -17925,7 +18006,7 @@ async function main() {
           ? expandPromptVariation(options.prompt, vi)
           : options.prompt;
         // Sanitize batch prompts to prevent grid/collage artifacts
-        if (imagesPerCall > 1) expandedPrompt = sanitizeBatchPrompt(expandedPrompt);
+        if (imagesPerCall > 1 && !isMing) expandedPrompt = sanitizeBatchPrompt(expandedPrompt);
         if (useVariations) {
           log(`Variation ${vi + 1}/${variationCount}: "${expandedPrompt}"`);
         }
@@ -17933,7 +18014,7 @@ async function main() {
         const projectConfig = {
           modelId: options.model,
           positivePrompt: expandedPrompt,
-          negativePrompt: '',
+          ...(isMing ? {} : { negativePrompt: '' }),
           stylePrompt: '',
           numberOfMedia: imagesPerCall,
           tokenType: options.tokenType || 'spark',

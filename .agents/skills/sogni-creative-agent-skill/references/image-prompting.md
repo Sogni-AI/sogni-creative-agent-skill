@@ -81,6 +81,7 @@ Before writing an image prompt, print the rules Sogni's own image prompt writer 
 | `sd3` | generate | Stable Diffusion 3 text-to-image | `sogni-agent prompt-guide sd3 --mode generate` |
 | `krea2` | generate | Krea 2 text-to-image | `sogni-agent prompt-guide krea-2 --mode generate` |
 | `krea2` | edit | Krea 2 Identity Edit image editing | `sogni-agent prompt-guide krea2-identity-edit --mode edit` |
+| `ming-image-design` | generate | Ming Image 0.2 Design text-to-image | `sogni-agent prompt-guide ming-image-design --mode generate` |
 | `moss-image` | generate | MOSS-Image text-to-image | `sogni-agent prompt-guide moss-image --mode generate` |
 | `flux3-klein` | generate | FLUX 3 Image Klein text-to-image | `sogni-agent prompt-guide flux-3-klein --mode generate` |
 | `flux3-klein` | edit | FLUX 3 Image Klein image editing | `sogni-agent prompt-guide flux-3-klein --mode edit` |

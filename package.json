@@ -101,6 +101,7 @@
     "generated/creative-agent-runtime.mjs",
     "sogni-agent.mjs",
     "sam-segmentation.mjs",
+    "ming-image-layers.mjs",
     "media-utilities.mjs",
     "sam-video-segmentation.mjs",
     "account-personas.mjs",

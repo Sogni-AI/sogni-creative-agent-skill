@@ -1188,3 +1188,9 @@ Issues and feature requests: [github.com/Sogni-AI/sogni-creative-agent-skill/iss
 [MIT](./LICENSE) © Sogni AI
 
 Personal LoRA imports and library management: read [Personal LoRAs](./references/personal-loras.md) for account-bound discovery, asynchronous import status, consent, compatible models, and rendering with owned adapters.
+
+## Split an image into editable layers
+
+Use `sogni-agent --decompose-image poster.png --layer-options` to see the current modes, counts and actions. Run `sogni-agent --decompose-image poster.png --layers 6 --quote` for the exact price. Remove `--quote` and add `-o poster-layers` to save the composite, numbered transparent PNGs and manifest in a new directory. The default bucket is 1024. Use `--bucket 512` for a softer draft.
+
+Pass `--layer-list parts.json` for an ordered JSON array of objects with a description and optional name. Put the frontmost part first and the background last. Choose 3–6 layers by count, or 3–8 with a list or boxes. For boxes, pass `--layer-mode boxes --boxes boxes.json` with a description and integer xyxy box on a 0–999 grid for each foreground part. The final background can omit its box.

@@ -98,6 +98,7 @@ dimensions. "high quality" / "best quality" / "pro" → `-Q pro`; quick drafts �
 | `qwen_image_2512_fp8_lightning` | Variable | Qwen Image 2512 Lightning |
 | `flux3_image_klein_sd_int8_convrot` | Variable | FLUX 3 Image Klein (Black Forest Labs): text-to-image, image-to-image, and edits from up to 10 optional context images; the edit model for type and graphic design, and the `-c` default for 3-10 references |
 | `krea2_turbo_fp8_scaled` | Fast | Krea 2 Turbo text-to-image, fast high-quality generations with strong prompt adherence |
+| `ming-image-design` (`ming_image_02_design_int8_convrot`) | 12 steps | Posters, labels and product shots. Use `--transparent` for cutout PNGs or WebPs. Default 1024×1024. |
 | `moss_image_sft_int8_convrot` | Full-step | Uncensored MOSS-Image SFT text-to-image with compatible Personal LoRAs; natural-language captions, tags and experimental JSON layouts; 50 steps, CFG 3, Euler / sgm_uniform |
 | `moss_image_sft_dmd8_int8_convrot` | 8-step | Uncensored MOSS-Image with the built-in DMD adapter; CFG 1, Euler / sgm_uniform; compatible Personal LoRAs |
 | `dark_beast_krea2_fp8` | Fast | Dark Beast Krea 2 community text-to-image fine-tune |
@@ -1725,3 +1726,9 @@ For a still-image edit, supply the original as the first `-c` reference and its 
 sogni-agent -m gpt-image-2.6-flare --output-format gif --image-frame-count 9 --image-frame-duration-ms 200 -o ./wave.gif "A small robot waves, seamless loop"
 sogni-agent -m gpt-image-2.6-sunburst -c original.jpg --image-markup-url https://example.com/annotation.png -o ./edited.png "Replace the circled chair with a red armchair"
 ```
+
+## Split an image into editable layers
+
+Run `sogni-agent --decompose-image poster.png --layers 6 --quote` for the exact price. Remove `--quote` and add `-o poster-layers` to save the composite, numbered transparent PNGs and manifest in a new directory. The default bucket is 1024. Use `--bucket 512` for a softer draft.
+
+Pass `--layer-list parts.json` for an ordered JSON array of objects with a description and optional name. Put the frontmost part first and the background last. Choose 3–6 layers by count, or 3–8 with a list or boxes. For boxes, pass `--layer-mode boxes --boxes boxes.json` with a description and integer xyxy box on a 0–999 grid for each foreground part. The final background can omit its box.

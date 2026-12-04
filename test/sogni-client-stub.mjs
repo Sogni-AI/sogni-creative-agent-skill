@@ -43,6 +43,7 @@ function persistState() {
       lastEditProject: state.lastEditProject ?? null,
       lastEstimateVideoCost: state.lastEstimateVideoCost ?? null,
       lastEstimateImageCost: state.lastEstimateImageCost ?? null,
+      ...(state.lastLayerPlan && { lastLayerPlan: state.lastLayerPlan }),
       lastEstimateAudioCost: state.lastEstimateAudioCost ?? null,
       lastSdkEstimateVideoCost: state.lastSdkEstimateVideoCost ?? null,
       socketGets: state.socketGets ?? null,
@@ -164,6 +165,11 @@ function makeSdkProjects(appId) {
   projects.created = [];
   Object.defineProperty(projects, 'trackedProjects', { get: () => [...projects.created, ...(tracked ?? [])] });
   // Price reads: image estimates, SDK-level video estimates, tier defaults and stored project records.
+  projects.planLayers = async ({ mode, layerCount }) => {
+    getState().lastLayerPlan = { mode, layerCount };
+    persistState();
+    return { layers: [{ description: 'Character' }, { description: 'Background' }] };
+  };
   projects.estimateCost = async (params) => {
     if (process.env.SOGNI_AGENT_TEST_ESTIMATE_ERROR_JSON) {
       const failure = envJson('SOGNI_AGENT_TEST_ESTIMATE_ERROR_JSON');
@@ -179,6 +185,7 @@ function makeSdkProjects(appId) {
     return estimateResponse();
   };
   projects.getModelOptions = async (modelId) => {
+    if (modelId === 'ming_image_02_design_layer_int8_convrot') return { mingLayerModes: ['general', 'boxes'], mingLayerCounts: { 512: [3, 4, 5, 6, 7, 8], 1024: [3, 4, 5, 6, 7, 8] } };
     const steps = envJson('SOGNI_AGENT_TEST_MODEL_STEPS_JSON') ?? {};
     return { steps: { default: steps[modelId] ?? 8 } };
   };

@@ -8212,6 +8212,51 @@ test('subscription lookup failure falls back to the balance check', () => {
   assert.equal(payload.errorCode, 'INSUFFICIENT_BALANCE');
 });
 
+test('the quote ceiling reaches image submission as an exact decimal', () => {
+  const { exitCode, state } = runCli(['--max-project-spark', '178.378200000000018', 'a duck on a skateboard']);
+  assert.equal(exitCode, 0);
+  assert.equal(state?.lastImageProject?.maxProjectSpark, '178.378200000000018');
+  for (const invalid of ['-1', '1e3', '0.1234567890123456789']) {
+    assert.equal(runCli(['--max-project-spark', invalid, 'a duck']).exitCode, 1);
+  }
+});
+
+test('video preflight checks the account price without binding a ceiling nobody passed', () => {
+  const balance = (spark) => JSON.stringify({ spark, sogni: 0, lastUpdated: new Date().toISOString() });
+  const env = {
+    SOGNI_AGENT_TEST_BALANCE_JSON: balance(5),
+    SOGNI_AGENT_TEST_SUBSCRIPTION_JSON: JSON.stringify({ active: false, status: 'none' }),
+    SOGNI_AGENT_TEST_ESTIMATE_JSON: JSON.stringify({
+      token: '10', usd: '0.05', spark: '10', sogni: '20',
+      accountPrice: { token: '4', usd: '0.02', spark: '4', sogni: '8', discountBps: 1000, billingMethod: 'spark' }
+    })
+  };
+  const prompt = 'a cinematic skyline at dusk';
+  const unbound = runCli(['--json', '--video', prompt], env);
+  assert.equal(unbound.exitCode, 0);
+  assert.equal(unbound.state?.lastEstimateVideoCost?.includeAccountPrice, true);
+  assert.ok(unbound.state?.lastVideoProject, 'createVideoProject was called');
+  assert.equal('maxProjectSpark' in unbound.state.lastVideoProject, false);
+
+  const bound = runCli(['--json', '--max-project-spark', '4', '--video', prompt], env);
+  assert.equal(bound.exitCode, 0);
+  assert.equal(bound.state?.lastVideoProject?.maxProjectSpark, '4');
+
+  const short = runCli(['--json', '--video', prompt], { ...env, SOGNI_AGENT_TEST_BALANCE_JSON: balance(3) });
+  assert.equal(short.exitCode, 1);
+  assert.equal(JSON.parse(short.stdout.trim()).errorCode, 'INSUFFICIENT_BALANCE');
+});
+
+test('Wan 3.0 Enhanced leaves launch credit to the socket when no account quote is returned', () => {
+  const { exitCode, state } = runCli(['--json', '--video', '-m', 'wan3.0-enhanced', 'a cinematic skyline at dusk'], {
+    SOGNI_AGENT_TEST_BALANCE_JSON: JSON.stringify({ spark: 1, sogni: 0, lastUpdated: new Date().toISOString() }),
+    SOGNI_AGENT_TEST_SUBSCRIPTION_JSON: JSON.stringify({ active: false, status: 'none' }),
+    SOGNI_AGENT_TEST_ESTIMATE_JSON: JSON.stringify({ token: '10', usd: '0.05', spark: '10', sogni: '20' })
+  });
+  assert.equal(exitCode, 0);
+  assert.ok(state?.lastVideoProject, 'createVideoProject was called');
+});
+
 test('--billing-mode passes through to the image project config', () => {
   const { exitCode, state } = runCli(['--billing-mode', 'auto', 'a duck on a skateboard']);
   assert.equal(exitCode, 0);

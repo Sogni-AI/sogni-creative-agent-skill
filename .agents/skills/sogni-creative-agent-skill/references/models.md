@@ -1177,6 +1177,49 @@ says otherwise.
   September 1, 2026 00:00 UTC (August 31 at 5:00 PM PT). That credit is not
   subscription coverage; once used or expired, normal PAYG applies.
 
+## HappyWan and HappyWan Prime
+
+**HappyWan** (`happywan`; aliases `happy-wan`, `happywan-1.0`, `happywan-video`,
+`happywan-standard`) and **HappyWan Prime** (`happywan-prime`; aliases
+`happy-wan-prime`, `happywan-fast`, `happywan-1.0-prime`) are Alibaba's unified
+multimodal video models served through Sogni's hosted API (Premium Spark only;
+never covered by Sogni Unlimited).
+
+- **Duration & FPS:** fixed 24 fps, whole-second durations from 2 through 45
+  seconds (default 5 s). Never pass `-1` or `--smart-duration`.
+- **Resolutions & Ratios:** 480p, 720p, or 1080p (default 1080p) with constant
+  pixel-area presets across `21:9`, `16:9`, `4:3`, `1:1`, `3:4`, `9:16`, plus
+  `adaptive` (`--video-ratio`). Exact sizes:
+  - 480p: `854×480` (16:9), `752×560` (4:3), `640×640` (1:1), `560×752` (3:4), `480×854` (9:16), `992×432` (21:9)
+  - 720p: `1280×720` (16:9), `1112×834` (4:3), `960×960` (1:1), `834×1112` (3:4), `720×1280` (9:16), `1470×630` (21:9)
+  - 1080p: `1920×1080` (16:9), `1664×1248` (4:3), `1440×1440` (1:1), `1248×1664` (3:4), `1080×1920` (9:16), `2206×946` (21:9)
+- **Workflows & References:** supports T2V, I2V/FLF (`--ref` + optional
+  `--ref-end`), loose multimodal R2V/A2V/IA2V (`--reference-task-type reference`),
+  source-video editing (`--reference-task-type edit` / `--workflow v2v`), and
+  source-video continuation (`--reference-task-type extend`). Loose references
+  allow up to 50 images, 10 videos (2–45 s each, ≤45 s total), and 10 audio
+  clips (2–45 s each, ≤45 s total), up to 70 assets total; no document or
+  webpage URLs. First/last-frame anchors and loose references are mutually
+  exclusive.
+- **Audio, Output Format & Controls:** synchronized native audio defaults on
+  (`--no-generate-audio` disables it); `--output-format mp4|mov` (default `mp4`);
+  `--return-last-frame` exports the final frame as JPEG; prompts up to 25,000
+  characters; seeds `0` through `2147483647`. Send no negative prompt, steps,
+  guidance, sampler, scheduler, ControlNet, or mask. Regular human faces are
+  accepted directly without a likeness consent agreement.
+- **Cost (as of 2026-12):** Sogni artist retail rates before subscription
+  discounts:
+  - **HappyWan (`happywan`):** $0.07/s (14 Spark/s) at 480p, $0.14/s (28 Spark/s)
+    at 720p, and $0.28/s (56 Spark/s) at 1080p for both input and output seconds.
+  - **HappyWan Prime (`happywan-prime`):** input $0.05712/s / $0.1176/s /
+    $0.2352/s (11.424 / 23.52 / 47.04 Spark/s) and output $0.0952/s / $0.196/s /
+    $0.392/s (19.04 / 39.2 / 78.4 Spark/s) at 480p / 720p / 1080p.
+
+Name loose references as bare `Image 1`, `Video 1`, and `Audio 1` in
+per-modality attachment order. See
+[video-prompting.md § HappyWan Prompting](./video-prompting.md#happywan-prompting)
+for full prompt rules.
+
 ## MiniMax H3 models
 
 MiniMax H3 is a Sogni-hosted video family with **twenty current selectors**:

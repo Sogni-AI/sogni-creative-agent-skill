@@ -2663,6 +2663,77 @@ function wan3FrameCanvas(frameWidth, frameHeight, tier) {
   return landscape ? { width: longSide, height: shortSide } : { width: shortSide, height: longSide };
 }
 
+const HAPPYWAN_MODEL_ID = 'happywan';
+const HAPPYWAN_PRIME_MODEL_ID = 'happywan-prime';
+const HAPPYWAN_STANDARD_MODEL_SELECTIONS = new Set([
+  HAPPYWAN_MODEL_ID,
+  'happy-wan',
+  'happywan-1.0',
+  'happywan-video',
+  'happywan-standard',
+]);
+const HAPPYWAN_PRIME_MODEL_SELECTIONS = new Set([
+  HAPPYWAN_PRIME_MODEL_ID,
+  'happy-wan-prime',
+  'happywan-fast',
+  'happywan-1.0-prime',
+]);
+const HAPPYWAN_REFERENCE_LIMITS = Object.freeze({
+  images: 50,
+  videos: 10,
+  audios: 10,
+  total: 70,
+});
+const HAPPYWAN_SUPPORTED_WORKFLOWS = new Set(['t2v', 'i2v', 'r2v', 'a2v', 'ia2v', 'v2v']);
+const HAPPYWAN_SUPPORTED_RESOLUTIONS = new Set([480, 720, 1080]);
+const HAPPYWAN_SUPPORTED_RATIOS = new Set(['adaptive', '21:9', '16:9', '4:3', '1:1', '3:4', '9:16']);
+const HAPPYWAN_REFERENCE_TASK_TYPES = new Set(['reference', 'edit', 'extend']);
+const HAPPYWAN_MAX_SEED = 0x7fffffff;
+const HAPPYWAN_MAX_PROMPT_CHARS = 25000;
+const HAPPYWAN_DIMENSION_BUCKETS = Object.freeze({
+  '16:9': { 480: [854, 480], 720: [1280, 720], 1080: [1920, 1080] },
+  '4:3': { 480: [752, 560], 720: [1112, 834], 1080: [1664, 1248] },
+  '1:1': { 480: [640, 640], 720: [960, 960], 1080: [1440, 1440] },
+  '3:4': { 480: [560, 752], 720: [834, 1112], 1080: [1248, 1664] },
+  '9:16': { 480: [480, 854], 720: [720, 1280], 1080: [1080, 1920] },
+  '21:9': { 480: [992, 432], 720: [1470, 630], 1080: [2206, 946] },
+});
+const HAPPYWAN_DEFAULT_RESOLUTION = 1080;
+const HAPPYWAN_MIN_SIDE = 432;
+const HAPPYWAN_MAX_SIDE = 2206;
+
+function normalizeHappywanModelSelectionLocal(modelId) {
+  return String(modelId || '').trim().toLowerCase().replace(/[\s_]+/g, '-').replace(/-+/g, '-');
+}
+
+function happywanResolutionTier(value) {
+  const numeric = Number(value);
+  if (numeric >= 1080) return 1080;
+  if (numeric >= 720) return 720;
+  return 480;
+}
+
+function nearestHappywanRatio(width, height) {
+  const aspect = Number(width) / Number(height);
+  if (!(aspect > 0) || !Number.isFinite(aspect)) return '16:9';
+  return Object.keys(HAPPYWAN_DIMENSION_BUCKETS)
+    .map((ratio) => {
+      const [ratioW, ratioH] = ratio.split(':').map(Number);
+      return { ratio, distance: Math.abs(Math.log(aspect / (ratioW / ratioH))) };
+    })
+    .sort((left, right) => left.distance - right.distance)[0].ratio;
+}
+
+function happywanBucketCanvas(ratio, tier) {
+  const [width, height] = (HAPPYWAN_DIMENSION_BUCKETS[ratio] || HAPPYWAN_DIMENSION_BUCKETS['16:9'])[tier];
+  return { width, height };
+}
+
+function happywanFrameCanvas(frameWidth, frameHeight, tier) {
+  const ratio = nearestHappywanRatio(frameWidth, frameHeight);
+  return happywanBucketCanvas(ratio, tier);
+}
+
 // Seedance 2.5 with a first/last frame (--ref/--ref-end). The wrapper fitted the
 // frame inside the CLI's canvas and then took the fitted frame's size as the
 // canvas, which drops below the requested size whenever the shapes differ: a
@@ -2762,6 +2833,24 @@ function isWan3ModelLocal(modelId) {
 
 function isWan3EnhancedModelLocal(modelId) {
   return String(modelId || '').trim().toLowerCase() === WAN3_ENHANCED_MODEL_ID;
+}
+
+function isHappywanModelSelectionLocal(modelId) {
+  const normalized = normalizeHappywanModelSelectionLocal(modelId);
+  return HAPPYWAN_STANDARD_MODEL_SELECTIONS.has(normalized) || HAPPYWAN_PRIME_MODEL_SELECTIONS.has(normalized);
+}
+
+function isHappywanPrimeModelSelectionLocal(modelId) {
+  return HAPPYWAN_PRIME_MODEL_SELECTIONS.has(normalizeHappywanModelSelectionLocal(modelId));
+}
+
+function isHappywanModelLocal(modelId) {
+  const normalized = String(modelId || '').trim().toLowerCase();
+  return normalized === HAPPYWAN_MODEL_ID || normalized === HAPPYWAN_PRIME_MODEL_ID;
+}
+
+function isHappywanPrimeModelLocal(modelId) {
+  return String(modelId || '').trim().toLowerCase() === HAPPYWAN_PRIME_MODEL_ID;
 }
 
 // "Seedance 2.5 Uncensored" -> "seedance-2-5-uncensored", so the friendly names
@@ -2866,7 +2955,8 @@ function requiresSparkOnlyToken(modelId) {
     || isSeedreamImageModel(normalizeSeedreamModelAlias(modelId))
     || isSeedanceModel(modelId)
     || isHappyHorseModel(modelId)
-    || isWan3ModelSelectionLocal(modelId);
+    || isWan3ModelSelectionLocal(modelId)
+    || isHappywanModelSelectionLocal(modelId);
 }
 
 // Vendor models run on neither worker pool and the socket refuses them on
@@ -2938,6 +3028,7 @@ function getMaxContextImages(modelId) {
 
 function videoDurationLimitsLikeWrapper(modelId) {
   if (isMiniMaxH3Model(modelId)) return { ...MINIMAX_H3_DURATION_LIMITS };
+  if (isHappywanModelSelectionLocal(modelId)) return { min: 2, max: 45 };
   if (isWan3ModelSelectionLocal(modelId)) return { min: 2, max: 30 };
   if (isSeedance25ModelSelectionLocal(modelId)) return { min: 4, max: 30 };
   if (isSeedanceModel(modelId)) return { min: 4, max: 15 };
@@ -2991,6 +3082,17 @@ function videoModelDimensionDefaultsLikeWrapper(modelId) {
       defaultHeight: 720,
       minDimension: 480,
       maxDimension: WAN3_MAX_SIDE,
+      dimensionMultiple: 1,
+    };
+  }
+  if (isHappywanModelSelectionLocal(modelId)) {
+    // Placeholder only: the HappyWan preflight replaces it with the exact size
+    // for the requested tier and ratio (HAPPYWAN_DIMENSION_BUCKETS).
+    return {
+      defaultWidth: 1920,
+      defaultHeight: 1080,
+      minDimension: HAPPYWAN_MIN_SIDE,
+      maxDimension: HAPPYWAN_MAX_SIDE,
       dimensionMultiple: 1,
     };
   }
@@ -3589,6 +3691,8 @@ function resolveSkillVideoModelAlias(
   if (isSeedance25UncensoredModelSelectionLocal(normalized)) return SEEDANCE_25_UNCENSORED_MODEL_ID;
   if (isWan3EnhancedModelSelectionLocal(normalized)) return WAN3_ENHANCED_MODEL_ID;
   if (isWan3ModelSelectionLocal(normalized)) return WAN3_MODEL_ID;
+  if (isHappywanPrimeModelSelectionLocal(normalized)) return HAPPYWAN_PRIME_MODEL_ID;
+  if (isHappywanModelSelectionLocal(normalized)) return HAPPYWAN_MODEL_ID;
   if (normalized === 'ltx25' || normalized === 'ltx25-t2v') {
     const mode = ['i2v', 'a2v', 'ia2v', 'v2v'].includes(workflow) ? workflow : 't2v';
     return LTX25_DISTILLED_WORKFLOW_MODELS[mode];
@@ -4411,6 +4515,7 @@ const options = {
   videoWorkflow: null,
   seedanceFrameMode: null, // i2v|l2v|flf from --workflow on a Seedance model; sent as dedicated frame mode
   seedanceTaskType: null,
+  referenceTaskType: null,
   seedanceDraft: false,
   seedanceFinalize: null,
   legacyWan3TaskType: null,
@@ -4646,9 +4751,11 @@ const cliSet = {
   video: false,
   workflow: false,
   seedanceTaskType: false,
+  referenceTaskType: false,
   seedanceDraft: false,
   seedanceFinalize: false,
   wan3Ratio: false,
+  videoRatio: false,
   wan3SmartDuration: false,
   wan3ReferenceFileUrl: false,
   wan3ReferenceLinkUrl: false,
@@ -4993,15 +5100,25 @@ for (let i = 0; i < args.length; i++) {
     i++;
     options.seedanceFinalize = raw.trim();
     cliSet.seedanceFinalize = true;
+  } else if (arg === '--reference-task-type') {
+    const raw = requireFlagValue(args, i, arg);
+    i++;
+    options.referenceTaskType = raw.trim().toLowerCase();
+    cliSet.referenceTaskType = true;
   } else if (arg === '--wan3-task-type') {
     const raw = requireFlagValue(args, i, arg);
     i++;
     options.legacyWan3TaskType = raw.trim().toLowerCase();
-  } else if (arg === '--wan3-ratio' || arg === '--video-ratio') {
+  } else if (arg === '--wan3-ratio') {
     const raw = requireFlagValue(args, i, arg);
     i++;
     options.wan3Ratio = raw.trim().toLowerCase();
     cliSet.wan3Ratio = true;
+  } else if (arg === '--video-ratio') {
+    const raw = requireFlagValue(args, i, arg);
+    i++;
+    options.wan3Ratio = raw.trim().toLowerCase();
+    cliSet.videoRatio = true;
   } else if (arg === '--smart-duration') {
     options.wan3SmartDuration = true;
     cliSet.wan3SmartDuration = true;
@@ -5934,9 +6051,9 @@ Image Options:
   --distance <key>      close-up|medium|wide
   --angle-strength <n>  LoRA strength for multiple_angles (default: 0.9)
   --angle-description <text>  Optional subject description
-  --output-format <f>   Images: png|jpg|webp|gif (GIF: GPT Image 2.6); video: mp4|mov (MOV: Seedance 2.5)
+  --output-format <f>   Images: png|jpg|webp|gif (GIF: GPT Image 2.6); video: mp4|mov (MOV: Seedance 2.5, HappyWan)
   --no-prompt-metadata  Omit prompt/settings metadata from worker image outputs
-  --return-last-frame   Export the final video frame as an image (Seedance 2.5)
+  --return-last-frame   Export the final video frame as an image (Seedance 2.5, HappyWan)
   --image-complexity <q> GPT Image 2.6: low|medium|high planning effort
   --image-frame-count <n> GIF: 2-16 frames (default 9), use --output-format gif
   --image-frame-duration-ms <n> GIF: 20-2000 ms per frame (default 200)
@@ -6041,17 +6158,19 @@ Video Options:
   --workflow <type>     Video workflow: t2v|i2v|r2v|s2v|ia2v|a2v|v2v|animate-move|animate-replace
                         Seedance also takes the prompt guide's frame modes: i2v (--ref), l2v (--ref-end), flf (both)
   --seedance-task-type <type> Seedance 2.5 loose-reference operation: reference|edit|extend
+  --reference-task-type <type> HappyWan loose-reference operation: reference|edit|extend (edit/extend require --ref-video)
   --seedance-draft      Seedance 2.5: render a 480p draft that --seedance-finalize can render at 1080p or 4K
   --seedance-finalize <draft-job-id> Seedance 2.5: render that draft at 1080p by default; --target-resolution 2160 selects 4K.
                         Its prompt, media, length, ratio, seed and audio are inherited; send none of them.
+  --video-ratio <ratio> Ratio for Wan 3 (adaptive|16:9|4:3|1:1|3:4|9:16) or HappyWan (adds 21:9)
   --wan3-ratio <ratio>  Wan 3 ratio: adaptive|16:9|4:3|1:1|3:4|9:16
   --smart-duration, --no-smart-duration  Let Wan 3 choose 2-30s, or use --duration
   --reference-file-url <url> Wan 3 public HTTPS document context (one, up to 100 MB; supported paged formats up to 50 pages)
   --reference-link-url <url> Wan 3 public HTTPS webpage context (one; mutually exclusive with file)
   --fps <num>           Frames per second (model default unless set)
-  --duration <sec>      Duration in seconds (default: 5); Seedance 2.5 edit requires @Video1's source duration
+  --duration <sec>      Duration in seconds (default: 5); HappyWan: 2-45s; Seedance 2.5 edit requires @Video1's source duration
   --frames <num>        Override total frames (optional)
-  --target-resolution <px> Short-side target that preserves aspect ratio (Seedance 2.5 Flash: 480 or 720; standard Seedance 2.5: 480, 720, 1080 or 2160 (4K); Wan 3: 480, 720 (default) or 1080).
+  --target-resolution <px> Short-side target that preserves aspect ratio (Seedance 2.5 Flash: 480 or 720; standard Seedance 2.5: 480, 720, 1080 or 2160 (4K); Wan 3: 480, 720 (default) or 1080; HappyWan: 480, 720 or 1080 (default)).
                          MiniMax H3 FastH3 and Ref2VA Two-Stage: the delivered size, 720, 1080, or 2K (1440; default),
                          rendered on a half-size canvas (672x384, 960x544, 1344x768)
   --auto-resize-assets  Auto-resize video reference assets (default)
@@ -6870,8 +6989,8 @@ if (options.outputFormat) {
       });
     }
   } else if (options.video || options.upscaleVideo || options.segmentVideo) {
-    if (!['mp4', ...(options.video && isSeedance25ModelSelectionLocal(options.model) ? ['mov'] : [])].includes(options.outputFormat)) {
-      fatalCliError('Video output format must be "mp4" (Seedance 2.5 also supports "mov").', {
+    if (!['mp4', ...(options.video && (isSeedance25ModelSelectionLocal(options.model) || isHappywanModelSelectionLocal(options.model)) ? ['mov'] : [])].includes(options.outputFormat)) {
+      fatalCliError('Video output format must be "mp4" (Seedance 2.5 and HappyWan also support "mov").', {
         code: 'INVALID_ARGUMENT',
         details: { outputFormat: options.outputFormat }
       });
@@ -6884,8 +7003,8 @@ if (options.outputFormat) {
   }
 }
 
-if (options.returnLastFrame && (!options.video || !isSeedance25ModelSelectionLocal(options.model))) {
-  fatalCliError('--return-last-frame requires Seedance 2.5 video.', { code: 'INVALID_ARGUMENT' });
+if (options.returnLastFrame && (!options.video || (!isSeedance25ModelSelectionLocal(options.model) && !isHappywanModelSelectionLocal(options.model)))) {
+  fatalCliError('--return-last-frame requires Seedance 2.5 or HappyWan video.', { code: 'INVALID_ARGUMENT' });
 }
 
 if (options.imageQuality !== null || options.imageBackground !== null || options.imageOutputCompression !== null || options.imageMask !== null || [options.imageComplexity, options.imageFrameCount, options.imageFrameDurationMs, options.imageMarkupUrl].some(value => value !== undefined) || options.outputFormat === 'gif') {
@@ -7117,13 +7236,14 @@ if (options.video) {
         isHappyHorseModelSelectionLocal(options.model)
         || isMiniMaxH3ModelSelectionLocal(options.model)
         || isWan3ModelSelectionLocal(options.model)
+        || isHappywanModelSelectionLocal(options.model)
       )
     ) {
       // These unified/reference models accept loose reference-to-video input
       // even when the pinned shared SkillVideoWorkflow enum predates r2v.
       options.videoWorkflow = 'r2v';
     } else {
-      fatalCliError(`Unknown workflow "${options.videoWorkflow}". Use t2v|i2v|s2v|ia2v|a2v|v2v|animate-move|animate-replace (r2v on HappyHorse, MiniMax H3, or Wan 3).`, {
+      fatalCliError(`Unknown workflow "${options.videoWorkflow}". Use t2v|i2v|s2v|ia2v|a2v|v2v|animate-move|animate-replace (r2v on HappyHorse, MiniMax H3, Wan 3, or HappyWan).`, {
         code: 'INVALID_ARGUMENT',
         details: { workflow: options.videoWorkflow }
       });
@@ -7179,6 +7299,35 @@ if (options.video) {
       }
     }
     options.model = isEnhancedSelection ? WAN3_ENHANCED_MODEL_ID : WAN3_MODEL_ID;
+  }
+
+  // HappyWan and HappyWan Prime are unified Alibaba models covering T2V, I2V/FLF,
+  // R2V, A2V/IA2V, video edit, and video extend. No workflow suffix is appended.
+  if (isHappywanModelSelectionLocal(options.model)) {
+    const isPrimeSelection = isHappywanPrimeModelSelectionLocal(options.model);
+    if (!options.videoWorkflow) {
+      const hasLooseImages = Array.isArray(options.contextImages) && options.contextImages.length > 0;
+      const hasAudio = Boolean(options.refAudio || options.refAudios.length > 0);
+      const hasVideo = Boolean(options.refVideo || options.refVideos.length > 0);
+      if (options.referenceTaskType === 'edit' || options.referenceTaskType === 'extend') {
+        options.videoWorkflow = 'v2v';
+      } else if (options.referenceTaskType === 'reference') {
+        options.videoWorkflow = 'r2v';
+      } else if (hasVideo) {
+        options.videoWorkflow = 'r2v';
+      } else if (hasAudio && (options.refImage || hasLooseImages)) {
+        options.videoWorkflow = 'ia2v';
+      } else if (hasAudio) {
+        options.videoWorkflow = 'a2v';
+      } else if (hasLooseImages) {
+        options.videoWorkflow = 'r2v';
+      } else if (options.refImage || options.refImageEnd) {
+        options.videoWorkflow = 'i2v';
+      } else {
+        options.videoWorkflow = 't2v';
+      }
+    }
+    options.model = isPrimeSelection ? HAPPYWAN_PRIME_MODEL_ID : HAPPYWAN_MODEL_ID;
   }
 
   // Standard, Balanced, and LightX2V Turbo each have four concrete worker
@@ -7517,13 +7666,16 @@ if (options.music) {
       options.height = canvas.height;
     }
   }
-  // Wan 3 takes Alibaba's exact sizes (applyWan3Canvas), never the generic
+  // Wan 3 and HappyWan take Alibaba's exact sizes, never the generic
   // short-side or prompt-aspect scaling below.
   const isWan3Canvas = isWan3ModelLocal(options.model);
+  const isHappywanCanvas = isHappywanModelLocal(options.model);
   if (isWan3Canvas && !hasExplicitVideoCanvas) {
     applyWan3Canvas();
+  } else if (isHappywanCanvas && !hasExplicitVideoCanvas) {
+    applyHappywanCanvas();
   }
-  const videoShortSide = (isTwoStageVideo || isWan3Canvas)
+  const videoShortSide = (isTwoStageVideo || isWan3Canvas || isHappywanCanvas)
     ? null
     : ((cliSet.targetResolution || targetResolutionFromPrompt)
       ? options.targetResolution
@@ -7533,7 +7685,7 @@ if (options.music) {
     options.width = dims.width;
     options.height = dims.height;
   }
-  if (aspectRatioFromPrompt && !cliSet.width && !cliSet.height && !isTwoStageVideo && !isWan3Canvas) {
+  if (aspectRatioFromPrompt && !cliSet.width && !cliSet.height && !isTwoStageVideo && !isWan3Canvas && !isHappywanCanvas) {
     const dims = dimensionsForAspectRatio(options.width, options.height, aspectRatioFromPrompt);
     if (dims) {
       options.width = dims.width;
@@ -8076,8 +8228,8 @@ if (options.legacyWan3TaskType !== null) {
   );
 }
 
-if (!options.video && !options.seedAudio && !options.apiChat && !options.apiWorkflowAction && (options.refAudio || options.refVideo || options.refMask || options.refMaskVideo || options.controlVideo || options.referenceAudioIdentity || options.voicePersonaName || options.videoWorkflow || options.seedanceTaskType || options.seedanceDraft || options.seedanceFinalize || options.wan3SmartDuration || options.wan3ReferenceFileUrl || options.wan3ReferenceLinkUrl || cliSet.wan3Ratio || options.frames || options.targetResolution || options.audioStart !== null || options.audioDuration !== null || options.videoStart !== null || options.outpaintPosition || options.outpaintAspectRatio)) {
-  fatalCliError('Video-only options (--workflow/--seedance-task-type/--seedance-draft/--seedance-finalize/--wan3-ratio/--smart-duration/--reference-file-url/--reference-link-url/--frames/--target-resolution/--ref-audio/--ref-video/--mask/--outpaint-position/--reference-audio-identity/--voice-persona) require --video.', {
+if (!options.video && !options.seedAudio && !options.apiChat && !options.apiWorkflowAction && (options.refAudio || options.refVideo || options.refMask || options.refMaskVideo || options.controlVideo || options.referenceAudioIdentity || options.voicePersonaName || options.videoWorkflow || options.seedanceTaskType || options.referenceTaskType || options.seedanceDraft || options.seedanceFinalize || options.wan3SmartDuration || options.wan3ReferenceFileUrl || options.wan3ReferenceLinkUrl || cliSet.wan3Ratio || cliSet.videoRatio || options.frames || options.targetResolution || options.audioStart !== null || options.audioDuration !== null || options.videoStart !== null || options.outpaintPosition || options.outpaintAspectRatio)) {
+  fatalCliError('Video-only options (--workflow/--seedance-task-type/--reference-task-type/--seedance-draft/--seedance-finalize/--video-ratio/--wan3-ratio/--smart-duration/--reference-file-url/--reference-link-url/--frames/--target-resolution/--ref-audio/--ref-video/--mask/--outpaint-position/--reference-audio-identity/--voice-persona) require --video.', {
     code: 'INVALID_ARGUMENT'
   });
 }
@@ -8105,6 +8257,7 @@ if (options.video) {
   const isHappyHorseVideo = isHappyHorseModel(options.model);
   const isWan3Video = isWan3ModelLocal(options.model);
   const isWan3EnhancedVideo = isWan3EnhancedModelLocal(options.model);
+  const isHappywanVideo = isHappywanModelLocal(options.model);
   const isMiniMaxH3Video = isMiniMaxH3Model(options.model);
   const isMiniMaxH3R2v = isMiniMaxH3R2vModel(options.model);
   if (options.seedanceTaskType && !SEEDANCE_TASK_TYPES.has(options.seedanceTaskType)) {
@@ -8181,6 +8334,30 @@ if (options.video) {
     fatalCliError('Wan 3 controls are supported only by Wan 3 or Wan 3.0 Enhanced.', {
       code: 'INVALID_ARGUMENT',
       details: { model: options.model }
+    });
+  }
+  if (cliSet.videoRatio && !isWan3Video && !isHappywanVideo) {
+    fatalCliError('--video-ratio is supported only by Wan 3 and HappyWan models.', {
+      code: 'INVALID_ARGUMENT',
+      details: { model: options.model, ratio: options.wan3Ratio }
+    });
+  }
+  if (options.referenceTaskType && !HAPPYWAN_REFERENCE_TASK_TYPES.has(options.referenceTaskType)) {
+    fatalCliError('--reference-task-type must be one of: reference, edit, extend.', {
+      code: 'INVALID_ARGUMENT',
+      details: { referenceTaskType: options.referenceTaskType }
+    });
+  }
+  if (options.referenceTaskType && !isHappywanVideo) {
+    fatalCliError('--reference-task-type is supported only by HappyWan and HappyWan Prime.', {
+      code: 'INVALID_ARGUMENT',
+      details: { model: options.model, referenceTaskType: options.referenceTaskType }
+    });
+  }
+  if (isHappywanVideo && !HAPPYWAN_SUPPORTED_RATIOS.has(options.wan3Ratio)) {
+    fatalCliError('--video-ratio for HappyWan must be one of: adaptive, 21:9, 16:9, 4:3, 1:1, 3:4, 9:16.', {
+      code: 'INVALID_ARGUMENT',
+      details: { ratio: options.wan3Ratio }
     });
   }
   if (isWan3EnhancedVideo && (options.wan3ReferenceFileUrl || options.wan3ReferenceLinkUrl)) {
@@ -8303,6 +8480,12 @@ if (options.video) {
       details: { targetResolution: options.targetResolution }
     });
   }
+  if (isHappywanVideo && cliSet.targetResolution && !HAPPYWAN_SUPPORTED_RESOLUTIONS.has(options.targetResolution)) {
+    fatalCliError('HappyWan --target-resolution must be 480, 720, or 1080.', {
+      code: 'INVALID_ARGUMENT',
+      details: { targetResolution: options.targetResolution }
+    });
+  }
   const seedanceWorkflows = isSeedance25Video
     ? ['t2v', 'ia2v', 'a2v', 'v2v']
     : ['t2v', 'ia2v', 'v2v'];
@@ -8322,6 +8505,12 @@ if (options.video) {
   }
   if (isWan3Video && !WAN3_SUPPORTED_WORKFLOWS.has(options.videoWorkflow)) {
     fatalCliError('Wan 3 supports t2v, i2v/flf, r2v, a2v, and ia2v workflows. Video inputs are loose r2v references, not source-video edit or extend tasks.', {
+      code: 'INVALID_ARGUMENT',
+      details: { workflow: options.videoWorkflow, model: options.model }
+    });
+  }
+  if (isHappywanVideo && !HAPPYWAN_SUPPORTED_WORKFLOWS.has(options.videoWorkflow)) {
+    fatalCliError('HappyWan supports t2v, i2v/flf, r2v, a2v, ia2v, and v2v (edit/extend) workflows.', {
       code: 'INVALID_ARGUMENT',
       details: { workflow: options.videoWorkflow, model: options.model }
     });
@@ -8385,6 +8574,12 @@ if (options.video) {
       details: { model: options.model }
     });
   }
+  if (isHappywanVideo && (options.videoControlNetName || options.refMask || options.refMaskVideo || options.controlVideo || options.referenceAudioIdentity)) {
+    fatalCliError('HappyWan does not support ControlNet, masks, or LTX voice-identity references.', {
+      code: 'INVALID_ARGUMENT',
+      details: { model: options.model }
+    });
+  }
   if (isMiniMaxH3Video && !isMiniMaxH3ControlModel(options.model) && (options.videoControlNetName || options.refMask || options.refMaskVideo || options.controlVideo || options.referenceAudioIdentity)) {
     fatalCliError('This MiniMax H3 model does not support ControlNet, masks, or LTX voice-identity references. Use -m minimax-h3-control --workflow v2v for H3 Video Control.', {
       code: 'INVALID_ARGUMENT',
@@ -8403,10 +8598,22 @@ if (options.video) {
       details: { model: options.model, steps: options.steps, guidance: options.guidance }
     });
   }
+  if (isHappywanVideo && (cliSet.steps || cliSet.guidance)) {
+    fatalCliError('HappyWan uses vendor-managed sampling settings; omit --steps and --guidance.', {
+      code: 'INVALID_ARGUMENT',
+      details: { model: options.model, steps: options.steps, guidance: options.guidance }
+    });
+  }
   if (isWan3Video && typeof options.prompt === 'string' && options.prompt.length > 20000) {
     fatalCliError('Wan 3 prompts must be 20,000 characters or fewer.', {
       code: 'INVALID_ARGUMENT',
       details: { promptLength: options.prompt.length, maximum: 20000 }
+    });
+  }
+  if (isHappywanVideo && typeof options.prompt === 'string' && options.prompt.length > HAPPYWAN_MAX_PROMPT_CHARS) {
+    fatalCliError(`HappyWan prompts must be ${HAPPYWAN_MAX_PROMPT_CHARS.toLocaleString()} characters or fewer.`, {
+      code: 'INVALID_ARGUMENT',
+      details: { promptLength: options.prompt.length, maximum: HAPPYWAN_MAX_PROMPT_CHARS }
     });
   }
   const minimumWan3Seed = 0;
@@ -8418,6 +8625,12 @@ if (options.video) {
   }
   if (isWan3Video && cliSet.seed && (!Number.isInteger(options.seed) || options.seed < minimumWan3Seed || options.seed > WAN3_MAX_SEED)) {
     fatalCliError(`Wan 3 --seed must be an integer from ${minimumWan3Seed} through ${WAN3_MAX_SEED}.`, {
+      code: 'INVALID_ARGUMENT',
+      details: { seed: options.seed }
+    });
+  }
+  if (isHappywanVideo && cliSet.seed && (!Number.isInteger(options.seed) || options.seed < 0 || options.seed > HAPPYWAN_MAX_SEED)) {
+    fatalCliError(`HappyWan --seed must be an integer from 0 through ${HAPPYWAN_MAX_SEED}.`, {
       code: 'INVALID_ARGUMENT',
       details: { seed: options.seed }
     });
@@ -8496,6 +8709,74 @@ if (options.video) {
       }
     }
     enforceWan3ReferenceCaps({ images: looseImages, videos: looseVideos, audios: looseAudios });
+  } else if (isHappywanVideo) {
+    const looseImages = (options.refImage && options.videoWorkflow !== 'i2v' ? 1 : 0)
+      + options.contextImages.length;
+    const looseVideos = (options.refVideo ? 1 : 0) + options.refVideos.length;
+    const looseAudios = (options.refAudio ? 1 : 0) + options.refAudios.length;
+    const looseTotal = looseImages + looseVideos + looseAudios;
+    const hasFrameInputs = options.videoWorkflow === 'i2v' && Boolean(options.refImage || options.refImageEnd);
+
+    if (!options.referenceTaskType) {
+      if (options.videoWorkflow === 'v2v') {
+        options.referenceTaskType = 'edit';
+      } else if (['r2v', 'a2v', 'ia2v'].includes(options.videoWorkflow) && looseTotal > 0) {
+        options.referenceTaskType = 'reference';
+      }
+    }
+
+    if (options.refImageEnd && !options.refImage) {
+      fatalCliError('HappyWan last-frame generation requires --ref as the first-frame image.', { code: 'INVALID_ARGUMENT' });
+    }
+    if (options.videoWorkflow === 't2v') {
+      if (hasFrameInputs || looseTotal > 0 || options.refImageEnd) {
+        fatalCliError('HappyWan t2v does not accept reference media; choose i2v, r2v, a2v, ia2v, or v2v.', { code: 'INVALID_ARGUMENT' });
+      }
+      if (options.referenceTaskType) {
+        fatalCliError('HappyWan --reference-task-type cannot be used with t2v.', { code: 'INVALID_ARGUMENT' });
+      }
+    }
+    if (options.videoWorkflow === 'i2v') {
+      if (!options.refImage) {
+        fatalCliError('HappyWan i2v requires --ref as its first-frame image.', { code: 'INVALID_ARGUMENT' });
+      }
+      if (options.contextImages.length > 0 || looseVideos > 0 || looseAudios > 0 || options.referenceTaskType) {
+        fatalCliError('HappyWan first/last-frame anchors cannot be combined with loose references or --reference-task-type.', { code: 'INVALID_ARGUMENT' });
+      }
+    }
+    if (options.videoWorkflow === 'v2v' || options.referenceTaskType === 'edit' || options.referenceTaskType === 'extend') {
+      if (options.refImageEnd) {
+        fatalCliError('HappyWan edit/extend uses loose references and does not accept --ref-end.', { code: 'INVALID_ARGUMENT' });
+      }
+      if (looseVideos === 0) {
+        fatalCliError(`HappyWan ${options.referenceTaskType || 'edit'} requires at least one --ref-video source clip.`, { code: 'INVALID_ARGUMENT' });
+      }
+    }
+    if (options.videoWorkflow === 'r2v') {
+      if (options.refImageEnd) {
+        fatalCliError('HappyWan r2v uses loose references and does not accept --ref-end.', { code: 'INVALID_ARGUMENT' });
+      }
+      if (looseTotal === 0) {
+        fatalCliError('HappyWan r2v requires at least one image, video, or audio reference.', { code: 'INVALID_ARGUMENT' });
+      }
+    }
+    if (options.videoWorkflow === 'ia2v') {
+      if (options.refImageEnd) {
+        fatalCliError('HappyWan ia2v maps --ref to a loose image and does not accept --ref-end.', { code: 'INVALID_ARGUMENT' });
+      }
+      if (looseAudios === 0 || looseImages + looseVideos === 0) {
+        fatalCliError('HappyWan ia2v requires audio plus at least one image or video reference.', { code: 'INVALID_ARGUMENT' });
+      }
+    }
+    if (options.videoWorkflow === 'a2v') {
+      if (looseAudios === 0) {
+        fatalCliError('HappyWan a2v requires --ref-audio.', { code: 'INVALID_ARGUMENT' });
+      }
+      if (looseImages > 0 || looseVideos > 0 || options.refImageEnd) {
+        fatalCliError('HappyWan a2v accepts audio references only; use ia2v or r2v for multimodal input.', { code: 'INVALID_ARGUMENT' });
+      }
+    }
+    enforceHappywanReferenceCaps({ images: looseImages, videos: looseVideos, audios: looseAudios });
   } else if (options.videoWorkflow === 't2v') {
     if (!isSeedanceVideo && (
       options.refImage || options.refImageEnd || options.refAudio || options.refVideo
@@ -8740,7 +9021,7 @@ if (options.video) {
   }
   // Non-Seedance video models do not understand multi-ref audio/video extras —
   // they only support a single primary --ref-audio / --ref-video each.
-  if (!isSeedanceVideo && !isMiniMaxH3R2v && !isWan3Video) {
+  if (!isSeedanceVideo && !isMiniMaxH3R2v && !isWan3Video && !isHappywanVideo) {
     if (Array.isArray(options.refAudios) && options.refAudios.length > 0) {
       fatalCliError('Multiple --ref-audio entries are supported only for Seedance loose references and MiniMax H3 r2v.', {
         code: 'INVALID_ARGUMENT',
@@ -8881,6 +9162,18 @@ if (options.video && isWan3ModelLocal(options.model) && options.fps !== 30) {
   if (!options.quiet) {
     console.error(`Adjusted Wan 3 fps from ${originalFps} to 30 (Wan 3 uses fixed 30fps video generation).`);
   }
+} else if (options.video && isHappywanModelLocal(options.model) && options.fps !== 24) {
+  if (cliSet.fps) {
+    fatalCliError('HappyWan output is fixed at 24 fps; omit --fps or pass --fps 24.', {
+      code: 'INVALID_ARGUMENT',
+      details: { fps: options.fps }
+    });
+  }
+  const originalFps = options.fps;
+  options.fps = 24;
+  if (!options.quiet) {
+    console.error(`Adjusted HappyWan fps from ${originalFps} to 24 (HappyWan uses fixed 24fps video generation).`);
+  }
 } else if (options.video && (isSeedanceModel(options.model) || isHappyHorseModel(options.model)) && options.fps !== 24) {
   const originalFps = options.fps;
   const vendorLabel = isHappyHorseModel(options.model) ? 'HappyHorse' : 'Seedance';
@@ -8908,8 +9201,17 @@ if (options.video && !options.frames) {
       details: { duration: options.duration }
     });
   }
+  if (
+    isHappywanModelLocal(options.model) &&
+    (!Number.isInteger(options.duration) || options.duration < 2 || options.duration > 45)
+  ) {
+    fatalCliError('HappyWan duration must be a whole number from 2 through 45 seconds.', {
+      code: 'INVALID_ARGUMENT',
+      details: { duration: options.duration }
+    });
+  }
   let clampedDuration = Math.max(durationLimits.min, Math.min(durationLimits.max, options.duration));
-  if (isWan3ModelLocal(options.model)) {
+  if (isWan3ModelLocal(options.model) || isHappywanModelLocal(options.model)) {
     clampedDuration = Math.round(clampedDuration);
   }
   if (clampedDuration !== options.duration) {
@@ -8952,6 +9254,20 @@ if (options.video && !options.frames) {
     });
   }
   options.fps = 30;
+} else if (options.video && isHappywanModelLocal(options.model)) {
+  const maximumFrames = 1081;
+  if (
+    !Number.isInteger(options.frames)
+    || options.frames < 49
+    || options.frames > maximumFrames
+    || (options.frames - 1) % 24 !== 0
+  ) {
+    fatalCliError(`HappyWan frames must be 49 + n×24 through ${maximumFrames} at fixed 24fps.`, {
+      code: 'INVALID_ARGUMENT',
+      details: { frames: options.frames, minimum: 49, maximum: maximumFrames, step: 24 }
+    });
+  }
+  options.fps = 24;
 } else if (options.video && isMiniMaxH3Model(options.model)) {
   const { min: minFrames, max: maxFrames, step: frameStep, fps: h3Fps } = MINIMAX_H3_FRAME_GRID;
   if (options.frames < minFrames || options.frames > maxFrames || (options.frames - minFrames) % frameStep !== 0) {
@@ -9418,9 +9734,12 @@ if (commandUsesGenerationSeed && (options.seed === null || options.seed === unde
     : computePromptHashSeed(options);
   if (!options.quiet) console.error(`Using ${normalized} seed: ${options.seed}`);
 }
-if (commandUsesGenerationSeed && isWan3ModelLocal(options.model) && options.seed > WAN3_MAX_SEED) {
+if (commandUsesGenerationSeed && (isWan3ModelLocal(options.model) || isHappywanModelLocal(options.model)) && options.seed > WAN3_MAX_SEED) {
   options.seed %= WAN3_MAX_SEED + 1;
-  if (!options.quiet) console.error(`Adjusted Wan 3 seed into its 0-${WAN3_MAX_SEED} range: ${options.seed}`);
+  if (!options.quiet) {
+    const label = isHappywanModelLocal(options.model) ? 'HappyWan' : 'Wan 3';
+    console.error(`Adjusted ${label} seed into its 0-${WAN3_MAX_SEED} range: ${options.seed}`);
+  }
 }
 
 // Load credentials
@@ -12606,6 +12925,62 @@ async function prepareWan3ReferenceMediaPlan() {
   wan3ReferenceVideoDurationSeconds = totalVideoDuration;
 }
 
+async function prepareHappywanReferenceMediaPlan() {
+  const audioSources = [options.refAudio, ...options.refAudios].filter(Boolean);
+  const videoSources = [options.refVideo, ...options.refVideos].filter(Boolean);
+  const audioMedia = await Promise.all(audioSources.map(source => inspectWan3ReferenceMedia(source, 'audio')));
+  const videoMedia = await Promise.all(videoSources.map(source => inspectWan3ReferenceMedia(source, 'video')));
+  const audioDurations = audioMedia.map(media => media.duration);
+  const videoDurations = videoMedia.map(media => media.duration);
+
+  if (audioMedia.length > 0 && (options.audioStart !== null || options.audioDuration !== null)) {
+    const start = options.audioStart ?? 0;
+    const available = audioMedia[0].duration - start;
+    const duration = options.audioDuration ?? Math.min(45, available);
+    if (start < 0 || available < 2 || duration < 2 || duration > 45 || duration > available + 0.05) {
+      fatalCliError('HappyWan selected audio window must be 2-45 seconds and fit inside the first reference clip.', {
+        code: 'INVALID_ARGUMENT',
+        details: { start, duration, sourceDuration: audioMedia[0].duration }
+      });
+    }
+    audioDurations[0] = duration;
+    wan3ReferencePreparationPlan.set(wan3ReferenceMediaKey('audio', audioSources[0]), { start, duration });
+  }
+
+  const otherVideoDuration = videoDurations.slice(1).reduce((sum, duration) => sum + duration, 0);
+  if (videoMedia.length > 0 && options.videoStart !== null) {
+    const start = options.videoStart;
+    const available = videoMedia[0].duration - start;
+    const duration = Math.min(available, 45 - otherVideoDuration);
+    if (start < 0 || available < 2 || duration < 2) {
+      fatalCliError('HappyWan could not form a valid 2-45 second source window at --video-start within the 45-second reference-video budget.', {
+        code: 'INVALID_ARGUMENT',
+        details: { start, sourceDuration: videoMedia[0].duration }
+      });
+    }
+    videoDurations[0] = duration;
+    wan3ReferencePreparationPlan.set(wan3ReferenceMediaKey('video', videoSources[0]), { start, duration });
+  }
+
+  const invalidAudio = audioDurations.find(duration => duration < 2 || duration > 45.05);
+  const invalidVideo = videoDurations.find(duration => duration < 2 || duration > 45.05);
+  const totalAudioDuration = audioDurations.reduce((sum, duration) => sum + duration, 0);
+  const totalVideoDuration = videoDurations.reduce((sum, duration) => sum + duration, 0);
+  if (invalidAudio !== undefined || totalAudioDuration > 45.05) {
+    fatalCliError('HappyWan audio references must each be 2-45 seconds and total no more than 45 seconds. No audio was trimmed automatically.', {
+      code: 'INVALID_ARGUMENT',
+      details: { durations: audioDurations, totalDuration: totalAudioDuration }
+    });
+  }
+  if (invalidVideo !== undefined || totalVideoDuration > 45.05) {
+    fatalCliError('HappyWan video references must each be 2-45 seconds and total no more than 45 seconds. Use --video-start to select an explicit source window; no video was trimmed automatically.', {
+      code: 'INVALID_ARGUMENT',
+      details: { durations: videoDurations, totalDuration: totalVideoDuration }
+    });
+  }
+  wan3ReferenceVideoDurationSeconds = totalVideoDuration;
+}
+
 async function transcodeSeedanceReferenceAudioToMp3(request) {
   const ffmpegPath = await ensureFfmpegAvailable();
   const tempDir = createTrackedTempDir('sogni-seedance-audio-');
@@ -13040,6 +13415,28 @@ function enforceWan3ReferenceCaps({ images, videos, audios }) {
     fatalCliError(`Wan 3 supports at most ${maximum} ${label} (got ${count}).`, {
       code: 'WAN3_REFERENCE_LIMIT_EXCEEDED',
       details: { kind, count, maximum, limits: WAN3_REFERENCE_LIMITS },
+    });
+  }
+}
+
+function enforceHappywanReferenceCaps({ images, videos, audios }) {
+  const checks = [
+    ['images', images, HAPPYWAN_REFERENCE_LIMITS.images],
+    ['videos', videos, HAPPYWAN_REFERENCE_LIMITS.videos],
+    ['audios', audios, HAPPYWAN_REFERENCE_LIMITS.audios],
+  ];
+  for (const [kind, count, maximum] of checks) {
+    if (count <= maximum) continue;
+    fatalCliError(`HappyWan supports at most ${maximum} reference ${kind} (got ${count}).`, {
+      code: 'HAPPYWAN_REFERENCE_LIMIT_EXCEEDED',
+      details: { kind, count, maximum, limits: HAPPYWAN_REFERENCE_LIMITS },
+    });
+  }
+  const total = images + videos + audios;
+  if (total > HAPPYWAN_REFERENCE_LIMITS.total) {
+    fatalCliError(`HappyWan supports at most ${HAPPYWAN_REFERENCE_LIMITS.total} total reference assets (got ${total}).`, {
+      code: 'HAPPYWAN_REFERENCE_LIMIT_EXCEEDED',
+      details: { kind: 'total', count: total, maximum: HAPPYWAN_REFERENCE_LIMITS.total, limits: HAPPYWAN_REFERENCE_LIMITS },
     });
   }
 }
@@ -15666,6 +16063,54 @@ function applyWan3FrameCanvas(frameWidth, frameHeight) {
   return changed;
 }
 
+function happywanFixedRatio() {
+  return options.wan3Ratio !== 'adaptive' && Object.hasOwn(HAPPYWAN_DIMENSION_BUCKETS, options.wan3Ratio)
+    ? options.wan3Ratio
+    : null;
+}
+
+function applyHappywanCanvas() {
+  const requestedTier = (cliSet.targetResolution || targetResolutionFromPrompt)
+    ? options.targetResolution
+    : HAPPYWAN_DEFAULT_RESOLUTION;
+  options._happywanTier = happywanResolutionTier(requestedTier);
+  if (options.videoWorkflow === 'i2v' && (options.refImage || options.refImageEnd)) {
+    options._happywanCanvasFollowsFrame = true;
+    const framePath = options.refImage || options.refImageEnd;
+    if (!isHttpUrl(framePath) && existsSync(framePath)) {
+      const dims = getImageDimensionsFromBuffer(readFileSync(framePath));
+      if (dims?.width && dims?.height) {
+        applyHappywanFrameCanvas(dims.width, dims.height);
+        return;
+      }
+    }
+  }
+  let ratio = happywanFixedRatio();
+  if (!ratio && aspectRatioFromPrompt) {
+    const promptShape = dimensionsForAspectRatio(1000, 1000, aspectRatioFromPrompt);
+    if (promptShape) ratio = nearestHappywanRatio(promptShape.width, promptShape.height);
+  }
+  const canvas = happywanBucketCanvas(ratio || '16:9', options._happywanTier);
+  options.width = canvas.width;
+  options.height = canvas.height;
+}
+
+function applyHappywanFrameCanvas(frameWidth, frameHeight) {
+  const fixedRatio = happywanFixedRatio();
+  if (fixedRatio && nearestHappywanRatio(frameWidth, frameHeight) !== fixedRatio && !options.quiet && !options._happywanRatioNoticeShown) {
+    options._happywanRatioNoticeShown = true;
+    console.error(
+      `HappyWan image-to-video follows the first frame's shape (${frameWidth}x${frameHeight}); ` +
+      `--video-ratio ${fixedRatio} does not crop it. Crop the image first for a ${fixedRatio} video.`
+    );
+  }
+  const canvas = happywanFrameCanvas(frameWidth, frameHeight, options._happywanTier);
+  const changed = canvas.width !== options.width || canvas.height !== options.height;
+  options.width = canvas.width;
+  options.height = canvas.height;
+  return changed;
+}
+
 // The images of the MiniMax H3 FastH3 ia2v/flfa2v audio guide are first/last
 // frame anchors exactly like i2v's, so they follow i2v's canvas and
 // reference-resize rules. (Other ia2v models treat --ref as a loose reference.)
@@ -15731,6 +16176,7 @@ function seedanceFinalResolutionOptions() {
 async function buildVideoEstimateParams({ tokenType, steps }) {
   const isSeedanceVideo = isSeedanceModel(options.model);
   const isWan3Video = isWan3ModelLocal(options.model);
+  const isHappywanVideo = isHappywanModelLocal(options.model);
   const isMiniMaxH3R2v = isMiniMaxH3R2vModel(options.model);
   const videoSources = [options.refVideo, ...options.refVideos].filter(Boolean);
   const referenceImageCount = miniMaxH3R2vReferenceImageCount();
@@ -15755,14 +16201,14 @@ async function buildVideoEstimateParams({ tokenType, steps }) {
     ...seedanceFinalResolutionOptions()
   };
 
-  if ((isSeedanceVideo || isWan3Video || isMiniMaxH3R2v) && videoSources.length > 0) {
+  if ((isSeedanceVideo || isWan3Video || isHappywanVideo || isMiniMaxH3R2v) && videoSources.length > 0) {
     params.hasVideoInput = true;
     params.referenceVideoUrls = videoSources.filter(isHttpsUrl);
     if (videoSources.some(source => !isHttpsUrl(source))) {
       params.referenceVideo = true;
     }
     params.referenceVideoCount = videoSources.length;
-    if (isWan3Video) {
+    if (isWan3Video || isHappywanVideo) {
       params.referenceVideoDurationSeconds = wan3ReferenceVideoDurationSeconds;
     } else if (isMiniMaxH3R2v) {
       const durations = await Promise.all(videoSources.map(async (source, index) => {
@@ -15823,7 +16269,8 @@ async function ensureSufficientVideoBalance(client, log) {
   const isSeedanceVideo = isSeedanceModel(options.model);
   const isStepFreeVendorVideo = isSeedanceVideo
     || isHappyHorseModel(options.model)
-    || isWan3ModelLocal(options.model);
+    || isWan3ModelLocal(options.model)
+    || isHappywanModelLocal(options.model);
   if (!isStepFreeVendorVideo && (!Number.isFinite(steps) || steps <= 0)) return;
 
   let estimate;
@@ -16433,6 +16880,8 @@ async function main() {
     resultDownloadBudget();
     if (options.video && isWan3ModelLocal(options.model)) {
       await prepareWan3ReferenceMediaPlan();
+    } else if (options.video && isHappywanModelLocal(options.model)) {
+      await prepareHappywanReferenceMediaPlan();
     }
 
     if (options.showVersion) {
@@ -17193,11 +17642,12 @@ async function main() {
       const isHappyHorseVideo = isHappyHorseModel(options.model);
       const isWan3Video = isWan3ModelLocal(options.model);
       const isWan3EnhancedVideo = isWan3EnhancedModelLocal(options.model);
+      const isHappywanVideo = isHappywanModelLocal(options.model);
       const isMiniMaxH3R2v = isMiniMaxH3R2vModel(options.model);
       // Vendor video models forward image references as HTTPS URL arrays (or
       // Sogni-hosted uploads) instead of inline buffers; HappyHorse takes
       // image-only references (i2v first_frame, r2v reference_image).
-      const isVendorReferenceVideo = isSeedanceVideo || isHappyHorseVideo || isWan3Video;
+      const isVendorReferenceVideo = isSeedanceVideo || isHappyHorseVideo || isWan3Video || isHappywanVideo;
       if (isSeedanceVideo) {
         // Source of truth: @sogni-ai/sogni-protocol catalogs/seedance-reference-limits.json
         // surfaced through @sogni-ai/sogni-intelligence-client/tools.
@@ -17212,6 +17662,15 @@ async function main() {
         const looseImageCount = (options.refImage && options.videoWorkflow !== 'i2v' ? 1 : 0)
           + options.contextImages.length;
         enforceWan3ReferenceCaps({
+          images: looseImageCount,
+          videos: (options.refVideo ? 1 : 0) + options.refVideos.length,
+          audios: (options.refAudio ? 1 : 0) + options.refAudios.length,
+        });
+      }
+      if (isHappywanVideo) {
+        const looseImageCount = (options.refImage && options.videoWorkflow !== 'i2v' ? 1 : 0)
+          + options.contextImages.length;
+        enforceHappywanReferenceCaps({
           images: looseImageCount,
           videos: (options.refVideo ? 1 : 0) + options.refVideos.length,
           audios: (options.refAudio ? 1 : 0) + options.refAudios.length,
@@ -17243,7 +17702,7 @@ async function main() {
         );
       } else if (
         (isSeedanceVideo && options.videoWorkflow === 'ia2v' && options.refImage)
-        || (isWan3Video && options.videoWorkflow !== 'i2v' && options.refImage)
+        || ((isWan3Video || isHappywanVideo) && options.videoWorkflow !== 'i2v' && options.refImage)
       ) {
         if (isHttpsUrl(options.refImage)) {
           useRefImageUrl = await appendSafeSeedanceReferenceUrl(
@@ -17269,7 +17728,7 @@ async function main() {
         : 'unknown';
       let projectVideoStart = options.videoStart;
       let useRefAudioUrl = false;
-      if (isWan3Video && options.refAudio) {
+      if ((isWan3Video || isHappywanVideo) && options.refAudio) {
         seedanceReferenceAudioUrls.push(await uploadWan3ReferenceAudioUrl(
           options.refAudio,
           creds.SOGNI_API_KEY,
@@ -17295,7 +17754,7 @@ async function main() {
         }
       }
       let useRefVideoUrl = false;
-      if (isWan3Video && options.refVideo) {
+      if ((isWan3Video || isHappywanVideo) && options.refVideo) {
         seedanceReferenceVideoUrls.push(await uploadWan3ReferenceVideoUrl(
           options.refVideo,
           creds.SOGNI_API_KEY,
@@ -17344,9 +17803,9 @@ async function main() {
       // Loose extras: Seedance forwards compatible HTTPS assets; Wan 3 uploads
       // the already-probed assets without silently dividing or trimming them.
       // HappyHorse takes no reference audio or video.
-      if (isSeedanceVideo || isWan3Video) {
+      if (isSeedanceVideo || isWan3Video || isHappywanVideo) {
         for (const [extraAudioIndex, extraAudio] of options.refAudios.entries()) {
-          if (isWan3Video) {
+          if (isWan3Video || isHappywanVideo) {
             seedanceReferenceAudioUrls.push(await uploadWan3ReferenceAudioUrl(
               extraAudio,
               creds.SOGNI_API_KEY,
@@ -17378,7 +17837,7 @@ async function main() {
           }
         }
         for (const [extraVideoIndex, extraVideo] of options.refVideos.entries()) {
-          if (isWan3Video) {
+          if (isWan3Video || isHappywanVideo) {
             seedanceReferenceVideoUrls.push(await uploadWan3ReferenceVideoUrl(
               extraVideo,
               creds.SOGNI_API_KEY,
@@ -17572,6 +18031,12 @@ async function main() {
           console.error(`Sized the Wan 3 canvas to the first frame: ${options.width}x${options.height} (${options._wan3Tier}p).`);
         }
       }
+      if (isHappywanVideo && options._happywanCanvasFollowsFrame && (imageBuffer || endImageBuffer)) {
+        const frameDims = await getVideoImageDimensionsFromBuffer(imageBuffer || endImageBuffer);
+        if (frameDims?.width && frameDims?.height && applyHappywanFrameCanvas(frameDims.width, frameDims.height) && !options.quiet) {
+          console.error(`Sized the HappyWan canvas to the first frame: ${options.width}x${options.height} (${options._happywanTier}p).`);
+        }
+      }
 
       // Seedance 2.5 frame take: the frames go out as given and the canvas is the
       // preset for the first frame actually sent (seedanceFrameCanvas).
@@ -17667,7 +18132,7 @@ async function main() {
         waitForCompletion: false,
         disableNSFWFilter: options.noFilter === true
       };
-      if (!isWan3Video && !isHappyHorseVideo && !isSeedanceVideo) {
+      if (!isWan3Video && !isHappywanVideo && !isHappyHorseVideo && !isSeedanceVideo) {
         projectConfig.negativePrompt = '';
       }
       if (options.seedanceTaskType) {
@@ -17685,6 +18150,13 @@ async function main() {
           if (options.wan3ReferenceLinkUrl) projectConfig.referenceLinkUrl = options.wan3ReferenceLinkUrl;
         }
       }
+      if (isHappywanVideo) {
+        projectConfig.ratio = options.wan3Ratio;
+        projectConfig.generateAudio = options.apiGenerateAudio ?? true;
+        if (options.referenceTaskType) {
+          projectConfig.referenceTaskType = options.referenceTaskType;
+        }
+      }
 
       if (options.outputFormat) {
         projectConfig.outputFormat = options.outputFormat;
@@ -17695,7 +18167,7 @@ async function main() {
       // URL-array references are already ignored and must retain normal dimension
       // validation, so keep this compatibility guard as narrow as possible.
       const hasLooseBinaryReference = Boolean(projectConfig.referenceImage)
-        && (options.videoWorkflow === 'r2v' || options.seedanceTaskType === 'reference');
+        && (options.videoWorkflow === 'r2v' || options.seedanceTaskType === 'reference' || Boolean(options.referenceTaskType));
       if (hasLooseBinaryReference) {
         projectConfig.autoResizeVideoAssets = false;
       } else if (options.autoResizeVideoAssets !== null) {
@@ -17766,7 +18238,7 @@ async function main() {
       if (options.seed !== null && options.seed !== undefined) {
         projectConfig.seed = options.seed;
       }
-      if (options.apiGenerateAudio !== null && (isMiniMaxH3Model(options.model) || isWan3Video || isSeedanceVideo)) {
+      if (options.apiGenerateAudio !== null && (isMiniMaxH3Model(options.model) || isWan3Video || isHappywanVideo || isSeedanceVideo)) {
         projectConfig.generateAudio = options.apiGenerateAudio;
       }
       if (isMiniMaxH3TwoStageModel(options.model) && !options.quiet) {
@@ -17780,24 +18252,24 @@ async function main() {
           `(twice the ${projectConfig.width}x${projectConfig.height} canvas), same length and audio.`
         );
       }
-      if (Number.isFinite(steps) && !isHappyHorseVideo && !isMiniMaxH3Model(options.model) && !isWan3Video) {
+      if (Number.isFinite(steps) && !isHappyHorseVideo && !isMiniMaxH3Model(options.model) && !isWan3Video && !isHappywanVideo) {
         // HappyHorse routes through the vendor-job path and ignores `steps`,
         // mirroring Seedance (whose model defaults already omit them). H3 has
         // fixed sampling parameters and should receive no overrides.
         projectConfig.steps = steps;
       }
-      if (guidance !== null && guidance !== undefined && !isMiniMaxH3Model(options.model) && !isWan3Video) {
+      if (guidance !== null && guidance !== undefined && !isMiniMaxH3Model(options.model) && !isWan3Video && !isHappywanVideo) {
         projectConfig.guidance = guidance;
       }
       if (cliSet.sampler && isMiniMaxH3TurboModel(options.model)) {
         projectConfig.sampler = options.sampler;
-      } else if (modelDefaults?.sampler && !isMiniMaxH3Model(options.model) && !isWan3Video) {
+      } else if (modelDefaults?.sampler && !isMiniMaxH3Model(options.model) && !isWan3Video && !isHappywanVideo) {
         projectConfig.sampler = modelDefaults.sampler;
       }
-      if (modelDefaults?.scheduler && !isMiniMaxH3Model(options.model) && !isWan3Video) {
+      if (modelDefaults?.scheduler && !isMiniMaxH3Model(options.model) && !isWan3Video && !isHappywanVideo) {
         projectConfig.scheduler = modelDefaults.scheduler;
       }
-      if (modelDefaults?.shift !== null && modelDefaults?.shift !== undefined && !isMiniMaxH3Model(options.model) && !isWan3Video) {
+      if (modelDefaults?.shift !== null && modelDefaults?.shift !== undefined && !isMiniMaxH3Model(options.model) && !isWan3Video && !isHappywanVideo) {
         projectConfig.shift = modelDefaults.shift;
       }
       if (isMiniMaxH3ControlModel(options.model)) {
@@ -18463,8 +18935,11 @@ async function main() {
           if (options.videoStart !== null) renderInfo.videoStart = options.videoStart;
         }
         if (options.refVideos.length > 0) renderInfo.refVideos = options.refVideos;
-        if (options.apiGenerateAudio !== null && (isMiniMaxH3Model(options.model) || isWan3ModelLocal(options.model) || isSeedanceModel(options.model))) {
+        if (options.apiGenerateAudio !== null && (isMiniMaxH3Model(options.model) || isWan3ModelLocal(options.model) || isHappywanModelLocal(options.model) || isSeedanceModel(options.model))) {
           renderInfo.generateAudio = options.apiGenerateAudio;
+        }
+        if (options.referenceTaskType) {
+          renderInfo.referenceTaskType = options.referenceTaskType;
         }
         if (options.videoControlNetName && !isSeedanceModel(options.model)) {
           renderInfo.controlNet = {
@@ -18743,8 +19218,11 @@ async function main() {
             if (options.videoStart !== null) output.videoStart = options.videoStart;
           }
           if (options.refVideos.length > 0) output.refVideos = options.refVideos;
-          if (options.apiGenerateAudio !== null && (isMiniMaxH3Model(options.model) || isWan3ModelLocal(options.model) || isSeedanceModel(options.model))) {
+          if (options.apiGenerateAudio !== null && (isMiniMaxH3Model(options.model) || isWan3ModelLocal(options.model) || isHappywanModelLocal(options.model) || isSeedanceModel(options.model))) {
             output.generateAudio = options.apiGenerateAudio;
+          }
+          if (options.referenceTaskType) {
+            output.referenceTaskType = options.referenceTaskType;
           }
           if (options.videoControlNetName && !isSeedanceModel(options.model)) {
             output.controlNet = {

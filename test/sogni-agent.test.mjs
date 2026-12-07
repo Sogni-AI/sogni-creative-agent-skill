@@ -1961,7 +1961,7 @@ test('invalid image output format returns a validation error', () => {
 });
 
 test('invalid video output format returns a validation error', () => {
-  expectCliError(['--video', '--output-format', 'jpg', 'a cat'], 'Video output format must be "mp4" (Seedance 2.5 also supports "mov").');
+  expectCliError(['--video', '--output-format', 'jpg', 'a cat'], 'Video output format must be "mp4" (Seedance 2.5 and HappyWan also support "mov").');
 });
 
 test('help advertises a 30 minute default video timeout', () => {
@@ -5171,6 +5171,120 @@ test('wan3 estimates price the exact canvas the render will send', () => {
   assert.equal(state.lastEstimateVideoCost.width, 1080);
   assert.equal(state.lastEstimateVideoCost.height, 1920);
   assert.equal(state.lastVideoProject, null, 'An estimate must not submit a render');
+});
+
+test('happywan and happywan-prime resolve aliases, Spark-only billing, 24fps, 2-45s, mov, and returnLastFrame', () => {
+  const std = runWan3Cli([
+    '--video', '--token-type', 'sogni',
+    '-m', 'happy-wan',
+    '--duration', '45',
+    '--output-format', 'mov',
+    '--return-last-frame',
+    '--no-generate-audio',
+    'A traveler walks down a sunlit alley.'
+  ]);
+  assert.equal(std.exitCode, 0, std.stderr);
+  assert.equal(std.state.lastVideoProject.modelId, 'happywan');
+  assert.equal(std.state.lastVideoProject.tokenType, 'spark');
+  assert.equal(std.state.lastVideoProject.fps, 24);
+  assert.equal(std.state.lastVideoProject.duration, 45);
+  assert.equal(std.state.lastVideoProject.width, 1920);
+  assert.equal(std.state.lastVideoProject.height, 1080);
+  assert.equal(std.state.lastVideoProject.outputFormat, 'mov');
+  assert.equal(std.state.lastVideoProject.returnLastFrame, true);
+  assert.equal(std.state.lastVideoProject.generateAudio, false);
+  assert.equal(Object.hasOwn(std.state.lastVideoProject, 'negativePrompt'), false);
+  assert.equal(Object.hasOwn(std.state.lastVideoProject, 'steps'), false);
+  assert.equal(Object.hasOwn(std.state.lastVideoProject, 'guidance'), false);
+
+  const prime = runWan3Cli([
+    '--video', '-m', 'happywan-fast',
+    '--duration', '12',
+    'A courier sprints through a rain-soaked neon street.'
+  ]);
+  assert.equal(prime.exitCode, 0, prime.stderr);
+  assert.equal(prime.state.lastVideoProject.modelId, 'happywan-prime');
+  assert.equal(prime.state.lastVideoProject.fps, 24);
+  assert.equal(prime.state.lastVideoProject.duration, 12);
+  assert.equal(prime.state.lastVideoProject.generateAudio, true);
+});
+
+test('happywan sends exact Alibaba constant-area dimensions for every resolution tier and ratio including 21:9', () => {
+  const cases = [
+    [[], [1920, 1080]],
+    [['--target-resolution', '1080', '--video-ratio', '21:9'], [2206, 946]],
+    [['--target-resolution', '1080', '--video-ratio', '4:3'], [1664, 1248]],
+    [['--target-resolution', '1080', '--video-ratio', '1:1'], [1440, 1440]],
+    [['--target-resolution', '720', '--video-ratio', '21:9'], [1470, 630]],
+    [['--target-resolution', '720', '--video-ratio', '3:4'], [834, 1112]],
+    [['--target-resolution', '480', '--video-ratio', '21:9'], [992, 432]],
+    [['--target-resolution', '480', '--video-ratio', '1:1'], [640, 640]],
+    [['--target-resolution', '480', '--video-ratio', '9:16'], [480, 854]],
+  ];
+  for (const model of ['happywan', 'happywan-prime']) {
+    for (const [flags, expected] of cases) {
+      const { exitCode, state, stderr } = runWan3Cli([
+        '--video', '-m', model, ...flags, 'A wide cinematic cityscape at sunrise.'
+      ]);
+      assert.equal(exitCode, 0, stderr);
+      assert.deepEqual(canvasOf(state), expected, `${model} ${flags.join(' ') || '(defaults)'}`);
+      assert.doesNotMatch(stderr, /Auto-adjusted video dimensions/);
+    }
+  }
+});
+
+test('happywan forwards loose references and referenceTaskType while enforcing validation limits', () => {
+  const refRun = runWan3Cli([
+    '--video', '-m', 'happywan', '--workflow', 'r2v',
+    '-c', 'https://example.com/identity.png',
+    '-c', 'https://example.com/wardrobe.png',
+    'Image 1 is the actor and Image 2 is the wardrobe.'
+  ]);
+  assert.equal(refRun.exitCode, 0, refRun.stderr);
+  assert.equal(refRun.state.lastVideoProject.modelId, 'happywan');
+  assert.equal(refRun.state.lastVideoProject.referenceTaskType, 'reference');
+  assert.deepEqual(refRun.state.lastVideoProject.referenceImageUrls, [
+    'https://example.com/identity.png',
+    'https://example.com/wardrobe.png',
+  ]);
+
+  expectCliError(
+    ['--video', '-m', 'happywan', '--fps', '30', 'Wrong fps.'],
+    'fixed at 24 fps'
+  );
+  expectCliError(
+    ['--video', '-m', 'happywan', '--duration', '46', 'Too long.'],
+    'whole number from 2 through 45 seconds'
+  );
+  expectCliError(
+    ['--video', '-m', 'happywan', '--target-resolution', '2160', 'Too large.'],
+    'must be 480, 720, or 1080'
+  );
+  expectCliError(
+    ['--video', '-m', 'happywan', '--smart-duration', 'Smart duration not supported.'],
+    'Wan 3 controls are supported only'
+  );
+  expectCliError(
+    ['--video', '-m', 'happywan', '--reference-task-type', 'edit', 'Missing source video.'],
+    'requires at least one --ref-video'
+  );
+  expectCliError(
+    ['--video', '-m', 'happywan', '--workflow', 'i2v', '--ref', SCREENSHOT_FIXTURE, '-c', SCREENSHOT_FIXTURE, 'No mixing.'],
+    'first/last-frame anchors cannot be combined with loose'
+  );
+  expectCliError([
+    '--video', '-m', 'happywan', '--workflow', 'r2v',
+    ...Array.from({ length: 51 }).flatMap((_, i) => ['-c', `https://example.com/${i}.png`]),
+    'Too many images.'
+  ], 'at most 50 reference images');
+  expectCliError(
+    ['--video', '-m', 'happywan', '--steps', '20', 'No steps.'],
+    'vendor-managed sampling settings'
+  );
+  expectCliError(
+    ['--video', '-m', 'happywan', '--seed', '2147483648', 'Seed out of range.'],
+    'must be an integer from 0 through 2147483647'
+  );
 });
 
 test('wan3 image-to-video shapes the canvas to the first frame at the requested resolution', async () => {

@@ -226,21 +226,17 @@ sogni-agent --video -m minimax-h3-fasth3-turbo-2stage --duration 8 "<three-field
 
 # i2v from one first-frame image (--ref); r2v from 1-9 reference images (-c).
 
-# Alibaba Wan 3 unified video (2-30s, fixed 30fps, native audio,
-# 480P/720P/1080P, 720P by default). --ref/--ref-end are frame anchors; r2v/a2v/ia2v
-# use loose Image 1 / Video 1 / Audio 1 references instead. A video reference
-# conditions a new generation; it is not an edit/extend task.
+# Alibaba Wan 3 / Wan 3.0 Enhanced (2-30s, 30fps, native audio, 480P/720P/1080P):
 sogni-agent --video -m wan3 --target-resolution 1080 --duration 8 'A presenter says "Welcome." in a detailed studio'
 sogni-agent --video -m wan3 --ref first.png --ref-end last.png "Move smoothly between the supplied frames"
 sogni-agent --video -m wan3 --workflow ia2v --ref presenter.png --ref-audio dialogue.mp3 "Use Image 1 and Audio 1 for the performance"
 sogni-agent --video -m wan3 --workflow r2v --ref-video motion.mp4 "Use Video 1 as loose motion and pacing guidance for a new rainy-night scene"
 sogni-agent --video -m wan3 --smart-duration --wan3-ratio 9:16 --no-expand-prompt --reference-file-url https://cdn.example.com/brief.pdf "Use the supplied brief exactly"
-
-# Wan 3.0 Enhanced through MuleRouter: fixed/smart 2-30s, 30fps, native audio,
-# 480P/720P/1080P, adaptive/fixed ratios, and either frame anchors or loose refs.
 sogni-agent --video -m wan3-enhanced --target-resolution 1080 --smart-duration --wan3-ratio adaptive 'A presenter says "Welcome." in a detailed studio'
-sogni-agent --video -m wan3-enhanced --workflow i2v --ref first.png --ref-end last.png "Keep the supplied endpoints"
 sogni-agent --video -m wan3-enhanced --workflow r2v -c wardrobe.png --ref-video motion.mp4 "Image 1 controls wardrobe; Video 1 controls motion"
+# Alibaba HappyWan & HappyWan Prime (2-45s, 24fps, native audio, 480p/720p/1080p, 21:9, mp4/mov, --return-last-frame):
+sogni-agent --video -m happywan --duration 12 --video-ratio 21:9 'A traveler walks down a sunlit alley and says "We made it."'
+sogni-agent --video -m happywan-prime --reference-task-type edit --ref-video source.mp4 --duration 8 "Edit Video 1 to change the jacket to crimson leather"
 
 # Balances / last render / inbound media / health (no prompt required)
 sogni-agent --json --balance
@@ -276,10 +272,11 @@ sogni-agent doctor --json
 | `--workflow <t>` | Force `t2v\|i2v\|r2v\|s2v\|ia2v\|a2v\|v2v\|animate-move\|animate-replace`. Seedance also takes the prompt guide's frame modes: `i2v` (`--ref`), `l2v` (`--ref-end`), `flf` (both) | inferred |
 | `--ref`, `-c`, `--ref-end`, `--ref-audio`, `--ref-video`, `--mask` | Frame / loose image / audio / video / mask references; audio/video repeat for H3 r2v; `--keyframe <image>@<sec>` pins an H3 keyframe (repeat, up to 8) | - |
 | `--seedance-task-type reference\|edit\|extend`; `--seedance-draft`, `--seedance-finalize <jobId>` | Seedance 2.5 loose-reference operation (v2v defaults to edit). Drafts require user consent after explaining their added cost; finalize an unchanged kept draft at 1080p by default or 4K with `--target-resolution 2160`, before `seedanceDraftExpiresAt`. See `references/models.md` § Seedance 2.5 | - |
-| `--wan3-ratio`, `--smart-duration` | Wan 3 adaptive/fixed ratio and provider-selected 2–30s duration | adaptive / fixed |
+| `--reference-task-type reference\|edit\|extend` | HappyWan / HappyWan Prime loose-reference operation (`edit`/`extend` require `--ref-video`) | inferred |
+| `--video-ratio`, `--wan3-ratio`, `--smart-duration` | Ratio (`adaptive` or fixed; HappyWan adds `21:9`) and Wan 3 smart 2–30s duration | adaptive / fixed |
 | `--reference-file-url`, `--reference-link-url` | One public Wan 3 document or webpage context URL (mutually exclusive) | - |
 | `--expand-prompt`, `--no-expand-prompt` | Local video prompt guardrails (quote and duration checks, storyboard fallback) plus Sogni's server-side Wan 3 rewrite; `--no-expand-prompt` sends the prompt literally. | on |
-| `--generate-audio`, `--no-generate-audio` | Keep/strip MiniMax H3's track or enable/disable Wan 3 or Seedance native audio | keep / enabled |
+| `--generate-audio`, `--no-generate-audio` | Keep/strip MiniMax H3's track or enable/disable Wan 3, HappyWan, or Seedance native audio | keep / enabled |
 | `--sampler <name>` | Image/music sampler; LightX2V FL2VA H3 Turbo: `euler\|er_sde\|sa_solver`; Ref2VA Turbo and FastH3 Turbo: `euler` only | LightX2V FL2VA H3 Turbo defaults to `er_sde` on Socket; CLI omits unless set |
 | `--control-type`, `--outpaint-position`, `--outpaint-aspect-ratio` | LTX v2v control mode and outpaint canvas controls (`ltx25-v2v` default) | - |
 | `--duration <sec>` | Video or music length | video 5, music 60 (Music 3; ACE-Step 30) |

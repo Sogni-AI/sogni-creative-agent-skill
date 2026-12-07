@@ -1211,7 +1211,9 @@ never covered by Sogni Unlimited).
   cuts only between shots"`). Send no negative prompt, steps, guidance,
   sampler, scheduler, ControlNet, or mask. Note: `seed` is not deterministic on
   HappyWan. Regular human faces are accepted directly without a likeness consent
-  agreement.
+  agreement, while Alibaba's standard content moderation refuses explicit nudity
+  and NSFW prompts; for explicit/mature material or after a HappyWan
+  content-policy refusal, use **Wan 3 Uncensored** (`wan3.0-spicy-video`).
 - **Cost (as of 2026-12):** Sogni artist retail rates before subscription
   discounts:
   - **HappyWan (`happywan`):** $0.07/s (14 Spark/s) at 480p, $0.14/s (28 Spark/s)

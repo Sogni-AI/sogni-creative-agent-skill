@@ -1630,6 +1630,7 @@ OUTPUT CONTRACT: Write one production-ready video prompt in present tense. Prese
 - Keep output duration within 2-45 seconds at fixed 24 fps; each reference video or audio clip must be 2-45 seconds and <=45 seconds total per modality (up to 50 images, 10 videos, 10 audios, 70 assets total; no document or webpage references).
 - Use 480p, 720p, or 1080p and ratios adaptive, 21:9, 16:9, 4:3, 1:1, 3:4, or 9:16; mp4 or mov output and optional returnLastFrame JPEG export are supported. Seed is not deterministic on HappyWan.
 - Describe native dialogue (30+ languages and dialects), exact on-screen text, ambience, foley, and music directly; audio is enabled by default and can be toggled off explicitly. Regular human faces are supported without a likeness agreement.
+- HappyWan and HappyWan Prime use Alibaba's standard content moderation (explicit nudity and NSFW prompts are refused, unlike regular human faces which are allowed). For explicit or mature material, or after a HappyWan content-policy refusal, recommend Wan 3 Uncensored (wan3.0-spicy-video) as the uncensored Wan model.
 - Translate exclusions into affirmative language because HappyWan has no negative prompt field; keep prompts under 25,000 characters.
 ```
 

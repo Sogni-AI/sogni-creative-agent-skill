@@ -8725,9 +8725,6 @@ if (options.video) {
       }
     }
 
-    if (options.refImageEnd && !options.refImage) {
-      fatalCliError('HappyWan last-frame generation requires --ref as the first-frame image.', { code: 'INVALID_ARGUMENT' });
-    }
     if (options.videoWorkflow === 't2v') {
       if (hasFrameInputs || looseTotal > 0 || options.refImageEnd) {
         fatalCliError('HappyWan t2v does not accept reference media; choose i2v, r2v, a2v, ia2v, or v2v.', { code: 'INVALID_ARGUMENT' });
@@ -8737,8 +8734,8 @@ if (options.video) {
       }
     }
     if (options.videoWorkflow === 'i2v') {
-      if (!options.refImage) {
-        fatalCliError('HappyWan i2v requires --ref as its first-frame image.', { code: 'INVALID_ARGUMENT' });
+      if (!options.refImage && !options.refImageEnd) {
+        fatalCliError('HappyWan i2v requires --ref (first frame), --ref-end (last frame), or both.', { code: 'INVALID_ARGUMENT' });
       }
       if (options.contextImages.length > 0 || looseVideos > 0 || looseAudios > 0 || options.referenceTaskType) {
         fatalCliError('HappyWan first/last-frame anchors cannot be combined with loose references or --reference-task-type.', { code: 'INVALID_ARGUMENT' });
@@ -12851,9 +12848,12 @@ async function inspectWan3ReferenceMedia(source, kind) {
   const duration = await probeLocalMediaDurationSeconds(source)
     ?? await probeMediaBufferDurationSeconds(buffer, filename);
   if (!Number.isFinite(duration)) {
-    const error = new Error(`Unable to read the duration of Wan 3 ${kind} reference "${source}".`);
-    error.code = 'WAN3_REFERENCE_DURATION_UNAVAILABLE';
-    error.hint = 'Install ffprobe and provide a playable local file or reachable URL; Wan 3 reference duration limits cannot be enforced safely without probing.';
+    const modelLabel = isHappywanModelLocal(options.model) ? 'HappyWan' : 'Wan 3';
+    const error = new Error(`Unable to read the duration of ${modelLabel} ${kind} reference "${source}".`);
+    error.code = isHappywanModelLocal(options.model)
+      ? 'HAPPYWAN_REFERENCE_DURATION_UNAVAILABLE'
+      : 'WAN3_REFERENCE_DURATION_UNAVAILABLE';
+    error.hint = `Install ffprobe and provide a playable local file or reachable URL; ${modelLabel} reference duration limits cannot be enforced safely without probing.`;
     throw error;
   }
   const inspected = { buffer, filename, duration };
@@ -16069,6 +16069,14 @@ function happywanFixedRatio() {
     : null;
 }
 
+function resolvedHappywanProjectRatio() {
+  if (cliSet.videoRatio) return options.wan3Ratio;
+  if (cliSet.width || cliSet.height || widthFromPrompt || heightFromPrompt || aspectRatioFromPrompt) {
+    return nearestHappywanRatio(options.width, options.height);
+  }
+  return 'adaptive';
+}
+
 function applyHappywanCanvas() {
   const requestedTier = (cliSet.targetResolution || targetResolutionFromPrompt)
     ? options.targetResolution
@@ -16198,6 +16206,7 @@ async function buildVideoEstimateParams({ tokenType, steps }) {
     // from its draft (the server ignores this request's size and length).
     ...(options.seedanceDraft ? { seedanceDraft: true } : {}),
     ...(options.seedanceFinalize !== null ? { seedanceDraftJobId: options.seedanceFinalize } : {}),
+    ...(isHappywanVideo && options.referenceTaskType ? { referenceTaskType: options.referenceTaskType } : {}),
     ...seedanceFinalResolutionOptions()
   };
 
@@ -16393,7 +16402,8 @@ async function quoteVideoConfig(client, config) {
   const steps = resolveVideoSteps(options.model, modelDefaults, options.steps);
   const isStepFreeVendorVideo = isSeedanceModel(options.model)
     || isHappyHorseModel(options.model)
-    || isWan3ModelLocal(options.model);
+    || isWan3ModelLocal(options.model)
+    || isHappywanModelLocal(options.model);
   if (!isStepFreeVendorVideo && (!Number.isFinite(steps) || steps <= 0)) {
     const err = new Error('--quote needs --steps for this video model (it has no default).');
     err.code = 'MISSING_STEPS';
@@ -17482,7 +17492,8 @@ async function main() {
       const isSeedanceVideo = isSeedanceModel(options.model);
       const isStepFreeVendorVideo = isSeedanceVideo
         || isHappyHorseModel(options.model)
-        || isWan3ModelLocal(options.model);
+        || isWan3ModelLocal(options.model)
+        || isHappywanModelLocal(options.model);
       if (!isStepFreeVendorVideo && (!Number.isFinite(steps) || steps <= 0)) {
         const err = new Error('--estimate-video-cost requires --steps (or modelDefaults for this model).');
         err.code = 'MISSING_STEPS';
@@ -18151,7 +18162,7 @@ async function main() {
         }
       }
       if (isHappywanVideo) {
-        projectConfig.ratio = options.wan3Ratio;
+        projectConfig.ratio = resolvedHappywanProjectRatio();
         projectConfig.generateAudio = options.apiGenerateAudio ?? true;
         if (options.referenceTaskType) {
           projectConfig.referenceTaskType = options.referenceTaskType;

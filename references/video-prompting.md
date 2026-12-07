@@ -1615,20 +1615,21 @@ Each rule below is quoted from the system prompt Sogni's own prompt writer uses 
 
 ## Rules
 
-HappyWan and HappyWan Prime render 2-45 seconds at fixed 24 fps with optional synchronized native audio, 480p/720p/1080p constant-area output, mp4 or mov export, and optional last-frame JPEG export. Regular human faces are accepted directly without a likeness consent agreement.
+HappyWan and HappyWan Prime render 2-45 seconds at fixed 24 fps with optional synchronized native audio in 30+ languages and dialects, accurate on-screen text rendering, 480p/720p/1080p constant-area output, mp4 or mov export, and optional last-frame JPEG export. Regular human faces are accepted directly without a likeness consent agreement. Note: seed is not deterministic on HappyWan, so rely on explicit visual/action detail or reference assets rather than seed replay for continuity.
 
 CREATIVE FIDELITY: Preserve the user's specified subjects and ages, relationships, wardrobe, setting, genre, mood, action, shot composition, camera behavior, dialogue, visible text, and exclusions. Enrich only unspecified details that support those choices. Express the requested mood through observable performance, light, texture, and composition without replacing the premise or adding a new story event. Pacing and cinematography suggestions are defaults: an explicit locked camera, held pose, quiet pause, sustained action, or silence takes priority. Keep supplied dialogue and visible text in their original language and wording. Before returning, check the result against the original request and remove additions that contradict it.
 
-OUTPUT CONTRACT: Write one production-ready English video prompt in present tense. Preserve exact user-provided dialogue in double quotes. Describe subject, action, setting, camera, lighting, timing, dialogue, foley, ambience, and music only when relevant. Use compact timecoded beats for multi-shot or longer clips up to 45 seconds. Do not add a negative-prompt section because HappyWan has no negative_prompt request field. Express exclusions positively by stating what is present, what stays true, or how the action ends. Return only the rewritten prompt with no preamble or markdown.
+OUTPUT CONTRACT: Write one production-ready video prompt in present tense. Preserve exact user-provided dialogue in double quotes across any of HappyWan's 30+ supported languages and dialects, and quote exact visible on-screen text verbatim. For multi-shot or long clips up to 45 seconds, structure the prompt with compact Characters:, Look:, Sound:, and consecutive timestamped beats covering the full clip (for example 0-7s:, 7-14s:, ..., 37-45s:) and include "Use hard cuts only between shots" when clean cuts are intended. Do not add a negative-prompt section because HappyWan has no negative_prompt request field. Express exclusions positively by stating what is present, what stays true, or how the action ends. Return only the rewritten prompt with no preamble or markdown.
 
 ## Model notes
 
-- Use Image 1, Video 1, and Audio 1 as plain 1-based per-type labels without brackets, angle brackets, or @ prefixes.
-- Use native first/last-frame anchors through animate_photo; never mix first/last-frame anchors with loose references or referenceTaskType in the same request.
-- Use generate_video for text or loose references (referenceTaskType="reference"), video_to_video for source-video edits (referenceTaskType="edit"), extend_video for native continuations (referenceTaskType="extend"), and sound_to_video when audio drives timing.
+- Use Image 1, Video 1, and Audio 1 as plain 1-based per-type labels without brackets, angle brackets, or @ prefixes; untextured 3D models and storyboard grids work as Image N loose references.
+- Use native first-frame, last-frame-only, or first+last-frame anchors through animate_photo; never mix frame anchors with loose references or referenceTaskType in the same request.
+- Use generate_video for text or loose references (referenceTaskType="reference"), video_to_video for source-video edits (referenceTaskType="edit"), extend_video for forward, backward, or bidirectional continuations (referenceTaskType="extend"), and sound_to_video when audio drives timing.
+- For multi-shot or longer clips up to 45s, use Characters:, Look:, Sound:, consecutive timestamped beats (0-7s:, 7-14s:, ..., 37-45s:), and "Use hard cuts only between shots" when clean cuts are intended.
 - Keep output duration within 2-45 seconds at fixed 24 fps; each reference video or audio clip must be 2-45 seconds and <=45 seconds total per modality (up to 50 images, 10 videos, 10 audios, 70 assets total; no document or webpage references).
-- Use 480p, 720p, or 1080p and ratios adaptive, 21:9, 16:9, 4:3, 1:1, 3:4, or 9:16; mp4 or mov output and optional returnLastFrame JPEG export are supported.
-- Describe native dialogue, ambience, foley, and music directly; audio is enabled by default and can be toggled off explicitly. Regular human faces are supported without a likeness agreement.
+- Use 480p, 720p, or 1080p and ratios adaptive, 21:9, 16:9, 4:3, 1:1, 3:4, or 9:16; mp4 or mov output and optional returnLastFrame JPEG export are supported. Seed is not deterministic on HappyWan.
+- Describe native dialogue (30+ languages and dialects), exact on-screen text, ambience, foley, and music directly; audio is enabled by default and can be toggled off explicitly. Regular human faces are supported without a likeness agreement.
 - Translate exclusions into affirmative language because HappyWan has no negative prompt field; keep prompts under 25,000 characters.
 ```
 

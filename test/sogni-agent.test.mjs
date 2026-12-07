@@ -5287,6 +5287,56 @@ test('happywan forwards loose references and referenceTaskType while enforcing v
   );
 });
 
+test('happywan derives project ratio from explicit -w/-h and prompt aspect ratio, forwards referenceTaskType in estimates, and allows last-frame-only I2V', () => {
+  // Explicit -w/-h derives nearest ratio instead of unconditionally sending adaptive
+  const explicitVertical = runWan3Cli([
+    '--video', '-m', 'happywan', '-w', '1080', '-h', '1920',
+    'A vertical neon street scene.'
+  ]);
+  assert.equal(explicitVertical.exitCode, 0, explicitVertical.stderr);
+  assert.equal(explicitVertical.state.lastVideoProject.width, 1080);
+  assert.equal(explicitVertical.state.lastVideoProject.height, 1920);
+  assert.equal(explicitVertical.state.lastVideoProject.ratio, '9:16');
+
+  // Prompt-specified 21:9 derives ratio '21:9' and exact 2206x946 canvas
+  const promptWide = runWan3Cli([
+    '--video', '-m', 'happywan-prime',
+    'A 21:9 widescreen video of a desert highway at sunset'
+  ]);
+  assert.equal(promptWide.exitCode, 0, promptWide.stderr);
+  assert.deepEqual(canvasOf(promptWide.state), [2206, 946]);
+  assert.equal(promptWide.state.lastVideoProject.ratio, '21:9');
+
+  // Explicit --video-ratio adaptive stays adaptive even with prompt ratio hints
+  const explicitAdaptive = runWan3Cli([
+    '--video', '-m', 'happywan', '--video-ratio', 'adaptive',
+    'A 21:9 widescreen video of a desert highway at sunset'
+  ]);
+  assert.equal(explicitAdaptive.exitCode, 0, explicitAdaptive.stderr);
+  assert.equal(explicitAdaptive.state.lastVideoProject.ratio, 'adaptive');
+
+  // Last-frame-only I2V (--ref-end without --ref) is accepted cleanly
+  const lastFrameOnly = runWan3Cli([
+    '--video', '-m', 'happywan', '--ref-end', SCREENSHOT_FIXTURE,
+    'Build cleanly toward the supplied closing frame.'
+  ]);
+  assert.equal(lastFrameOnly.exitCode, 0, lastFrameOnly.stderr);
+  assert.equal(lastFrameOnly.state.lastVideoProject.modelId, 'happywan');
+  assert.equal(lastFrameOnly.state.lastVideoProject.referenceImage, undefined);
+  assert.ok(lastFrameOnly.state.lastVideoProject.referenceImageEnd);
+
+  // --estimate-video-cost forwards referenceTaskType for HappyWan edit billing
+  const editEstimate = runWan3Cli([
+    '--video', '-m', 'happywan', '--workflow', 'r2v',
+    '--reference-task-type', 'reference',
+    '-c', 'https://example.com/subject.png',
+    '--estimate-video-cost', '--json',
+    'Use Image 1 as the subject.'
+  ]);
+  assert.equal(editEstimate.exitCode, 0, `${editEstimate.stderr}\n${editEstimate.stdout}`);
+  assert.equal(editEstimate.state.lastEstimateVideoCost.referenceTaskType, 'reference');
+});
+
 test('wan3 image-to-video shapes the canvas to the first frame at the requested resolution', async () => {
   const { default: sharp } = await import('sharp');
   const tmp = mkdtempSync(join(tmpdir(), 'sogni-agent-wan3-frame-'));

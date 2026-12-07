@@ -1193,20 +1193,25 @@ never covered by Sogni Unlimited).
   - 480p: `854×480` (16:9), `752×560` (4:3), `640×640` (1:1), `560×752` (3:4), `480×854` (9:16), `992×432` (21:9)
   - 720p: `1280×720` (16:9), `1112×834` (4:3), `960×960` (1:1), `834×1112` (3:4), `720×1280` (9:16), `1470×630` (21:9)
   - 1080p: `1920×1080` (16:9), `1664×1248` (4:3), `1440×1440` (1:1), `1248×1664` (3:4), `1080×1920` (9:16), `2206×946` (21:9)
-- **Workflows & References:** supports T2V, I2V/FLF (`--ref` + optional
-  `--ref-end`), loose multimodal R2V/A2V/IA2V (`--reference-task-type reference`),
+- **Workflows & References:** supports T2V, I2V/FLF (`--ref`, last-frame-only
+  `--ref-end`, or both), loose multimodal R2V/A2V/IA2V (`--reference-task-type reference`),
   source-video editing (`--reference-task-type edit` / `--workflow v2v`), and
-  source-video continuation (`--reference-task-type extend`). Loose references
-  allow up to 50 images, 10 videos (2–45 s each, ≤45 s total), and 10 audio
-  clips (2–45 s each, ≤45 s total), up to 70 assets total; no document or
-  webpage URLs. First/last-frame anchors and loose references are mutually
-  exclusive.
-- **Audio, Output Format & Controls:** synchronized native audio defaults on
-  (`--no-generate-audio` disables it); `--output-format mp4|mov` (default `mp4`);
+  forward, backward, or bidirectional source-video extension
+  (`--reference-task-type extend`). Loose references allow up to 50 images
+  (including untextured 3D models and storyboard grids), 10 videos (2–45 s each,
+  ≤45 s total), and 10 audio clips (2–45 s each, ≤45 s total), up to 70 assets
+  total; no document or webpage URLs. First/last-frame anchors and loose
+  references are mutually exclusive.
+- **Audio, Output Format & Controls:** synchronized native audio (30+ languages
+  and dialects) defaults on (`--no-generate-audio` disables it); accurate
+  on-screen text rendering; `--output-format mp4|mov` (default `mp4`);
   `--return-last-frame` exports the final frame as JPEG; prompts up to 25,000
-  characters; seeds `0` through `2147483647`. Send no negative prompt, steps,
-  guidance, sampler, scheduler, ControlNet, or mask. Regular human faces are
-  accepted directly without a likeness consent agreement.
+  characters (for multi-shot clips up to 45 s, use `Characters:`, `Look:`,
+  `Sound:`, consecutive timestamped beats `0-7s:`..`37-45s:`, and `"Use hard
+  cuts only between shots"`). Send no negative prompt, steps, guidance,
+  sampler, scheduler, ControlNet, or mask. Note: `seed` is not deterministic on
+  HappyWan. Regular human faces are accepted directly without a likeness consent
+  agreement.
 - **Cost (as of 2026-12):** Sogni artist retail rates before subscription
   discounts:
   - **HappyWan (`happywan`):** $0.07/s (14 Spark/s) at 480p, $0.14/s (28 Spark/s)

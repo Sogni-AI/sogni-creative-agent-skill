@@ -234,9 +234,10 @@ sogni-agent --video -m wan3 --workflow r2v --ref-video motion.mp4 "Use Video 1 a
 sogni-agent --video -m wan3 --smart-duration --wan3-ratio 9:16 --no-expand-prompt --reference-file-url https://cdn.example.com/brief.pdf "Use the supplied brief exactly"
 sogni-agent --video -m wan3-enhanced --target-resolution 1080 --smart-duration --wan3-ratio adaptive 'A presenter says "Welcome." in a detailed studio'
 sogni-agent --video -m wan3-enhanced --workflow r2v -c wardrobe.png --ref-video motion.mp4 "Image 1 controls wardrobe; Video 1 controls motion"
-# Alibaba HappyWan & HappyWan Prime (2-45s, 24fps, native audio, 480p/720p/1080p, 21:9, mp4/mov, --return-last-frame):
+# HappyWan, HappyWan Prime, and Uncensored variants (2-45s, 24fps, native audio, 480p/720p/1080p, 21:9, mp4/mov, --return-last-frame):
 sogni-agent --video -m happywan --duration 12 --video-ratio 21:9 'A traveler walks down a sunlit alley and says "We made it."'
 sogni-agent --video -m happywan-prime --reference-task-type edit --ref-video source.mp4 --duration 8 "Edit Video 1 to change the jacket to crimson leather"
+sogni-agent --video -m happywan-uncensored --no-filter --duration 12 --video-ratio 21:9 "Uncensored HappyWan scene (use happywan-prime-uncensored for faster Prime)"
 
 # Balances / last render / inbound media / health (no prompt required)
 sogni-agent --json --balance

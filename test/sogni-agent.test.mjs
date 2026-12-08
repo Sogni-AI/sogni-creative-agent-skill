@@ -5337,6 +5337,95 @@ test('happywan derives project ratio from explicit -w/-h and prompt aspect ratio
   assert.equal(editEstimate.state.lastEstimateVideoCost.referenceTaskType, 'reference');
 });
 
+test('happywan-uncensored and happywan-prime-uncensored resolve all aliases, enforce parity, omit wire seed, and resolve prompt guides', () => {
+  const stdAliases = [
+    'happywan-uncensored',
+    'happy-wan-uncensored',
+    'happywan-1.0-uncensored',
+    'happywan-spicy',
+    'happywan-video-uncensored',
+    'happywan-standard-uncensored',
+  ];
+  for (const alias of stdAliases) {
+    const res = runWan3Cli([
+      '--video', '--token-type', 'sogni',
+      '-m', alias,
+      '--duration', '45',
+      '--video-ratio', '21:9',
+      '--output-format', 'mov',
+      '--return-last-frame',
+      '--seed', '12345',
+      'A nocturnal alley lit by warm neon.'
+    ]);
+    assert.equal(res.exitCode, 0, `${alias}: ${res.stderr}`);
+    assert.equal(res.state.lastVideoProject.modelId, 'happywan-uncensored', alias);
+    assert.equal(res.state.lastVideoProject.tokenType, 'spark', alias);
+    assert.equal(res.state.lastVideoProject.fps, 24, alias);
+    assert.equal(res.state.lastVideoProject.duration, 45, alias);
+    assert.deepEqual(canvasOf(res.state), [2206, 946], alias);
+    assert.equal(res.state.lastVideoProject.outputFormat, 'mov', alias);
+    assert.equal(res.state.lastVideoProject.returnLastFrame, true, alias);
+    assert.equal(res.state.lastVideoProject.generateAudio, true, alias);
+    assert.equal(Object.hasOwn(res.state.lastVideoProject, 'seed'), false, `${alias} must omit seed on wire`);
+    assert.equal(Object.hasOwn(res.state.lastVideoProject, 'negativePrompt'), false, alias);
+  }
+
+  const primeAliases = [
+    'happywan-prime-uncensored',
+    'happy-wan-prime-uncensored',
+    'happywan-fast-uncensored',
+    'happywan-turbo-uncensored',
+    'happywan-1.0-prime-uncensored',
+    'happywan-prime-spicy',
+  ];
+  for (const alias of primeAliases) {
+    const res = runWan3Cli([
+      '--video', '-m', alias,
+      '--workflow', 'r2v',
+      '--reference-task-type', 'reference',
+      '-c', 'https://example.com/subject.png',
+      '--duration', '12',
+      'Image 1 stands in a dimly lit hall.'
+    ]);
+    assert.equal(res.exitCode, 0, `${alias}: ${res.stderr}`);
+    assert.equal(res.state.lastVideoProject.modelId, 'happywan-prime-uncensored', alias);
+    assert.equal(res.state.lastVideoProject.referenceTaskType, 'reference', alias);
+    assert.equal(res.state.lastVideoProject.fps, 24, alias);
+    assert.equal(res.state.lastVideoProject.duration, 12, alias);
+    assert.equal(Object.hasOwn(res.state.lastVideoProject, 'seed'), false, `${alias} must omit seed on wire`);
+  }
+
+  // Standard happywan and happywan-prime keep seed untouched (no regression for existing callers)
+  for (const existingModel of ['happywan', 'happywan-prime']) {
+    const existing = runWan3Cli([
+      '--video', '-m', existingModel,
+      '--seed', '12345',
+      'A sunlit courtyard with fountains.'
+    ]);
+    assert.equal(existing.exitCode, 0, existing.stderr);
+    assert.equal(existing.state.lastVideoProject.seed, 12345, `${existingModel} preserves seed`);
+  }
+
+  // prompt-guide works for both uncensored model IDs
+  for (const model of ['happywan-uncensored', 'happywan-prime-uncensored']) {
+    const guideRun = runCli(['prompt-guide', model, '--mode', 't2v']);
+    assert.equal(guideRun.exitCode, 0, `${model} prompt-guide failed: ${guideRun.stderr}`);
+    assert.match(guideRun.stdout, /HappyWan/i);
+  }
+
+  // Refusal guidance recommends HappyWan Uncensored before Wan 3 Uncensored and never exposes vendor names
+  const modelsDoc = readFileSync(join(process.cwd(), 'references', 'models.md'), 'utf8');
+  const hwIdx = modelsDoc.indexOf('HappyWan Uncensored');
+  const refusalSection = modelsDoc.slice(hwIdx, modelsDoc.indexOf('## MiniMax H3 models', hwIdx));
+  const uncensoredRec = refusalSection.indexOf('use **HappyWan Uncensored**');
+  const wan3Fallback = refusalSection.indexOf('followed by **Wan 3 Uncensored**');
+  assert.ok(uncensoredRec > -1 && wan3Fallback > uncensoredRec, 'models.md must recommend HappyWan Uncensored before Wan 3 Uncensored');
+  for (const docRel of ['references/models.md', 'references/video-prompting.md', 'SKILL.md', 'README.md', 'llm.txt', 'skills/video_generation.md']) {
+    const text = readFileSync(join(process.cwd(), docRel), 'utf8');
+    assert.doesNotMatch(text, /miorouter|mtree|strawberry1\.0/i, `${docRel} must not expose vendor names`);
+  }
+});
+
 test('wan3 image-to-video shapes the canvas to the first frame at the requested resolution', async () => {
   const { default: sharp } = await import('sharp');
   const tmp = mkdtempSync(join(tmpdir(), 'sogni-agent-wan3-frame-'));

@@ -763,6 +763,10 @@ re-encoding the picture: `--remix-audio film.mp4 out.mp4 --mix-audio take.mp4 --
 | `seedance2-5-flash-uncensored`, `seedance2-5-flash-uncensored-t2v`, `seedance2-5-flash-uncensored-ia2v`, `seedance2-5-flash-uncensored-v2v` | Variable | Seedance 2.5 Flash Uncensored: every Seedance 2.5 Flash mode and limit (4–30 seconds at 480p or 720p) under its own model id; shares the Seedance 2.5 Uncensored likeness and consent agreement |
 | `wan3` / `wan3.0-video` | Variable | Alibaba Wan 3 unified text/frame/reference/audio/video generation, 2-30s, native audio, 480P/720P/1080P |
 | `wan3-enhanced` / `wan3.0-spicy-video` | Variable | MuleRouter `w3.0-video`: Wan 3.0 Enhanced text/frame/reference/audio/video generation, fixed or smart 2-30s, native audio, 480P/720P/1080P |
+| `happywan` | Variable | HappyWan unified text/frame/reference/audio/edit/extend video, 2-45s, 24 fps, native audio, 480p/720p/1080p, 21:9, MP4/MOV, last-frame export |
+| `happywan-prime` / `happywan-fast` | Variable | HappyWan Prime faster unified video, 2-45s, 24 fps, native audio, 480p/720p/1080p, 21:9, MP4/MOV, last-frame export |
+| `happywan-uncensored` / `happywan-spicy` | Variable | HappyWan Uncensored: every HappyWan mode and limit (2-45s, 24 fps, 480p/720p/1080p, 21:9, edit/extend, up to 70 refs) without upstream moderation; requires `--no-filter` |
+| `happywan-prime-uncensored` / `happywan-prime-spicy` | Variable | HappyWan Prime Uncensored: faster uncensored HappyWan with every HappyWan mode and limit; requires `--no-filter` |
 | `minimax-h3` / `minimax-h3-t2v` | Standard | MiniMax H3 text-to-video at 24 fps with native stereo audio |
 | `minimax-h3-i2v` | Standard | MiniMax H3 first-frame image-to-video with native stereo audio |
 | `minimax-h3-flf2v` | Standard | MiniMax H3 first-frame → last-frame video; pass both `--ref` and `--ref-end` |
@@ -1177,13 +1181,19 @@ says otherwise.
   September 1, 2026 00:00 UTC (August 31 at 5:00 PM PT). That credit is not
   subscription coverage; once used or expired, normal PAYG applies.
 
-## HappyWan and HappyWan Prime
+## HappyWan, HappyWan Prime, and Uncensored Variants
 
 **HappyWan** (`happywan`; aliases `happy-wan`, `happywan-1.0`, `happywan-video`,
-`happywan-standard`) and **HappyWan Prime** (`happywan-prime`; aliases
-`happy-wan-prime`, `happywan-fast`, `happywan-1.0-prime`) are Alibaba's unified
-multimodal video models served through Sogni's hosted API (Premium Spark only;
-never covered by Sogni Unlimited).
+`happywan-standard`), **HappyWan Prime** (`happywan-prime`; aliases
+`happy-wan-prime`, `happywan-fast`, `happywan-1.0-prime`), **HappyWan
+Uncensored** (`happywan-uncensored`; aliases `happy-wan-uncensored`,
+`happywan-1.0-uncensored`, `happywan-spicy`, `happywan-video-uncensored`,
+`happywan-standard-uncensored`), and **HappyWan Prime Uncensored**
+(`happywan-prime-uncensored`; aliases `happy-wan-prime-uncensored`,
+`happywan-fast-uncensored`, `happywan-turbo-uncensored`,
+`happywan-1.0-prime-uncensored`, `happywan-prime-spicy`) are unified multimodal
+video models served through Sogni's hosted API (Premium Spark only; never
+covered by Sogni Unlimited).
 
 - **Duration & FPS:** fixed 24 fps, whole-second durations from 2 through 45
   seconds (default 5 s). Never pass `-1` or `--smart-duration`.
@@ -1210,10 +1220,16 @@ never covered by Sogni Unlimited).
   `Sound:`, consecutive timestamped beats `0-7s:`..`37-45s:`, and `"Use hard
   cuts only between shots"`). Send no negative prompt, steps, guidance,
   sampler, scheduler, ControlNet, or mask. Note: `seed` is not deterministic on
-  HappyWan. Regular human faces are accepted directly without a likeness consent
-  agreement, while Alibaba's standard content moderation refuses explicit nudity
-  and NSFW prompts; for explicit/mature material or after a HappyWan
-  content-policy refusal, use **Wan 3 Uncensored** (`wan3.0-spicy-video`).
+  HappyWan, and `happywan-uncensored` / `happywan-prime-uncensored` omit `seed`
+  on the wire altogether. Regular human faces are accepted directly without a
+  likeness consent agreement. Standard `happywan` and `happywan-prime` use
+  standard content moderation (explicit nudity and NSFW prompts are refused);
+  for explicit/mature material or after a HappyWan content-policy refusal (when
+  unrestricted / `--no-filter` mode is enabled), use **HappyWan Uncensored**
+  (`happywan-uncensored`) or **HappyWan Prime Uncensored**
+  (`happywan-prime-uncensored`) first (preserving 45 s duration, 21:9,
+  edit/extend, and multimodal references), followed by **Wan 3 Uncensored**
+  (`wan3.0-spicy-video`).
 - **Cost (as of 2026-12):** Sogni artist retail rates before subscription
   discounts:
   - **HappyWan (`happywan`):** $0.07/s (14 Spark/s) at 480p, $0.14/s (28 Spark/s)
@@ -1221,6 +1237,7 @@ never covered by Sogni Unlimited).
   - **HappyWan Prime (`happywan-prime`):** input $0.05712/s / $0.1176/s /
     $0.2352/s (11.424 / 23.52 / 47.04 Spark/s) and output $0.0952/s / $0.196/s /
     $0.392/s (19.04 / 39.2 / 78.4 Spark/s) at 480p / 720p / 1080p.
+  - **HappyWan Uncensored (`happywan-uncensored`) & HappyWan Prime Uncensored (`happywan-prime-uncensored`):** quote live with `--estimate-video-cost`.
 
 Name loose references as bare `Image 1`, `Video 1`, and `Audio 1` in
 per-modality attachment order. See
@@ -1747,6 +1764,8 @@ model recommendations.
 | Seedance 2.0 Mini Uncensored, only when the user asks for it | `seedance2-mini-uncensored` |
 | Wan 3 unified text/frame/reference/audio/video generation | `wan3` / `wan3.0-video` |
 | Wan 3.0 Enhanced text/frame/reference/audio/video generation | `wan3-enhanced` / `wan3.0-spicy-video` |
+| HappyWan unified video (2–45 s, 24 fps, 21:9, edit/extend, up to 70 refs) | `happywan` (or `happywan-prime` for faster rendering) |
+| HappyWan Uncensored / Prime Uncensored (mature/explicit, `--no-filter`, full 45 s / 21:9 / edit / extend parity) | `happywan-uncensored` (or `happywan-prime-uncensored`) |
 | MiniMax H3 text-to-video with native stereo audio | `minimax-h3` (or `minimax-h3-t2v`) |
 | MiniMax H3 image-to-video from one first frame | `minimax-h3-i2v` with `--ref` |
 | MiniMax H3 first frame → last frame transition | `minimax-h3-flf2v` with `--ref A --ref-end B` |

@@ -2665,6 +2665,8 @@ function wan3FrameCanvas(frameWidth, frameHeight, tier) {
 
 const HAPPYWAN_MODEL_ID = 'happywan';
 const HAPPYWAN_PRIME_MODEL_ID = 'happywan-prime';
+const HAPPYWAN_UNCENSORED_MODEL_ID = 'happywan-uncensored';
+const HAPPYWAN_PRIME_UNCENSORED_MODEL_ID = 'happywan-prime-uncensored';
 const HAPPYWAN_STANDARD_MODEL_SELECTIONS = new Set([
   HAPPYWAN_MODEL_ID,
   'happy-wan',
@@ -2677,6 +2679,22 @@ const HAPPYWAN_PRIME_MODEL_SELECTIONS = new Set([
   'happy-wan-prime',
   'happywan-fast',
   'happywan-1.0-prime',
+]);
+const HAPPYWAN_UNCENSORED_MODEL_SELECTIONS = new Set([
+  HAPPYWAN_UNCENSORED_MODEL_ID,
+  'happy-wan-uncensored',
+  'happywan-1.0-uncensored',
+  'happywan-spicy',
+  'happywan-video-uncensored',
+  'happywan-standard-uncensored',
+]);
+const HAPPYWAN_PRIME_UNCENSORED_MODEL_SELECTIONS = new Set([
+  HAPPYWAN_PRIME_UNCENSORED_MODEL_ID,
+  'happy-wan-prime-uncensored',
+  'happywan-fast-uncensored',
+  'happywan-turbo-uncensored',
+  'happywan-1.0-prime-uncensored',
+  'happywan-prime-spicy',
 ]);
 const HAPPYWAN_REFERENCE_LIMITS = Object.freeze({
   images: 50,
@@ -2837,20 +2855,46 @@ function isWan3EnhancedModelLocal(modelId) {
 
 function isHappywanModelSelectionLocal(modelId) {
   const normalized = normalizeHappywanModelSelectionLocal(modelId);
-  return HAPPYWAN_STANDARD_MODEL_SELECTIONS.has(normalized) || HAPPYWAN_PRIME_MODEL_SELECTIONS.has(normalized);
+  return HAPPYWAN_STANDARD_MODEL_SELECTIONS.has(normalized)
+    || HAPPYWAN_PRIME_MODEL_SELECTIONS.has(normalized)
+    || HAPPYWAN_UNCENSORED_MODEL_SELECTIONS.has(normalized)
+    || HAPPYWAN_PRIME_UNCENSORED_MODEL_SELECTIONS.has(normalized);
 }
 
 function isHappywanPrimeModelSelectionLocal(modelId) {
-  return HAPPYWAN_PRIME_MODEL_SELECTIONS.has(normalizeHappywanModelSelectionLocal(modelId));
+  const normalized = normalizeHappywanModelSelectionLocal(modelId);
+  return HAPPYWAN_PRIME_MODEL_SELECTIONS.has(normalized)
+    || HAPPYWAN_PRIME_UNCENSORED_MODEL_SELECTIONS.has(normalized);
+}
+
+function isHappywanUncensoredModelSelectionLocal(modelId) {
+  const normalized = normalizeHappywanModelSelectionLocal(modelId);
+  return HAPPYWAN_UNCENSORED_MODEL_SELECTIONS.has(normalized)
+    || HAPPYWAN_PRIME_UNCENSORED_MODEL_SELECTIONS.has(normalized);
+}
+
+function isHappywanPrimeUncensoredModelSelectionLocal(modelId) {
+  return HAPPYWAN_PRIME_UNCENSORED_MODEL_SELECTIONS.has(normalizeHappywanModelSelectionLocal(modelId));
 }
 
 function isHappywanModelLocal(modelId) {
   const normalized = String(modelId || '').trim().toLowerCase();
-  return normalized === HAPPYWAN_MODEL_ID || normalized === HAPPYWAN_PRIME_MODEL_ID;
+  return normalized === HAPPYWAN_MODEL_ID
+    || normalized === HAPPYWAN_PRIME_MODEL_ID
+    || normalized === HAPPYWAN_UNCENSORED_MODEL_ID
+    || normalized === HAPPYWAN_PRIME_UNCENSORED_MODEL_ID;
 }
 
 function isHappywanPrimeModelLocal(modelId) {
-  return String(modelId || '').trim().toLowerCase() === HAPPYWAN_PRIME_MODEL_ID;
+  const normalized = String(modelId || '').trim().toLowerCase();
+  return normalized === HAPPYWAN_PRIME_MODEL_ID
+    || normalized === HAPPYWAN_PRIME_UNCENSORED_MODEL_ID;
+}
+
+function isHappywanUncensoredModelLocal(modelId) {
+  const normalized = String(modelId || '').trim().toLowerCase();
+  return normalized === HAPPYWAN_UNCENSORED_MODEL_ID
+    || normalized === HAPPYWAN_PRIME_UNCENSORED_MODEL_ID;
 }
 
 // "Seedance 2.5 Uncensored" -> "seedance-2-5-uncensored", so the friendly names
@@ -3100,6 +3144,9 @@ function videoModelDimensionDefaultsLikeWrapper(modelId) {
 }
 
 function wrapperMaxVideoDimension(modelId) {
+  if (isHappywanModelSelectionLocal(modelId)) {
+    return HAPPYWAN_MAX_SIDE;
+  }
   // Prefer the wrapper's own model-aware envelope so the CLI ceiling can never
   // drift from what the pinned client will actually accept (LTX-2.x: 3840).
   if (typeof getWrapperVideoDimensionRules === 'function') {
@@ -3125,7 +3172,7 @@ function wrapperRefVideoDimensionCeiling(modelId) {
 function videoDimensionRulesFromDefaults(modelDefaults, modelId) {
   const wrapperMax = wrapperMaxVideoDimension(modelId);
   const wrapperRules = typeof getWrapperVideoDimensionRules === 'function'
-    ? getWrapperVideoDimensionRules(modelId)
+    ? getWrapperVideoDimensionRules(isHappywanUncensoredModelLocal(modelId) ? HAPPYWAN_MODEL_ID : modelId)
     : null;
   // Fall back to skill-local dimension rules for models the intel registry does
   // not carry (e.g. HappyHorse), so their model-specific maxDimension and
@@ -3691,6 +3738,8 @@ function resolveSkillVideoModelAlias(
   if (isSeedance25UncensoredModelSelectionLocal(normalized)) return SEEDANCE_25_UNCENSORED_MODEL_ID;
   if (isWan3EnhancedModelSelectionLocal(normalized)) return WAN3_ENHANCED_MODEL_ID;
   if (isWan3ModelSelectionLocal(normalized)) return WAN3_MODEL_ID;
+  if (isHappywanPrimeUncensoredModelSelectionLocal(normalized)) return HAPPYWAN_PRIME_UNCENSORED_MODEL_ID;
+  if (isHappywanUncensoredModelSelectionLocal(normalized)) return HAPPYWAN_UNCENSORED_MODEL_ID;
   if (isHappywanPrimeModelSelectionLocal(normalized)) return HAPPYWAN_PRIME_MODEL_ID;
   if (isHappywanModelSelectionLocal(normalized)) return HAPPYWAN_MODEL_ID;
   if (normalized === 'ltx25' || normalized === 'ltx25-t2v') {
@@ -4310,6 +4359,9 @@ function resolvePromptGuide(model, mode) {
   );
   const image = normalizeSeedreamModelAlias(normalizeGptImageModelAlias(model));
   const candidates = isSeedreamImageModel(image) ? [image] : [video, image];
+  if (isHappywanUncensoredModelLocal(video)) {
+    candidates.push(HAPPYWAN_MODEL_ID);
+  }
   for (const resolvedModel of new Set(candidates)) {
     const guide = getModelPromptGuide(resolvedModel, mode || undefined);
     if (guide) return { guide, resolvedModel };
@@ -7301,10 +7353,12 @@ if (options.video) {
     options.model = isEnhancedSelection ? WAN3_ENHANCED_MODEL_ID : WAN3_MODEL_ID;
   }
 
-  // HappyWan and HappyWan Prime are unified Alibaba models covering T2V, I2V/FLF,
-  // R2V, A2V/IA2V, video edit, and video extend. No workflow suffix is appended.
+  // HappyWan, HappyWan Prime, HappyWan Uncensored, and HappyWan Prime Uncensored
+  // are unified models covering T2V, I2V/FLF, R2V, A2V/IA2V, video edit, and
+  // video extend. No workflow suffix is appended.
   if (isHappywanModelSelectionLocal(options.model)) {
     const isPrimeSelection = isHappywanPrimeModelSelectionLocal(options.model);
+    const isUncensoredSelection = isHappywanUncensoredModelSelectionLocal(options.model);
     if (!options.videoWorkflow) {
       const hasLooseImages = Array.isArray(options.contextImages) && options.contextImages.length > 0;
       const hasAudio = Boolean(options.refAudio || options.refAudios.length > 0);
@@ -7327,7 +7381,9 @@ if (options.video) {
         options.videoWorkflow = 't2v';
       }
     }
-    options.model = isPrimeSelection ? HAPPYWAN_PRIME_MODEL_ID : HAPPYWAN_MODEL_ID;
+    options.model = isUncensoredSelection
+      ? (isPrimeSelection ? HAPPYWAN_PRIME_UNCENSORED_MODEL_ID : HAPPYWAN_UNCENSORED_MODEL_ID)
+      : (isPrimeSelection ? HAPPYWAN_PRIME_MODEL_ID : HAPPYWAN_MODEL_ID);
   }
 
   // Standard, Balanced, and LightX2V Turbo each have four concrete worker
@@ -7939,6 +7995,8 @@ const storyboardPlanUtilityAction = Boolean(options.storyboardPlanAction);
 const commandUsesGenerationSeed = !options.apiChat &&
   // A Seedance 2.5 finalize renders its draft with the draft's own seed.
   !options.seedanceFinalize &&
+  // HappyWan Uncensored and HappyWan Prime Uncensored omit seed on the wire.
+  !isHappywanUncensoredModelLocal(options.model) &&
   !apiWorkflowUtilityAction &&
   !apiModelUtilityAction &&
   !liveModelUtilityAction &&
@@ -8349,7 +8407,7 @@ if (options.video) {
     });
   }
   if (options.referenceTaskType && !isHappywanVideo) {
-    fatalCliError('--reference-task-type is supported only by HappyWan and HappyWan Prime.', {
+    fatalCliError('--reference-task-type is supported only by HappyWan models.', {
       code: 'INVALID_ARGUMENT',
       details: { model: options.model, referenceTaskType: options.referenceTaskType }
     });
@@ -18246,7 +18304,7 @@ async function main() {
       if (projectVideoStart !== null) {
         projectConfig.videoStart = projectVideoStart;
       }
-      if (options.seed !== null && options.seed !== undefined) {
+      if (options.seed !== null && options.seed !== undefined && !isHappywanUncensoredModelLocal(options.model)) {
         projectConfig.seed = options.seed;
       }
       if (options.apiGenerateAudio !== null && (isMiniMaxH3Model(options.model) || isWan3Video || isHappywanVideo || isSeedanceVideo)) {

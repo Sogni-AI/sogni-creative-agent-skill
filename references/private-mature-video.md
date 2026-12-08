@@ -27,6 +27,12 @@ Other models:
 - [Seedance 2.5 Uncensored](#seedance-25-uncensored)
   (`seedance-2-5-uncensored`) when the creator asks for it or for film-quality
   explicit scenes; it bills Premium Spark.
+- **HappyWan Uncensored** (`happywan-uncensored`) and **HappyWan Prime
+  Uncensored** (`happywan-prime-uncensored`) when the creator asks for HappyWan
+  or needs 2–45 s duration, 21:9, edit/extend, or up to 70 multimodal references
+  in explicit scenes (or after a standard HappyWan content-policy refusal); pass
+  `--no-filter`, omit `seed`, and note it bills Premium Spark (regular human
+  faces need no likeness agreement).
 - [LTX-2.3 10Eros](#ltx-23-10eros-only-when-named) (`10eros`, `ltx23-eros`),
   an older model, only when the creator names it. Never choose it because a
   request is mature, and never as a fallback when another model refuses or

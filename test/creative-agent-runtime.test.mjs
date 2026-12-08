@@ -97,11 +97,13 @@ test('runtime exposes public storyboard adapters and skill manifests', () => {
     'gpt-image-2',
     'gpt-image-2.5-flare',
     'gpt-image-2.5-sunburst',
+    'happywan',
     'ltx23',
     'ltx25',
     'seedance',
     'wan'
   ]);
+  assert.equal(storyboardAdapterRegistry.getAdapter('happywan')?.modelId, 'happywan');
   assert.equal(storyboardAdapterRegistry.getAdapter('gpt-image-2.5-sunburst')?.modelId, 'gpt-image-2.5-sunburst');
   assert.equal(storyboardAdapterRegistry.getAdapter('gpt-image-2.5-flare')?.modelId, 'gpt-image-2.5-flare');
   assert.equal(storyboardAdapterRegistry.getAdapter('wan22')?.modelId, 'wan');

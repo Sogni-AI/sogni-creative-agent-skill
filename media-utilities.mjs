@@ -43,11 +43,11 @@ export const MESH_FLAGS = {
 // Validate explicit controls before image/video inference can reinterpret them.
 export function prepareMediaUtilityOptions(options, explicit) {
   const fail = message => { throw new Error(message); };
-  if (isSeedTtsModel(options.model)) {
+  if (isSeedTtsModel(options.model) || (!options.model && options.speechMode === 'seed-tts')) {
     options.speech = true;
     options.model = SEED_TTS_MODEL_ID;
   }
-  const selectedSpeechMode = getSpeechMode(options.model);
+  const selectedSpeechMode = options.model === SEED_TTS_MODEL_ID ? null : getSpeechMode(options.model);
   if (selectedSpeechMode) {
     if (options.speechMode && options.speechMode !== selectedSpeechMode) fail('--speech-mode conflicts with --model.');
     options.speech = true;
@@ -83,7 +83,7 @@ export function prepareMediaUtilityOptions(options, explicit) {
   }
   if (options.speech) {
     if (options.model === SEED_TTS_MODEL_ID) {
-      if (options.speechMode && options.speechMode !== 'voice') {
+      if (options.speechMode && options.speechMode !== 'voice' && options.speechMode !== 'seed-tts') {
         fail('Seed TTS 3.0 uses catalog speakers or private voice IDs; omit --speech-mode or use voice.');
       }
       if (options.voiceReference || options.voiceTranscript || options.speechCreativity !== null) {

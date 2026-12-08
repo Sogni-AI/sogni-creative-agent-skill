@@ -1,3 +1,9 @@
+## [3.78.0] - 2026-12-07
+
+- Added Alibaba HappyWan (`-m happywan`) and HappyWan Prime (`-m happywan-prime`) video generation at 480p, 720p, and 1080p for 2–45 second 24 fps clips with optional synchronized native audio, first-frame/last-frame anchoring, loose multimodal references (up to 50 images, 10 videos, and 10 audio tracks; 70 total), `--video-ratio` (including `21:9`), `--reference-task-type reference|edit|extend`, `--output-format mov`, and `--return-last-frame`.
+- Synced the HappyWan prompt guide and skill documentation, including routing explicit or moderated HappyWan requests to Wan 3 Uncensored (`wan3.0-spicy-video`).
+- Use Sogni SDK 5.103.0 and intelligence-client 4.46.0.
+
 ## [3.77.0] - 2026-12-03
 
 - Added Ming Image 0.2 Design (`-m ming-image-design`, with optional `--transparent`) and Ming Image 0.2 Design-Layer (`--decompose-image`), Kandinsky ImageSR 2.0 tiled image upscaling (`--upscale -m kandinsky-imagesr2 --upscale-scale 1|2|4`), MOSS Upscale 2x Steppe (`-m moss-steppe-2x`), ByteDance Seed TTS 3.0 (`--speech -m seed-tts-3-0`), ByteDance Seed Audio 1.5 (`--seed-audio generate|translate|separate`), and MiniMax H3 Video Control (`-m minimax-h3-control` with `depth`, `hed`, `mlsd`, `pose`, `inpaint`, and `canny` guides).

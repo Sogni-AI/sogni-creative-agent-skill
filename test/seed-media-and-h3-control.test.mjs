@@ -166,6 +166,14 @@ test('Seed TTS 3.0 counts Han characters 2x and quotes/submits cleanly without a
   assert.deepEqual(submit.state?.lastAudioProject?.speechOptions, { sampleRate: 48000 });
   assert.equal(submit.state?.lastAudioProject?.speechCaptions, true);
 
+  // Explicit --speech-mode seed-tts selects Seed TTS 3.0; incompatible modes still fail.
+  const modeQuote = runCli(['--speech', '--speech-mode', 'seed-tts', '--quote', '--json', 'Hello']);
+  assert.equal(modeQuote.status, 0, modeQuote.stderr);
+  assert.equal(modeQuote.state?.socketGets?.at(-1)?.path, `/api/v1/job-audio/estimate/spark/${SEED_TTS_MODEL_ID}/30/1/1`);
+  const badMode = runCli(['--speech', '-m', 'seed-tts-3-0', '--speech-mode', 'clone', '--quote', '--json', 'Hello']);
+  assert.notEqual(badMode.status, 0);
+  assert.match(badMode.stdout + badMode.stderr, /Seed TTS 3\.0 uses catalog speakers/);
+
   // Default --speech without -m stays on Qwen3-TTS.
   const qwenQuote = runCli(['--speech', '--quote', '--json', 'Hello world']);
   assert.equal(qwenQuote.status, 0, qwenQuote.stderr);

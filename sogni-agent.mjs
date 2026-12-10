@@ -3025,6 +3025,7 @@ function withBillingMode(config, attributionOptions = {}) {
     ...config,
     ...(!options.video && !options.upscaleVideo && !options.segmentVideo && !options.music && !options.speech && !options.seedAudio && !options.imageTo3d && options.embedPromptMetadata !== undefined
       ? { embedPromptMetadata: options.embedPromptMetadata } : {}),
+    ...(options.maxProjectSpark !== undefined ? { maxProjectSpark: options.maxProjectSpark } : {}),
     ...(options.billingMode ? { billingMode: options.billingMode } : {}),
     ...(options.priorityMode ? { priorityMode: true, billingMode: 'subscription' } : {}),
     network: projectNetwork(config.modelId),
@@ -4516,6 +4517,7 @@ const options = {
   strictSize: false,
   quality: null, // Quality tier: fast|hq|pro — auto-selects model, steps, dimensions
   tokenType: null,
+  maxProjectSpark: undefined,
   billingMode: null, // auto|subscription|tokens — omitted by default so the server decides coverage
   network: null, // fast|relaxed; defaults to the configured network, then fast
   priorityMode: false, // explicit per-run Unlimited Fast queue opt-in
@@ -6061,6 +6063,12 @@ for (let i = 0; i < args.length; i++) {
     cliSet.strictSize = true;
   } else if (arg === '-q' || arg === '--quiet') {
     options.quiet = true;
+  } else if (arg === '--max-project-spark') {
+    const value = args[++i];
+    if (!value || value.length > 100 || !/^(?:0|[1-9]\d*)(?:\.\d{1,18})?$/.test(value)) {
+      fatalCliError('--max-project-spark requires a non-negative decimal Spark amount.', { code: 'INVALID_ARGUMENT' });
+    }
+    options.maxProjectSpark = value;
   } else if (arg === '--estimate-video-cost') {
     options.estimateVideoCost = true;
   } else if (arg === '--quote') {
@@ -6227,6 +6235,7 @@ Video Options:
                          rendered on a half-size canvas (672x384, 960x544, 1344x768)
   --auto-resize-assets  Auto-resize video reference assets (default)
   --no-auto-resize-assets  Disable auto-resize for video assets
+  --max-project-spark N  Submit with the exact per-project Spark ceiling from --quote (accountPrice.spark)
   --estimate-video-cost Estimate video cost and exit
   --ref <path|url>      Reference image for video (start frame; Picture 1 on H3 r2v)
   --ref-end <path|url>  End frame for interpolation/morphing; with --ref it
@@ -16298,10 +16307,6 @@ async function buildVideoEstimateParams({ tokenType, steps }) {
 
 async function ensureSufficientVideoBalance(client, log) {
   if (!options.video || options.estimateVideoCost || options.quote) return;
-  // Wan 3.0 Enhanced launch credits live in the server-side model ledger and
-  // cannot be inferred from wallet balance. Let the socket apply credit first,
-  // then enforce PAYG balance for any remainder.
-  if (isWan3EnhancedModelLocal(options.model)) return;
   // Sogni Unlimited bills covered video jobs to the subscription, so a low
   // token balance must not block them client-side. Vendor models
   // (Seedance/HappyHorse) always bill Premium Spark and keep the check, as
@@ -16324,7 +16329,7 @@ async function ensureSufficientVideoBalance(client, log) {
   }
   const available = tokenType === 'sogni' ? balance.sogni : balance.spark;
   if (!Number.isFinite(available)) return;
-  if (available <= 0) {
+  if (available <= 0 && !isWan3EnhancedModelLocal(options.model)) {
     throw buildBalanceError(
       `Insufficient ${tokenLabel} balance (have ${formatTokenValue(available)}).`,
       { tokenType, available }
@@ -16342,14 +16347,20 @@ async function ensureSufficientVideoBalance(client, log) {
 
   let estimate;
   try {
-    estimate = await client.estimateVideoCost(await buildVideoEstimateParams({ tokenType, steps }));
+    estimate = await client.estimateVideoCost({ ...await buildVideoEstimateParams({ tokenType, steps }), includeAccountPrice: true });
   } catch (err) {
     if (!options.quiet) {
       log(`Warning: Could not estimate video cost (${err?.message || 'error'})`);
     }
     return;
   }
-  const required = parseCostEstimate(estimate, tokenType);
+  // Wan 3.0 Enhanced launch credits live in the server-side model ledger and
+  // cannot be inferred from wallet balance. Only the signed-in account quote
+  // includes them; without one, let the socket apply credit and enforce PAYG
+  // balance for any remainder. A preflight quote never becomes a Spark ceiling:
+  // only an explicit --max-project-spark binds the submission.
+  if (!estimate.accountPrice && isWan3EnhancedModelLocal(options.model)) return;
+  const required = parseCostEstimate(estimate.accountPrice ?? estimate, tokenType);
   if (Number.isFinite(required) && available < required) {
     throw buildBalanceError(
       `Insufficient ${tokenLabel} balance for video render (need ~${formatTokenValue(required)}, ` +
@@ -16482,7 +16493,7 @@ async function quoteVideoConfig(client, config) {
   const { result: estimate, recorded } = await withRecordedSdkCall(
     projectsApi,
     'estimateVideoCost',
-    () => client.estimateVideoCost(params)
+    () => client.estimateVideoCost({ ...params, includeAccountPrice: true })
   );
   const fps = recorded?.fps ?? params.fps;
   const frames = recorded?.frames ?? params.frames ?? null;
@@ -16563,6 +16574,7 @@ async function quoteAudioConfig(client, config) {
     const path = '/api/v1/job-audio/estimate/'
       + [tokenType, config.modelId, 30, speechSteps, count].map((part) => encodeURIComponent(part)).join('/');
     const response = await socket.get(path, {
+      includeAccountPrice: true,
       characters,
       ...(config.network ? { network: config.network } : {}),
       ...(config.billingMode ? { billingMode: config.billingMode } : {})
@@ -16571,6 +16583,7 @@ async function quoteAudioConfig(client, config) {
     if (!project) throw quoteUnavailableError('Sogni returned no price for this speech request.');
     return {
       estimate: {
+        ...(response.accountPrice ? { accountPrice: response.accountPrice } : {}),
         spark: project.costInSpark,
         sogni: project.costInSogni,
         usd: project.costInUSD,
@@ -16582,6 +16595,7 @@ async function quoteAudioConfig(client, config) {
     };
   }
   const estimate = await client.estimateAudioCost({
+    includeAccountPrice: true,
     modelId: config.modelId,
     duration: config.duration,
     steps,
@@ -16644,7 +16658,7 @@ async function quoteImageConfig(client, config) {
     ? { width, height }
     : (options.removeBackground ? { width: options.width, height: options.height } : {});
   return {
-    estimate: await projectsApi.estimateCost(params),
+    estimate: await projectsApi.estimateCost({ ...params, includeAccountPrice: true }),
     settings: {
       ...outputSize,
       count: params.imageCount,
@@ -16706,8 +16720,13 @@ function printQuote(quote) {
     return;
   }
   console.log(`Price: ${formatQuoteAmount(quote.price)} (${quote.model}, ${quote.network})`);
-  if (quote.memberPrice) {
-    console.log(`Member price: ${formatQuoteAmount(quote.memberPrice)} (${quote.memberPrice.discountBps / 100}% off)`);
+  if (quote.accountPrice) {
+    const price = quote.accountPrice;
+    const unit = price.billingMethod === 'sogni' ? 'SOGNI' : 'Spark';
+    const reason = price.billingMethod === 'subscription' ? 'included in plan' : price.discountBps ? `${price.discountBps / 100}% subscriber discount` : '';
+    console.log(`Account price: ${price.token} ${unit}${reason ? ' (' + reason + ')' : ''}`);
+  } else if (quote.memberPrice) {
+    console.log(`Eligible subscriber discount: ${quote.memberPrice.discountBps / 100}%. The account quote is unavailable.`);
   }
   console.log(`Plan: ${quote.planCovered ? 'covers this render' : 'does not cover this render'}`);
   if (quote.time?.totalSeconds !== undefined || quote.time?.renderSeconds !== undefined) {
@@ -17562,7 +17581,7 @@ async function main() {
         tokenType: options.tokenType || 'spark',
         steps
       });
-      const estimate = await client.estimateVideoCost(estimateParams);
+      const estimate = await client.estimateVideoCost({ ...estimateParams, includeAccountPrice: true });
       if (options.json) {
         const duration = options.frames ? Math.max(1, Math.round((options.frames - 1) / options.fps)) : options.duration;
         const delivered = isMiniMaxH3TwoStageModel(options.model)

@@ -19082,71 +19082,79 @@ async function main() {
           // Create a new client for second clip to avoid event conflicts
           const creds = loadCredentials();
           const client2 = createSkillSogniClient(creds, getOrCreateSogniAppId());
-          await connectSogniClient(client2);
-          await disableLiveModelAvailabilityEvents(client2);
+          let stopWatchingClip2 = null;
+          let clip2Timeout = null;
+          try {
+            await connectSogniClient(client2);
+            await disableLiveModelAvailabilityEvents(client2);
 
-          // Create second clip and wait for completion via events
-          let activeClip2Project = null;
-          const stopWatchingClip2 = watchForConnectionTakeover(client2);
-          const clip2Promise = new Promise((resolve, reject) => {
-            const timeout = setTimeout(() => {
-              void buildProjectTimeoutError([activeClip2Project], options.timeout, 'second clip project')
-                .then(reject);
-            }, options.timeout);
+            // Create second clip and wait for completion via events
+            let activeClip2Project = null;
+            stopWatchingClip2 = watchForConnectionTakeover(client2);
+            const clip2Promise = new Promise((resolve, reject) => {
+              clip2Timeout = setTimeout(() => {
+                void buildProjectTimeoutError([activeClip2Project], options.timeout, 'second clip project')
+                  .then(reject);
+              }, options.timeout);
 
-            client2.on(ClientEvent.JOB_COMPLETED, async (data) => {
-              stopWatchingClip2();
-              try {
-                clearTimeout(timeout);
-                if (data.job?.isWithheld === true) {
-                  reject(sensitiveContentWithheldError());
-                  return;
+              client2.on(ClientEvent.JOB_COMPLETED, async (data) => {
+                stopWatchingClip2?.();
+                stopWatchingClip2 = null;
+                try {
+                  clearTimeout(clip2Timeout);
+                  if (data.job?.isWithheld === true) {
+                    reject(sensitiveContentWithheldError());
+                    return;
+                  }
+                  const clip2Url = data.resultUrl || data.videoUrl;
+                  if (!clip2Url) {
+                    reject(new Error('No video URL returned for second clip.'));
+                    return;
+                  }
+
+                  // Download second clip
+                  await downloadUrlToFile(clip2Url, clip2Path, { projectId: data.projectId || activeClip2Project?.id, label: 'video' });
+                  resolve();
+                } catch (err) {
+                  clearTimeout(clip2Timeout);
+                  reject(err);
                 }
-                const clip2Url = data.resultUrl || data.videoUrl;
-                if (!clip2Url) {
-                  reject(new Error('No video URL returned for second clip.'));
-                  return;
+              });
+
+              client2.on(ClientEvent.JOB_FAILED, (data) => {
+                clearTimeout(clip2Timeout);
+                reject(buildProjectResultError(data, 'Second clip generation failed'));
+              });
+
+              client2.on(ClientEvent.PROJECT_FAILED, (data) => {
+                clearTimeout(clip2Timeout);
+                reject(buildProjectResultError(data, 'Second clip project failed'));
+              });
+
+              // Show progress for second clip
+              client2.on(ClientEvent.PROJECT_PROGRESS, (data) => {
+                if (data.percentage && data.percentage > 0) {
+                  log(`Progress: ${Math.round(data.percentage)}%`);
                 }
-
-                // Download second clip
-                await downloadUrlToFile(clip2Url, clip2Path, { projectId: data.projectId || activeClip2Project?.id, label: 'video' });
-
-                await client2.disconnect();
-                resolve();
-              } catch (err) {
-                clearTimeout(timeout);
-                reject(err);
-              }
+              });
             });
+            clip2Promise.catch(() => {});
 
-            client2.on(ClientEvent.JOB_FAILED, (data) => {
-              clearTimeout(timeout);
-              reject(buildProjectResultError(data, 'Second clip generation failed'));
-            });
+            const clip2Result = await client2.createVideoProject(withBillingMode(projectConfig2));
+            activeClip2Project = clip2Result?.project || null;
+            if (activeClip2Project?.id) laterProjectIds.push(activeClip2Project.id);
 
-            client2.on(ClientEvent.PROJECT_FAILED, (data) => {
-              clearTimeout(timeout);
-              reject(buildProjectResultError(data, 'Second clip project failed'));
-            });
+            // Check for errors in the response (e.g., insufficient tokens)
+            if (clip2Result?.error || clip2Result?.message) {
+              throw buildProjectResultError(clip2Result);
+            }
 
-            // Show progress for second clip
-            client2.on(ClientEvent.PROJECT_PROGRESS, (data) => {
-              if (data.percentage && data.percentage > 0) {
-                log(`Progress: ${Math.round(data.percentage)}%`);
-              }
-            });
-          });
-
-          const clip2Result = await client2.createVideoProject(withBillingMode(projectConfig2));
-          activeClip2Project = clip2Result?.project || null;
-          if (activeClip2Project?.id) laterProjectIds.push(activeClip2Project.id);
-
-          // Check for errors in the response (e.g., insufficient tokens)
-          if (clip2Result?.error || clip2Result?.message) {
-            throw buildProjectResultError(clip2Result);
+            await clip2Promise;
+          } finally {
+            clearTimeout(clip2Timeout);
+            stopWatchingClip2?.();
+            await client2.disconnect().catch(() => {});
           }
-
-          await clip2Promise;
 
           log('Concatenating clips...');
           await buildConcatVideoFromClips(options.output, [clip1Path, clip2Path]);

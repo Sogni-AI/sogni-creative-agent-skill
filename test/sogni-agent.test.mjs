@@ -12817,3 +12817,55 @@ test('decomposition command quotes a list and refuses unadvertised modes and cou
   assert.notEqual(denied.exitCode, 0);
   assert.match(denied.stderr + denied.stdout, /transparent PNG/);
 });
+
+test('--looping disconnects the second client on return-clip failure and createVideoProject error', async () => {
+  const tempDir = mkdtempSync(join(tmpdir(), 'sogni-looping-cleanup-'));
+  const output = join(tempDir, 'loop.mp4');
+  const { fakeFfmpeg, fakeFfprobe } = writeFakeTrimTools(tempDir);
+  const clipBytes = patternBytes(512);
+  await withMediaResult(clipBytes, async (url) => {
+    const failedJob = await runCliAsync(
+      ['--video', '--workflow', 'i2v', '--ref', SCREENSHOT_FIXTURE, '--looping', '-o', output, '--timeout', '30', '--json', 'a gentle wave'],
+      {
+        FFMPEG_PATH: fakeFfmpeg,
+        FFPROBE_PATH: fakeFfprobe,
+        SOGNI_AGENT_TEST_RESULT_URL: url,
+        SOGNI_AGENT_TEST_SECOND_CLIENT_FAILURE_EVENT_JSON: JSON.stringify({
+          event: 'JOB_FAILED',
+          payload: { error: { code: 500, message: 'return clip failed' } }
+        })
+      }
+    );
+    assert.notEqual(failedJob.exitCode, 0);
+    assert.equal(failedJob.state.clientConfigs.length, 2, 'expected a second client for the return clip');
+    const disconnectsAfterJobFail = (failedJob.state.sequence || []).filter((entry) => entry.startsWith('disconnect:'));
+    assert.equal(disconnectsAfterJobFail.length, 2, `expected both clients to disconnect after JOB_FAILED, got ${JSON.stringify(failedJob.state.sequence)}`);
+
+    const failedCreate = await runCliAsync(
+      ['--video', '--workflow', 'i2v', '--ref', SCREENSHOT_FIXTURE, '--looping', '-o', output, '--timeout', '30', '--json', 'a gentle wave'],
+      {
+        FFMPEG_PATH: fakeFfmpeg,
+        FFPROBE_PATH: fakeFfprobe,
+        SOGNI_AGENT_TEST_RESULT_URL: url,
+        SOGNI_AGENT_TEST_SECOND_CLIENT_VIDEO_PROJECT_ERROR: 'return clip rejected'
+      }
+    );
+    assert.notEqual(failedCreate.exitCode, 0);
+    assert.equal(failedCreate.state.clientConfigs.length, 2, 'expected a second client before createVideoProject error');
+    const disconnectsAfterCreateFail = (failedCreate.state.sequence || []).filter((entry) => entry.startsWith('disconnect:'));
+    assert.equal(disconnectsAfterCreateFail.length, 2, `expected both clients to disconnect after createVideoProject throw, got ${JSON.stringify(failedCreate.state.sequence)}`);
+
+    const happyLoop = await runCliAsync(
+      ['--video', '--workflow', 'i2v', '--ref', SCREENSHOT_FIXTURE, '--looping', '-o', output, '--timeout', '30', '--json', 'a gentle wave'],
+      {
+        FFMPEG_PATH: fakeFfmpeg,
+        FFPROBE_PATH: fakeFfprobe,
+        SOGNI_AGENT_TEST_RESULT_URL: url
+      }
+    );
+    assert.equal(happyLoop.exitCode, 0, happyLoop.stderr);
+    assert.equal(happyLoop.state.clientConfigs.length, 2, 'expected two clients on happy looping path');
+    const disconnectsAfterSuccess = (happyLoop.state.sequence || []).filter((entry) => entry.startsWith('disconnect:'));
+    assert.equal(disconnectsAfterSuccess.length, 2, `expected each client to disconnect once on success, got ${JSON.stringify(happyLoop.state.sequence)}`);
+  });
+});

@@ -340,6 +340,9 @@ class SogniClientWrapper extends EventEmitter {
       error.originalError = originalError;
       throw error;
     }
+    if (state.instances.length >= 2 && process.env.SOGNI_AGENT_TEST_SECOND_CLIENT_VIDEO_PROJECT_ERROR) {
+      throw new Error(process.env.SOGNI_AGENT_TEST_SECOND_CLIENT_VIDEO_PROJECT_ERROR);
+    }
     if (process.env.SOGNI_AGENT_TEST_VIDEO_PROJECT_ERROR) {
       throw new Error(process.env.SOGNI_AGENT_TEST_VIDEO_PROJECT_ERROR);
     }
@@ -448,6 +451,11 @@ class SogniClientWrapper extends EventEmitter {
 
   _emitJobs(urlField, count, seed) {
     if (process.env.SOGNI_AGENT_TEST_SUPPRESS_JOB_EVENTS) return;
+    if (getState().instances.length >= 2 && process.env.SOGNI_AGENT_TEST_SECOND_CLIENT_FAILURE_EVENT_JSON) {
+      const { event, payload } = JSON.parse(process.env.SOGNI_AGENT_TEST_SECOND_CLIENT_FAILURE_EVENT_JSON);
+      setImmediate(() => this.emit(event, payload));
+      return;
+    }
     if (process.env.SOGNI_AGENT_TEST_FAILURE_EVENT_JSON) {
       const { event, payload } = JSON.parse(process.env.SOGNI_AGENT_TEST_FAILURE_EVENT_JSON);
       setImmediate(() => this.emit(event, payload));

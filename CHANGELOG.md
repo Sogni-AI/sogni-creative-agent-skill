@@ -1,3 +1,10 @@
+## [3.79.0] - 2026-12-11
+
+- Added HappyWan Uncensored (`-m happywan-uncensored`) and HappyWan Prime Uncensored (`-m happywan-prime-uncensored`), and fixed HappyWan and Wan 3 CLI error reporting so failures name the right model, classify content-policy refusals and `InvalidParameter` rejections cleanly, and note when nothing was charged.
+- Default video wait timeouts now scale automatically from the model's `estimatedRenderSeconds` (up to 90 minutes) unless `-t` is passed, HappyWan commands omit unused wire seeds and prompt-hash seed logs, and `--looping` cleans up its second client on error paths.
+- Ming Image 0.2 Design now accepts `--image-background transparent` alongside `--transparent`, defaults to a 180-second wait timeout (along with `--decompose-image`), fails fast with a `--decompose-image` hint if Design-Layer is invoked directly with `-m`, and `-c` hints now include `seedream-5-5` and `seedream-5-5-uncensored`.
+- Use Sogni SDK 5.104.0 and intelligence-client 4.47.0.
+
 ## [3.78.0] - 2026-12-07
 
 - Added Alibaba HappyWan (`-m happywan`) and HappyWan Prime (`-m happywan-prime`) video generation at 480p, 720p, and 1080p for 2–45 second 24 fps clips with optional synchronized native audio, first-frame/last-frame anchoring, loose multimodal references (up to 50 images, 10 videos, and 10 audio tracks; 70 total), `--video-ratio` (including `21:9`), `--reference-task-type reference|edit|extend`, `--output-format mov`, and `--return-last-frame`.

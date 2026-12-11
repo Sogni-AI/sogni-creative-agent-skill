@@ -19,6 +19,20 @@ function getState() {
   return globalThis.__SOGNI_AGENT_TEST_STATE__;
 }
 
+if (process.env.SOGNI_AGENT_TEST_RECORD_TIMEOUTS === '1' && !globalThis.__SOGNI_AGENT_TIMEOUT_WRAPPED__) {
+  globalThis.__SOGNI_AGENT_TIMEOUT_WRAPPED__ = true;
+  const originalSetTimeout = globalThis.setTimeout;
+  globalThis.setTimeout = function recordedSetTimeout(fn, delay, ...args) {
+    if (Number.isFinite(delay) && delay > 0) {
+      const state = getState();
+      state.recordedTimeouts = state.recordedTimeouts || [];
+      state.recordedTimeouts.push(delay);
+      persistState();
+    }
+    return originalSetTimeout.call(this, fn, delay, ...args);
+  };
+}
+
 function persistState() {
   const statePath = process.env.SOGNI_AGENT_TEST_STATE_PATH;
   if (!statePath) return;
@@ -51,7 +65,8 @@ function persistState() {
       canceledProjectIds: state.canceledProjectIds ?? null,
       emittedJobs: state.emittedJobs ?? null,
       projectLookups: state.projectLookups ?? null,
-      sequence: state.sequence ?? null
+      sequence: state.sequence ?? null,
+      ...(state.recordedTimeouts ? { recordedTimeouts: state.recordedTimeouts } : {})
     }, replacer));
   } catch (err) {
     // Ignore persistence errors in tests.

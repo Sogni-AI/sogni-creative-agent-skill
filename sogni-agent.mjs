@@ -166,7 +166,9 @@ import {
   // both), accepted in the Sogni app.
   modelConsentRequiredPayloadFromError,
   // Socket 4104: the network holds the model (not yet available there).
-  modelNotYetAvailablePayloadFromError
+  modelNotYetAvailablePayloadFromError,
+  // Third-party vendor models require Premium Spark Points (Free Spark cannot be used).
+  vendorModelPremiumPayloadFromError
 } from '@sogni-ai/sogni-intelligence-client/media';
 import {
   HAPPYHORSE_REFERENCE_LIMITS,
@@ -971,6 +973,148 @@ function seedanceFriendlyGenerationMessage(payload) {
   return payload?.message || 'Seedance could not complete this video.';
 }
 
+function isSeedanceModelHint(modelHint) {
+  return Boolean(modelHint) && (
+    isSeedanceModel(modelHint)
+    || isSeedanceModelSelection(modelHint)
+    || isSeedance25ModelSelectionLocal(modelHint)
+    || isSeedanceMiniUncensoredModelSelectionLocal(modelHint)
+  );
+}
+
+function ensureNothingChargedMessage(message) {
+  const text = String(message || '').trim();
+  if (!text) return 'Nothing was charged for this attempt.';
+  if (/\bnothing was charged\b|\bno (?:credits|tokens|spark) (?:were|was) charged\b|\bnot charged\b/i.test(text)) {
+    return text;
+  }
+  const suffix = /[.!?]$/.test(text) ? ' Nothing was charged for this attempt.' : '. Nothing was charged for this attempt.';
+  return `${text}${suffix}`;
+}
+
+function extractVendorErrorDetail(text) {
+  if (!text) return null;
+  const str = String(text);
+  for (let start = str.indexOf('{'); start >= 0; start = str.indexOf('{', start + 1)) {
+    let depth = 0;
+    let inString = false;
+    for (let idx = start; idx < str.length; idx++) {
+      const ch = str[idx];
+      if (inString) {
+        if (ch === '\\') idx++;
+        else if (ch === '"') inString = false;
+      } else if (ch === '"') {
+        inString = true;
+      } else if (ch === '{') {
+        depth++;
+      } else if (ch === '}' && --depth === 0) {
+        try {
+          const parsed = JSON.parse(str.slice(start, idx + 1));
+          const candidate = typeof parsed?.message === 'string'
+            ? parsed.message
+            : typeof parsed?.error?.message === 'string'
+              ? parsed.error.message
+              : typeof parsed?.output?.message === 'string'
+                ? parsed.output.message
+                : null;
+          if (candidate && candidate.trim()) {
+            return candidate
+              .replace(/\s*Request id:\s*\S+/gi, '')
+              .replace(/\s+/g, ' ')
+              .trim();
+          }
+        } catch { /* ignore non-JSON braces */ }
+        start = idx;
+        break;
+      }
+    }
+  }
+  return null;
+}
+
+function classifyHappywanOrWan3CliError(error, rawMessage, modelHint) {
+  const isHappywan = isHappywanModelLocal(modelHint) || isHappywanModelSelectionLocal(modelHint);
+  const modelLabel = isHappywan ? 'HappyWan' : 'Wan 3';
+  const text = String(rawMessage || '');
+  const vendorCode = error?.vendorErrorCode || error?.output?.code || null;
+
+  const isContentPolicy = error?.vendorFailureCategory === 'content_policy'
+    || /\b(?:DataInspectionFailed|DataInspectionError|FaceDetectionSuspect|content_policy_violation|content policy|Green net check (?:failed|rejected)|under its own content policy|doesn't allow NSFW|inappropriate content|real human faces|ip infringement)\b/i.test(text);
+
+  if (isContentPolicy) {
+    const providerDetail = extractVendorErrorDetail(text) || text.trim();
+    const baseMessage = new RegExp(`\\b${modelLabel}\\b`, 'i').test(providerDetail)
+      ? providerDetail
+      : `${modelLabel} refused the request under its content policy: ${providerDetail}`;
+    return {
+      error_type: 'SAFETY_REJECTED',
+      category: 'content_refused',
+      message: ensureNothingChargedMessage(baseMessage),
+      retryable: false,
+      metadata: {
+        error: isHappywan ? 'happywan_content_policy' : 'wan3_content_policy',
+        ...(vendorCode ? { vendorErrorCode: vendorCode } : {}),
+        ...(providerDetail ? { vendorError: providerDetail.slice(0, 500) } : {})
+      },
+      technicalError: rawMessage
+    };
+  }
+
+  const hasInvalidParameter = vendorCode === 'InvalidParameter'
+    || error?.vendorFailureCategory === 'input_validation'
+    || /\bInvalidParameter\b/i.test(text)
+    || /\bcould not process (?:with )?this prompt\b/i.test(text);
+  const isPromptUnprocessable = /\bcould not process (?:with )?this prompt\b/i.test(text);
+
+  if (hasInvalidParameter) {
+    const providerDetail = extractVendorErrorDetail(text) || text.trim();
+    let baseMessage = new RegExp(`^${modelLabel}\\b`, 'i').test(providerDetail)
+      ? providerDetail
+      : `${modelLabel} rejected the request: ${providerDetail}`;
+    if (isPromptUnprocessable && !/try shortening the duration or simplifying the prompt/i.test(baseMessage)) {
+      const guidance = isHappywan
+        ? 'Alibaba DashScope can reject long or complex prompts (especially at 45s); try shortening the duration or simplifying the prompt.'
+        : 'Alibaba DashScope can reject long or complex prompts; try shortening the duration or simplifying the prompt.';
+      baseMessage = /[.!?]$/.test(baseMessage) ? `${baseMessage} ${guidance}` : `${baseMessage}. ${guidance}`;
+    }
+    return {
+      error_type: 'PARAMETER_INVALID',
+      category: 'schema_validation',
+      message: ensureNothingChargedMessage(baseMessage),
+      retryable: false,
+      metadata: {
+        error: isHappywan ? 'happywan_invalid_parameter' : 'wan3_invalid_parameter',
+        vendorErrorCode: vendorCode || 'InvalidParameter',
+        ...(providerDetail ? { vendorError: providerDetail.slice(0, 500) } : {})
+      },
+      technicalError: rawMessage
+    };
+  }
+
+  const isVendorFailure = /\bAll\s+\d+\s+(?:video generation|sound-to-video|video-to-video)\s+jobs failed\b/i.test(text)
+    || /\bVendor task\b[\s\S]{0,140}\bstatus=failed\b/i.test(text)
+    || /\bVendor (?:job|dispatch) failed\b/i.test(text);
+  if (!isVendorFailure) return null;
+
+  const isTimeout = /\b(?:timed?\s*out|timeout|deadline\s+exceeded)\b/i.test(text);
+  const trimmed = text.trim();
+  const baseMessage = new RegExp(`\\b${modelLabel}\\b`, 'i').test(trimmed)
+    ? trimmed
+    : `${modelLabel} generation failed: ${trimmed}`;
+  return {
+    error_type: isTimeout ? 'PROVIDER_TIMEOUT' : 'GPU_WORKER_FAILED',
+    category: isTimeout ? 'timeout' : 'transient_failure',
+    message: ensureNothingChargedMessage(baseMessage),
+    retryable: true,
+    metadata: {
+      error: isHappywan ? 'happywan_generation_failed' : 'wan3_generation_failed',
+      ...(isTimeout ? { vendorErrorCode: 'PROVIDER_TIMEOUT' } : {}),
+      ...(trimmed ? { vendorError: trimmed.slice(0, 500) } : {})
+    },
+    technicalError: rawMessage
+  };
+}
+
 // Classify a HappyHorse terminal policy / generation-failure error into the
 // canonical CLI error shape, or null when neither HappyHorse matcher applies.
 // Factored out so it can run either AFTER the Seedance matchers (default order)
@@ -1086,28 +1230,35 @@ function classifyCliError(error, context = {}) {
     };
   }
 
+  // Shared third-party vendor model Premium Spark gate applies across every
+  // vendor model (Seedance, Seedream, GPT Image, Wan 3, HappyWan, HappyHorse),
+  // so run it before model-specific vendor matchers.
+  const vendorPremiumPayload = vendorModelPremiumPayloadFromError(error);
+  if (vendorPremiumPayload) {
+    return {
+      error_type: 'COST_LIMIT_EXCEEDED',
+      category: 'insufficient_credits',
+      message: vendorPremiumPayload.message,
+      retryable: false,
+      metadata: vendorPremiumPayload,
+      technicalError: rawMessage
+    };
+  }
+
   // Client-side CLI rejections are the plain `{ message, code }` shape built by
   // buildCliErrorPayload (never an Error instance and never a vendor poll body).
-  // They are argument-validation failures, so skip the HappyHorse terminal
-  // matchers — the HappyHorse generation matcher keys off a bare "happyhorse"
-  // mention and would otherwise re-wrap a validation message (e.g. "HappyHorse
-  // models do not support ControlNet") as a retryable vendor generation failure.
+  // They are argument-validation failures, so skip vendor terminal matchers —
+  // the HappyHorse generation matcher keys off a bare "happyhorse" mention and
+  // would otherwise re-wrap a validation message as a retryable vendor failure.
   const isClientSideCliPayload = error
     && typeof error === 'object'
     && !(error instanceof Error)
     && typeof error.message === 'string'
     && !('output' in error)
     && !('vendorError' in error)
-    && !('vendorErrorCode' in error);
+    && !('vendorErrorCode' in error)
+    && !('vendorFailureCategory' in error);
 
-  // When the failing model is HappyHorse, run the HappyHorse matchers BEFORE the
-  // generic Seedance generation matcher. That matcher keys off vendor-agnostic
-  // socket failure text ("All N video generation jobs failed", "Vendor task ...
-  // status=failed", "Vendor job failed"), which a HappyHorse failure also
-  // produces, so without this model-aware reordering a HappyHorse vendor failure
-  // would be misattributed to Seedance. The client-side-payload guard still
-  // applies so a CLI validation message that merely names HappyHorse is not
-  // re-wrapped as a retryable vendor failure.
   const modelHint = context?.modelId;
   const preferHappyHorse = isHappyHorseModel(modelHint) || isHappyHorseModelSelectionLocal(modelHint);
   if (preferHappyHorse && !isClientSideCliPayload) {
@@ -1115,37 +1266,53 @@ function classifyCliError(error, context = {}) {
     if (happyhorseClassified) return happyhorseClassified;
   }
 
-  const seedancePolicyPayload = seedanceTerminalPolicyPayloadFromError(error);
-  if (seedancePolicyPayload) {
-    return {
-      error_type: 'SAFETY_REJECTED',
-      category: 'content_refused',
-      message: seedancePolicyPayload.message,
-      retryable: false,
-      metadata: seedancePolicyPayload,
-      technicalError: rawMessage
-    };
+  const isHappywanOrWan3 = isHappywanModelLocal(modelHint)
+    || isHappywanModelSelectionLocal(modelHint)
+    || isWan3ModelLocal(modelHint)
+    || isWan3ModelSelectionLocal(modelHint);
+  if (isHappywanOrWan3 && !isClientSideCliPayload) {
+    const happywanOrWan3Classified = classifyHappywanOrWan3CliError(error, rawMessage, modelHint);
+    if (happywanOrWan3Classified) return happywanOrWan3Classified;
   }
 
-  const seedanceGenerationPayload = seedanceTerminalGenerationFailurePayloadFromError(error);
-  if (seedanceGenerationPayload) {
-    const vendorCode = seedanceGenerationPayload.vendorErrorCode;
-    const isInvalidParameter = vendorCode === 'InvalidParameter' ||
-      seedanceGenerationPayload.error === 'seedance_reference_audio_too_long';
-    return {
-      error_type: isInvalidParameter ? 'PARAMETER_INVALID' : 'GPU_WORKER_FAILED',
-      category: isInvalidParameter ? 'schema_validation' : 'transient_failure',
-      message: seedanceFriendlyGenerationMessage(seedanceGenerationPayload),
-      retryable: !isInvalidParameter,
-      metadata: seedanceGenerationPayload,
-      technicalError: rawMessage
-    };
+  // Only run Seedance terminal matchers when the model is Seedance, or when no
+  // model hint is supplied and the error does not name another vendor model.
+  // Never enable Seedance matchers when modelHint explicitly names a non-Seedance
+  // model (e.g. a HappyWan/Wan 3 NSFW refusal recommending Seedance Uncensored).
+  const allowSeedanceMatchers = isSeedanceModelHint(modelHint)
+    || (!modelHint && !/\b(?:happywan|happy[\s-]*wan|happyhorse|happy[\s-]*horse|wan[\s-]*3(?:\.0)?)\b/i.test(rawMessage));
+  if (allowSeedanceMatchers) {
+    const seedancePolicyPayload = seedanceTerminalPolicyPayloadFromError(error);
+    if (seedancePolicyPayload) {
+      return {
+        error_type: 'SAFETY_REJECTED',
+        category: 'content_refused',
+        message: seedancePolicyPayload.message,
+        retryable: false,
+        metadata: seedancePolicyPayload,
+        technicalError: rawMessage
+      };
+    }
+
+    const seedanceGenerationPayload = seedanceTerminalGenerationFailurePayloadFromError(error);
+    if (seedanceGenerationPayload) {
+      const vendorCode = seedanceGenerationPayload.vendorErrorCode;
+      const isInvalidParameter = vendorCode === 'InvalidParameter' ||
+        seedanceGenerationPayload.error === 'seedance_reference_audio_too_long';
+      return {
+        error_type: isInvalidParameter ? 'PARAMETER_INVALID' : 'GPU_WORKER_FAILED',
+        category: isInvalidParameter ? 'schema_validation' : 'transient_failure',
+        message: seedanceFriendlyGenerationMessage(seedanceGenerationPayload),
+        retryable: !isInvalidParameter,
+        metadata: seedanceGenerationPayload,
+        technicalError: rawMessage
+      };
+    }
   }
 
-  // Default order: when the model is not known to be HappyHorse, run the
-  // HappyHorse matchers after the Seedance matchers (preferHappyHorse already
-  // ran them above when the model hint matched).
-  if (!preferHappyHorse && !isClientSideCliPayload) {
+  // Fallback HappyHorse matcher only when no model hint was supplied and the
+  // error explicitly names HappyHorse.
+  if (!preferHappyHorse && !modelHint && !isClientSideCliPayload && /\bhappy\s*horse\b/i.test(rawMessage)) {
     const happyhorseClassified = classifyHappyHorseCliError(error, rawMessage);
     if (happyhorseClassified) return happyhorseClassified;
   }
@@ -2240,7 +2407,7 @@ function buildProjectResultError(projectResult, fallback = 'Project failed') {
   // SDK create responses and error events must keep the same typed failure.
   // In particular, an object-valued error must never become "[object Object]".
   // consentRequired is the agreement a 4103 refusal names, which --json reports.
-  for (const key of ['code', 'originalCode', 'errorCode', 'error_code', 'details', 'hint', 'originalError', 'isNSFW', 'consentRequired']) {
+  for (const key of ['code', 'originalCode', 'errorCode', 'error_code', 'details', 'hint', 'originalError', 'isNSFW', 'consentRequired', 'vendorErrorCode', 'vendorFailureCategory', 'vendorError', 'output']) {
     const value = failure?.[key] ?? projectResult?.[key];
     if (value !== undefined) err[key] = value;
   }
@@ -7059,6 +7226,25 @@ if (options.returnLastFrame && (!options.video || (!isSeedance25ModelSelectionLo
   fatalCliError('--return-last-frame requires Seedance 2.5 or HappyWan video.', { code: 'INVALID_ARGUMENT' });
 }
 
+if (!options.video && !options.music && options.imageBackground !== null && isMingImageModel(options.model)) {
+  const hasGptOnlyImageFlag = options.imageQuality !== null
+    || options.imageOutputCompression !== null
+    || options.imageMask !== null
+    || [options.imageComplexity, options.imageFrameCount, options.imageFrameDurationMs, options.imageMarkupUrl].some(value => value !== undefined)
+    || options.outputFormat === 'gif';
+  if (!hasGptOnlyImageFlag) {
+    if (String(options.imageBackground).trim().toLowerCase() === 'transparent') {
+      options.transparentBackground = true;
+      options.imageBackground = null;
+    } else {
+      fatalCliError('Ming Image 0.2 Design only supports --transparent (or --image-background transparent).', {
+        code: 'INVALID_ARGUMENT',
+        details: { imageBackground: options.imageBackground }
+      });
+    }
+  }
+}
+
 if (options.imageQuality !== null || options.imageBackground !== null || options.imageOutputCompression !== null || options.imageMask !== null || [options.imageComplexity, options.imageFrameCount, options.imageFrameDurationMs, options.imageMarkupUrl].some(value => value !== undefined) || options.outputFormat === 'gif') {
   try {
     if (options.video || options.music || !isGptImage2ModelSelection(options.model)) {
@@ -7784,6 +7970,9 @@ if (options.music) {
     fatalCliError('--decompose-image requires Ming Image 0.2 Design-Layer.', { code: 'INVALID_ARGUMENT' });
   }
   options.model = MING_LAYER_MODEL_ID;
+  if (!cliSet.timeout && !timeoutFromConfig && options.timeout === 30000) {
+    options.timeout = 180000;
+  }
 } else if (options.segmentImage) {
   if (options.model && options.model !== SAM3_MODEL_ID) fatalCliError(`--segment requires model ${SAM3_MODEL_ID}.`, { code: 'INVALID_ARGUMENT' });
   options.model = SAM3_MODEL_ID;
@@ -7835,6 +8024,13 @@ if (options.music) {
   options.model = options.model || openclawConfig?.defaultImageModel || 'z_image_turbo_bf16';
 }
 
+if (!options.decomposeImage && (options.model === MING_LAYER_MODEL_ID || options.model === 'ming-image-design-layer')) {
+  fatalCliError(
+    `Ming Image 0.2 Design-Layer (${MING_LAYER_MODEL_ID}) decomposes an existing image into RGBA layers; run: sogni-agent --decompose-image <image>`,
+    { code: 'INVALID_ARGUMENT', details: { model: options.model } }
+  );
+}
+
 if (options.model === MOSS_STEPPE_2X_MODEL_ID) {
   if (options.contextImages.length || options.refImage) {
     fatalCliError('MOSS-Image SFT generates from text and does not accept guide or reference images.', {
@@ -7874,6 +8070,9 @@ if (isMingImageModel(options.model)) {
       fatalCliError(`Ming Image 0.2 Design requires ${field} ${defaults[field]}.`);
     }
     options[field] = defaults[field];
+  }
+  if (!cliSet.timeout && !timeoutFromConfig && options.timeout === 30000) {
+    options.timeout = 180000;
   }
 }
 
@@ -7995,8 +8194,8 @@ const storyboardPlanUtilityAction = Boolean(options.storyboardPlanAction);
 const commandUsesGenerationSeed = !options.apiChat &&
   // A Seedance 2.5 finalize renders its draft with the draft's own seed.
   !options.seedanceFinalize &&
-  // HappyWan Uncensored and HappyWan Prime Uncensored omit seed on the wire.
-  !isHappywanUncensoredModelLocal(options.model) &&
+  // HappyWan models omit seed on the wire (provider ignores seed).
+  !isHappywanModelLocal(options.model) && !isHappywanModelSelectionLocal(options.model) &&
   !apiWorkflowUtilityAction &&
   !apiModelUtilityAction &&
   !liveModelUtilityAction &&
@@ -9752,7 +9951,7 @@ if (options.contextImages.length > 0 && !options.video) {
     fatalCliError(`Model ${options.model} does not support context images.`, {
       code: 'INVALID_ARGUMENT',
       details: { model: options.model },
-      hint: 'Try: krea2_identity_edit_v1_2 (people, up to 2), flux3_image_klein_sd_int8_convrot (type and design, up to 10), dark_beast_krea2_identity_edit_v1_2 (NSFW, up to 2), or gpt-image-2.5-sunburst (Premium Spark, up to 16)'
+      hint: 'Try: krea2_identity_edit_v1_2 (people, up to 2), flux3_image_klein_sd_int8_convrot (type and design, up to 10), seedream-5-5 / seedream-5-5-uncensored (Premium Spark, up to 10), dark_beast_krea2_identity_edit_v1_2 (NSFW, up to 2), or gpt-image-2.5-sunburst (Premium Spark, up to 16)'
     });
   }
   if (options.contextImages.length > maxImages) {
@@ -9789,11 +9988,10 @@ if (commandUsesGenerationSeed && (options.seed === null || options.seed === unde
     : computePromptHashSeed(options);
   if (!options.quiet) console.error(`Using ${normalized} seed: ${options.seed}`);
 }
-if (commandUsesGenerationSeed && (isWan3ModelLocal(options.model) || isHappywanModelLocal(options.model)) && options.seed > WAN3_MAX_SEED) {
+if (commandUsesGenerationSeed && isWan3ModelLocal(options.model) && options.seed > WAN3_MAX_SEED) {
   options.seed %= WAN3_MAX_SEED + 1;
   if (!options.quiet) {
-    const label = isHappywanModelLocal(options.model) ? 'HappyWan' : 'Wan 3';
-    console.error(`Adjusted ${label} seed into its 0-${WAN3_MAX_SEED} range: ${options.seed}`);
+    console.error(`Adjusted Wan 3 seed into its 0-${WAN3_MAX_SEED} range: ${options.seed}`);
   }
 }
 
@@ -16296,6 +16494,25 @@ async function buildVideoEstimateParams({ tokenType, steps }) {
   return params;
 }
 
+function scaleDefaultVideoTimeoutFromEstimate(estimate, log) {
+  if (cliSet.timeout || timeoutFromConfig || !estimate || typeof estimate !== 'object') return;
+  const candidates = [
+    estimate.estimatedTotalSeconds,
+    estimate.estimatedRenderSeconds,
+    estimate.benchmark?.estimatedTotalTimeSec,
+    estimate.benchmark?.estimatedRenderTimeSec
+  ].map(Number).filter((value) => Number.isFinite(value) && value > 0);
+  if (candidates.length === 0) return;
+  const estSec = Math.max(...candidates);
+  const scaledTimeoutMs = Math.min(5400000, Math.ceil(estSec * 1.5) * 1000);
+  if (scaledTimeoutMs > options.timeout) {
+    options.timeout = scaledTimeoutMs;
+    if (typeof log === 'function' && !options.quiet) {
+      log(`Extended video wait timeout to ${Math.ceil(options.timeout / 1000)}s based on estimated render time (${Math.ceil(estSec)}s).`);
+    }
+  }
+}
+
 async function ensureSufficientVideoBalance(client, log) {
   if (!options.video || options.estimateVideoCost || options.quote) return;
   // Wan 3.0 Enhanced launch credits live in the server-side model ledger and
@@ -16349,6 +16566,7 @@ async function ensureSufficientVideoBalance(client, log) {
     }
     return;
   }
+  scaleDefaultVideoTimeoutFromEstimate(estimate, log);
   const required = parseCostEstimate(estimate, tokenType);
   if (Number.isFinite(required) && available < required) {
     throw buildBalanceError(
@@ -18304,7 +18522,7 @@ async function main() {
       if (projectVideoStart !== null) {
         projectConfig.videoStart = projectVideoStart;
       }
-      if (options.seed !== null && options.seed !== undefined && !isHappywanUncensoredModelLocal(options.model)) {
+      if (options.seed !== null && options.seed !== undefined && !isHappywanModelLocal(options.model) && !isHappywanModelSelectionLocal(options.model)) {
         projectConfig.seed = options.seed;
       }
       if (options.apiGenerateAudio !== null && (isMiniMaxH3Model(options.model) || isWan3Video || isHappywanVideo || isSeedanceVideo)) {

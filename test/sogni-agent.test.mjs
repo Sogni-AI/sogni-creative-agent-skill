@@ -5395,15 +5395,25 @@ test('happywan-uncensored and happywan-prime-uncensored resolve all aliases, enf
     assert.equal(Object.hasOwn(res.state.lastVideoProject, 'seed'), false, `${alias} must omit seed on wire`);
   }
 
-  // Standard happywan and happywan-prime keep seed untouched (no regression for existing callers)
+  // Standard happywan and happywan-prime also omit seed on the wire (DashScope ignores seed)
+  // and do not print the misleading "Using prompt-hash seed" log line.
   for (const existingModel of ['happywan', 'happywan-prime']) {
-    const existing = runWan3Cli([
+    const existingWithSeed = runWan3Cli([
       '--video', '-m', existingModel,
       '--seed', '12345',
       'A sunlit courtyard with fountains.'
     ]);
-    assert.equal(existing.exitCode, 0, existing.stderr);
-    assert.equal(existing.state.lastVideoProject.seed, 12345, `${existingModel} preserves seed`);
+    assert.equal(existingWithSeed.exitCode, 0, existingWithSeed.stderr);
+    assert.equal(Object.hasOwn(existingWithSeed.state.lastVideoProject, 'seed'), false, `${existingModel} omits explicit seed on wire`);
+    assert.doesNotMatch(existingWithSeed.stderr, /Using prompt-hash seed/, `${existingModel} does not log prompt-hash seed`);
+
+    const existingDefault = runWan3Cli([
+      '--video', '-m', existingModel,
+      'A sunlit courtyard with fountains.'
+    ]);
+    assert.equal(existingDefault.exitCode, 0, existingDefault.stderr);
+    assert.equal(Object.hasOwn(existingDefault.state.lastVideoProject, 'seed'), false, `${existingModel} omits default seed on wire`);
+    assert.doesNotMatch(existingDefault.stderr, /Using prompt-hash seed/, `${existingModel} does not log prompt-hash seed`);
   }
 
   // prompt-guide works for both uncensored model IDs
@@ -12868,4 +12878,321 @@ test('--looping disconnects the second client on return-clip failure and createV
     const disconnectsAfterSuccess = (happyLoop.state.sequence || []).filter((entry) => entry.startsWith('disconnect:'));
     assert.equal(disconnectsAfterSuccess.length, 2, `expected each client to disconnect once on success, got ${JSON.stringify(happyLoop.state.sequence)}`);
   });
+});
+
+test('json error: HappyWan InvalidParameter and vendor failures never blame Seedance and state nothing was charged', () => {
+  const promptError = 'Vendor job failed: Vendor task hw-123 ended with status=FAILED: {"code":"InvalidParameter","message":"Could not process with this prompt","request_id":"req-hw-1"}';
+  for (const model of ['happywan', 'happywan-prime', 'happywan-uncensored', 'happywan-prime-uncensored']) {
+    const res = runWan3Cli([
+      '--json', '--video', '-m', model, '--duration', '45',
+      'A sprawling multi-scene epic sequence.'
+    ], {
+      SOGNI_AGENT_TEST_VIDEO_PROJECT_ERROR: promptError
+    });
+    assert.equal(res.exitCode, 1);
+    const payload = JSON.parse(res.stdout.trim());
+    assert.equal(payload.success, false);
+    assert.equal(payload.errorType, 'PARAMETER_INVALID', model);
+    assert.equal(payload.errorCategory, 'schema_validation', model);
+    assert.equal(payload.retryable, false, model);
+    assert.match(payload.error, /HappyWan/, model);
+    assert.match(payload.error, /Could not process with this prompt/, model);
+    assert.match(payload.error, /DashScope|shorten|simplify/i, model);
+    assert.match(payload.error, /Nothing was charged for this attempt\./, model);
+    assert.doesNotMatch(payload.error, /Seedance/i, model);
+    assert.doesNotMatch(payload.error, /quick retry usually clears it up/i, model);
+  }
+
+  // Generic HappyWan vendor failure preserves real detail, never blames Seedance, and adds nothing-charged note
+  const genericFailure = 'Vendor job failed: Vendor task hw-999 ended with status=FAILED: upstream worker crashed';
+  const genericRes = runWan3Cli([
+    '--json', '--video', '-m', 'happywan',
+    'A calm alpine lake at dawn.'
+  ], {
+    SOGNI_AGENT_TEST_VIDEO_PROJECT_ERROR: genericFailure
+  });
+  assert.equal(genericRes.exitCode, 1);
+  const genericPayload = JSON.parse(genericRes.stdout.trim());
+  assert.equal(genericPayload.errorType, 'GPU_WORKER_FAILED');
+  assert.equal(genericPayload.errorCategory, 'transient_failure');
+  assert.equal(genericPayload.retryable, true);
+  assert.match(genericPayload.error, /HappyWan/);
+  assert.match(genericPayload.error, /upstream worker crashed/);
+  assert.match(genericPayload.error, /Nothing was charged for this attempt\./);
+  assert.doesNotMatch(genericPayload.error, /Seedance/i);
+
+  // Does not duplicate "Nothing was charged" when already present
+  const alreadyNotedRes = runWan3Cli([
+    '--json', '--video', '-m', 'happywan',
+    'A calm alpine lake at dawn.'
+  ], {
+    SOGNI_AGENT_TEST_VIDEO_PROJECT_ERROR: 'Vendor job failed: upstream timeout. Nothing was charged.'
+  });
+  const alreadyNotedPayload = JSON.parse(alreadyNotedRes.stdout.trim());
+  assert.equal((alreadyNotedPayload.error.match(/nothing was charged/gi) || []).length, 1);
+
+  // Wan 3 InvalidParameter names Wan 3, never Seedance, and is non-retryable
+  const wan3Res = runWan3Cli([
+    '--json', '--video', '-m', 'wan3.0-video',
+    'A glowing lantern floating downriver.'
+  ], {
+    SOGNI_AGENT_TEST_VIDEO_PROJECT_ERROR: 'Vendor job failed: Vendor task w3-42 ended with status=FAILED: {"code":"InvalidParameter","message":"Unsupported audio track"}'
+  });
+  assert.equal(wan3Res.exitCode, 1);
+  const wan3Payload = JSON.parse(wan3Res.stdout.trim());
+  assert.equal(wan3Payload.errorType, 'PARAMETER_INVALID');
+  assert.equal(wan3Payload.errorCategory, 'schema_validation');
+  assert.equal(wan3Payload.retryable, false);
+  assert.match(wan3Payload.error, /Wan 3/);
+  assert.match(wan3Payload.error, /Unsupported audio track/);
+  assert.match(wan3Payload.error, /Nothing was charged for this attempt\./);
+  assert.doesNotMatch(wan3Payload.error, /Seedance/i);
+
+  // Shared vendorModelPremiumPayloadFromError still triggers for HappyWan
+  const premiumRes = runWan3Cli([
+    '--json', '--video', '-m', 'happywan',
+    'A sunrise over mountains.'
+  ], {
+    SOGNI_AGENT_TEST_VIDEO_PROJECT_ERROR: 'Third-party vendor model happywan requires Premium Spark Points; Free Spark cannot be used.'
+  });
+  assert.equal(premiumRes.exitCode, 1);
+  const premiumPayload = JSON.parse(premiumRes.stdout.trim());
+  assert.equal(premiumPayload.errorType, 'COST_LIMIT_EXCEEDED');
+  assert.equal(premiumPayload.errorCategory, 'insufficient_credits');
+  assert.equal(premiumPayload.retryable, false);
+  assert.equal(premiumPayload.metadata.error, 'vendor_model_premium_required');
+  assert.equal(premiumPayload.purchaseAction, true);
+});
+
+test('json error: HappyWan/Wan 3 content-policy refusals, Seedance-recommending NSFW refusals, and normalized sogni-socket messages', () => {
+  // 1. HappyWan DataInspectionFailed inside Vendor job failed wrapper -> SAFETY_REJECTED (NOT GPU_WORKER_FAILED)
+  const hwPolicyRes = runWan3Cli([
+    '--json', '--video', '-m', 'happywan',
+    'A dramatic rooftop standoff.'
+  ], {
+    SOGNI_AGENT_TEST_VIDEO_PROJECT_ERROR: 'Vendor job failed: Vendor task hw-456 ended with status=FAILED: {"code":"DataInspectionFailed","message":"Input data may contain inappropriate content."}'
+  });
+  assert.equal(hwPolicyRes.exitCode, 1);
+  const hwPolicyPayload = JSON.parse(hwPolicyRes.stdout.trim());
+  assert.equal(hwPolicyPayload.success, false);
+  assert.equal(hwPolicyPayload.errorType, 'SAFETY_REJECTED');
+  assert.equal(hwPolicyPayload.errorCategory, 'content_refused');
+  assert.equal(hwPolicyPayload.retryable, false);
+  assert.equal(hwPolicyPayload.metadata.error, 'happywan_content_policy');
+  assert.match(hwPolicyPayload.error, /HappyWan/);
+  assert.match(hwPolicyPayload.error, /inappropriate content/i);
+  assert.match(hwPolicyPayload.error, /Nothing was charged for this attempt\./);
+  assert.doesNotMatch(hwPolicyPayload.error, /Seedance/i);
+
+  // Wan 3 DataInspectionFailed inside Vendor job failed wrapper -> SAFETY_REJECTED
+  const wan3PolicyRes = runWan3Cli([
+    '--json', '--video', '-m', 'wan3.0-video',
+    'A dramatic rooftop standoff.'
+  ], {
+    SOGNI_AGENT_TEST_VIDEO_PROJECT_ERROR: 'Vendor job failed: Vendor task w3-456 ended with status=FAILED: {"code":"DataInspectionFailed","message":"Input data may contain inappropriate content."}'
+  });
+  assert.equal(wan3PolicyRes.exitCode, 1);
+  const wan3PolicyPayload = JSON.parse(wan3PolicyRes.stdout.trim());
+  assert.equal(wan3PolicyPayload.errorType, 'SAFETY_REJECTED');
+  assert.equal(wan3PolicyPayload.errorCategory, 'content_refused');
+  assert.equal(wan3PolicyPayload.retryable, false);
+  assert.equal(wan3PolicyPayload.metadata.error, 'wan3_content_policy');
+  assert.match(wan3PolicyPayload.error, /Wan 3/);
+  assert.doesNotMatch(wan3PolicyPayload.error, /Seedance/i);
+
+  // 2. HappyWan forced-NSFW refusal that mentions Seedance 2.5 Uncensored must NEVER be hijacked by Seedance matchers
+  const nsfwRefusal = "This 3rd party API model doesn't allow NSFW oriented prompts. Please try HappyWan Uncensored, Wan 3 Uncensored, Seedance 2.5 Uncensored, Seedance 2.0 Mini Uncensored or MiniMax H3 instead.";
+  const nsfwRes = runWan3Cli([
+    '--json', '--video', '-m', 'happywan',
+    'An adult scene.'
+  ], {
+    SOGNI_AGENT_TEST_VIDEO_PROJECT_ERROR: nsfwRefusal
+  });
+  assert.equal(nsfwRes.exitCode, 1);
+  const nsfwPayload = JSON.parse(nsfwRes.stdout.trim());
+  assert.equal(nsfwPayload.success, false);
+  assert.equal(nsfwPayload.errorType, 'SAFETY_REJECTED');
+  assert.equal(nsfwPayload.errorCategory, 'content_refused');
+  assert.equal(nsfwPayload.retryable, false);
+  assert.equal(nsfwPayload.metadata.error, 'happywan_content_policy');
+  assert.match(nsfwPayload.error, /doesn't allow NSFW oriented prompts/);
+  assert.match(nsfwPayload.error, /HappyWan Uncensored/);
+  assert.match(nsfwPayload.error, /Nothing was charged for this attempt\./);
+  assert.doesNotMatch(nsfwPayload.error, /Seedance's content check/i);
+
+  // 3. Normalized sogni-socket message: matches PARAMETER_INVALID, no double guidance, no double "Nothing was charged"
+  const normalizedSocketMsg = "HappyWan's provider could not process this prompt and did not return a more specific reason. Nothing was charged for this attempt. This often happens on very long or complex 45-second prompts — try shortening the duration or simplifying the prompt, then try again.";
+  const normalizedRes = runWan3Cli([
+    '--json', '--video', '-m', 'happywan', '--duration', '45',
+    'A sprawling multi-scene epic sequence.'
+  ], {
+    SOGNI_AGENT_TEST_VIDEO_PROJECT_ERROR: normalizedSocketMsg
+  });
+  assert.equal(normalizedRes.exitCode, 1);
+  const normalizedPayload = JSON.parse(normalizedRes.stdout.trim());
+  assert.equal(normalizedPayload.success, false);
+  assert.equal(normalizedPayload.errorType, 'PARAMETER_INVALID');
+  assert.equal(normalizedPayload.errorCategory, 'schema_validation');
+  assert.equal(normalizedPayload.retryable, false);
+  assert.equal(normalizedPayload.metadata.error, 'happywan_invalid_parameter');
+  assert.equal(normalizedPayload.error, normalizedSocketMsg);
+  assert.equal((normalizedPayload.error.match(/try shortening the duration or simplifying the prompt/gi) || []).length, 1);
+  assert.equal((normalizedPayload.error.match(/nothing was charged/gi) || []).length, 1);
+  assert.doesNotMatch(normalizedPayload.error, /HappyWan rejected the request:/);
+
+  // 4. PROJECT_FAILED event preserves vendorFailureCategory and vendorErrorCode
+  const projectFailedPolicyRes = runWan3Cli([
+    '--json', '--video', '-m', 'happywan',
+    'A dramatic scene.'
+  ], {
+    SOGNI_AGENT_TEST_FAILURE_EVENT_JSON: JSON.stringify({
+      event: 'PROJECT_FAILED',
+      payload: {
+        error: {
+          message: 'Vendor job failed: Vendor task hw-777 ended with status=FAILED: upstream policy block',
+          vendorFailureCategory: 'content_policy',
+          vendorErrorCode: 'DataInspectionFailed'
+        }
+      }
+    })
+  });
+  assert.equal(projectFailedPolicyRes.exitCode, 1);
+  const projectFailedPolicyPayload = JSON.parse(projectFailedPolicyRes.stdout.trim());
+  assert.equal(projectFailedPolicyPayload.errorType, 'SAFETY_REJECTED');
+  assert.equal(projectFailedPolicyPayload.errorCategory, 'content_refused');
+  assert.equal(projectFailedPolicyPayload.retryable, false);
+  assert.equal(projectFailedPolicyPayload.metadata.error, 'happywan_content_policy');
+  assert.equal(projectFailedPolicyPayload.metadata.vendorErrorCode, 'DataInspectionFailed');
+
+  const projectFailedValidationRes = runWan3Cli([
+    '--json', '--video', '-m', 'happywan',
+    'A complex prompt.'
+  ], {
+    SOGNI_AGENT_TEST_FAILURE_EVENT_JSON: JSON.stringify({
+      event: 'PROJECT_FAILED',
+      payload: {
+        error: {
+          message: 'Vendor job failed: rejected prompt input',
+          vendorFailureCategory: 'input_validation',
+          vendorErrorCode: 'InvalidParameter'
+        }
+      }
+    })
+  });
+  assert.equal(projectFailedValidationRes.exitCode, 1);
+  const projectFailedValidationPayload = JSON.parse(projectFailedValidationRes.stdout.trim());
+  assert.equal(projectFailedValidationPayload.errorType, 'PARAMETER_INVALID');
+  assert.equal(projectFailedValidationPayload.errorCategory, 'schema_validation');
+  assert.equal(projectFailedValidationPayload.retryable, false);
+  assert.equal(projectFailedValidationPayload.metadata.error, 'happywan_invalid_parameter');
+  assert.equal(projectFailedValidationPayload.metadata.vendorErrorCode, 'InvalidParameter');
+});
+
+test('video wait timeout scales up from estimatedRenderSeconds / estimatedTotalSeconds unless explicit -t is passed', () => {
+  const delayedCompletion = JSON.stringify([{ afterMs: 1, channel: 'project', name: 'project', event: { type: 'queued' } }]);
+  // 2648s render estimate -> ceil(2648 * 1.5) = 3972s = 3,972,000ms
+  const scaled = runWan3Cli([
+    '--video', '-m', 'happywan', '--duration', '45',
+    'A long continuous dolly shot.'
+  ], {
+    SOGNI_AGENT_TEST_RECORD_TIMEOUTS: '1',
+    SOGNI_AGENT_TEST_SDK_EVENTS_JSON: delayedCompletion,
+    SOGNI_AGENT_TEST_ESTIMATE_JSON: JSON.stringify({ spark: '10', estimatedRenderSeconds: 2648 })
+  });
+  assert.equal(scaled.exitCode, 0, scaled.stderr);
+  assert.ok(scaled.state.recordedTimeouts?.includes(3972000), `Expected 3972000ms timeout, got: ${JSON.stringify(scaled.state.recordedTimeouts)}`);
+  assert.match(scaled.stderr, /Extended video wait timeout to 3972s/);
+
+  // Larger estimatedTotalSeconds caps at 90 min (5,400,000ms)
+  const capped = runWan3Cli([
+    '--video', '-m', 'happywan', '--duration', '45',
+    'A very long queued render.'
+  ], {
+    SOGNI_AGENT_TEST_RECORD_TIMEOUTS: '1',
+    SOGNI_AGENT_TEST_SDK_EVENTS_JSON: delayedCompletion,
+    SOGNI_AGENT_TEST_ESTIMATE_JSON: JSON.stringify({ spark: '10', estimatedRenderSeconds: 2648, estimatedTotalSeconds: 4500 })
+  });
+  assert.equal(capped.exitCode, 0, capped.stderr);
+  assert.ok(capped.state.recordedTimeouts?.includes(5400000), `Expected 5400000ms cap, got: ${JSON.stringify(capped.state.recordedTimeouts)}`);
+
+  // Short render estimate keeps the 30 min (1,800,000ms) floor
+  const shortEst = runWan3Cli([
+    '--video', '-m', 'happywan', '--duration', '5',
+    'A quick clip.'
+  ], {
+    SOGNI_AGENT_TEST_RECORD_TIMEOUTS: '1',
+    SOGNI_AGENT_TEST_SDK_EVENTS_JSON: delayedCompletion,
+    SOGNI_AGENT_TEST_ESTIMATE_JSON: JSON.stringify({ spark: '10', estimatedRenderSeconds: 120 })
+  });
+  assert.equal(shortEst.exitCode, 0, shortEst.stderr);
+  assert.ok(shortEst.state.recordedTimeouts?.includes(1800000), `Expected 1800000ms floor, got: ${JSON.stringify(shortEst.state.recordedTimeouts)}`);
+  assert.doesNotMatch(shortEst.stderr, /Extended video wait timeout/);
+
+  // Explicit -t overrides scaling
+  const explicit = runWan3Cli([
+    '--video', '-m', 'happywan', '--duration', '45', '-t', '600',
+    'An explicit timeout run.'
+  ], {
+    SOGNI_AGENT_TEST_RECORD_TIMEOUTS: '1',
+    SOGNI_AGENT_TEST_SDK_EVENTS_JSON: delayedCompletion,
+    SOGNI_AGENT_TEST_ESTIMATE_JSON: JSON.stringify({ spark: '10', estimatedRenderSeconds: 2648 })
+  });
+  assert.equal(explicit.exitCode, 0, explicit.stderr);
+  assert.ok(explicit.state.recordedTimeouts?.includes(600000), `Expected explicit 600000ms timeout, got: ${JSON.stringify(explicit.state.recordedTimeouts)}`);
+  assert.doesNotMatch(explicit.stderr, /Extended video wait timeout/);
+});
+
+test('Ming Image 0.2 Design accepts --image-background transparent, defaults to 180s timeout, and Design-Layer requires --decompose-image', () => {
+  const delayedCompletion = JSON.stringify([{ afterMs: 1, channel: 'project', name: 'project', event: { type: 'queued' } }]);
+  // --image-background transparent aliases to --transparent on Ming Image 0.2 Design
+  const aliasPng = runCli(['-m', 'ming-image-design', '--image-background', 'transparent', 'A sticker'], {
+    SOGNI_AGENT_TEST_RECORD_TIMEOUTS: '1',
+    SOGNI_AGENT_TEST_SDK_EVENTS_JSON: delayedCompletion
+  });
+  assert.equal(aliasPng.exitCode, 0, aliasPng.stderr);
+  assert.equal(aliasPng.state.lastImageProject.modelId, 'ming_image_02_design_int8_convrot');
+  assert.equal(aliasPng.state.lastImageProject.transparentBackground, true);
+  assert.equal(aliasPng.state.lastImageProject.outputFormat, 'png');
+  assert.ok(aliasPng.state.recordedTimeouts?.includes(180000), `Expected 180000ms Ming timeout, got: ${JSON.stringify(aliasPng.state.recordedTimeouts)}`);
+
+  // Respects explicit --format webp and explicit -t override
+  const aliasWebp = runCli(['-m', 'ming_image_02_design_int8_convrot', '--image-background', 'transparent', '--format', 'webp', '-t', '45', 'A badge'], {
+    SOGNI_AGENT_TEST_RECORD_TIMEOUTS: '1',
+    SOGNI_AGENT_TEST_SDK_EVENTS_JSON: delayedCompletion
+  });
+  assert.equal(aliasWebp.exitCode, 0, aliasWebp.stderr);
+  assert.equal(aliasWebp.state.lastImageProject.transparentBackground, true);
+  assert.equal(aliasWebp.state.lastImageProject.outputFormat, 'webp');
+  assert.ok(aliasWebp.state.recordedTimeouts?.includes(45000), `Expected explicit 45000ms timeout, got: ${JSON.stringify(aliasWebp.state.recordedTimeouts)}`);
+
+  // Non-transparent --image-background gives Ming-specific message
+  expectCliError(
+    ['-m', 'ming-image-design', '--image-background', 'opaque', 'A poster'],
+    'Ming Image 0.2 Design only supports --transparent (or --image-background transparent).'
+  );
+
+  // Mixing GPT-Image-only flags on Ming still rejects cleanly
+  expectCliError(
+    ['-m', 'ming-image-design', '--image-background', 'transparent', '--image-quality', 'high', 'A sticker'],
+    'require a GPT Image model'
+  );
+
+  // Calling Design-Layer without --decompose-image fails fast with clear guidance
+  for (const model of ['ming_image_02_design_layer_int8_convrot', 'ming-image-design-layer']) {
+    expectCliError(
+      ['-m', model, 'Decompose into layers'],
+      'sogni-agent --decompose-image <image>'
+    );
+    expectCliError(
+      ['-m', model, '-c', SCREENSHOT_FIXTURE, 'Decompose into layers'],
+      'sogni-agent --decompose-image <image>'
+    );
+  }
+});
+
+test('-c unsupported-model error hint includes seedream-5-5 / seedream-5-5-uncensored', () => {
+  const { exitCode, stderr } = runCli(['-m', 'z_image_turbo_bf16', '-c', SCREENSHOT_FIXTURE, 'edit this image']);
+  assert.equal(exitCode, 1);
+  assert.match(stderr, /does not support context images/);
+  assert.match(stderr, /seedream-5-5 \/ seedream-5-5-uncensored/);
 });

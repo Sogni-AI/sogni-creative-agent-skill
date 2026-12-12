@@ -5269,6 +5269,62 @@ test('happywan forwards loose references and referenceTaskType while enforcing v
     'requires at least one --ref-video'
   );
   expectCliError(
+    [
+      '--video', '-m', 'happywan',
+      '--reference-task-type', 'extend',
+      '--ref-video', 'https://example.com/source.mp4',
+      '-c', 'https://example.com/style.png',
+      'Extend Video 1 with Image 1.'
+    ],
+    'HappyWan extend accepts reference videos only'
+  );
+  expectCliError(
+    [
+      '--video', '-m', 'happywan',
+      '--reference-task-type', 'extend',
+      '--ref-video', 'https://example.com/source.mp4',
+      '--ref-audio', 'https://example.com/track.mp3',
+      'Extend Video 1 with Audio 1.'
+    ],
+    'HappyWan extend accepts reference videos only'
+  );
+  const tempDir = mkdtempSync(join(tmpdir(), 'sogni-agent-happywan-extend-'));
+  try {
+    const sampleVideo = join(tempDir, 'source.mp4');
+    const sampleAudio = join(tempDir, 'track.mp3');
+    const fakeFfprobe = join(tempDir, 'fake-ffprobe.mjs');
+    writeFileSync(sampleVideo, Buffer.from([0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d]));
+    writeFileSync(sampleAudio, Buffer.from([0x49, 0x44, 0x33, 0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]));
+    writeFileSync(
+      fakeFfprobe,
+      "#!/usr/bin/env node\nconsole.log(JSON.stringify({ streams: [{ avg_frame_rate: '24/1', r_frame_rate: '24/1' }], format: { format_name: 'mp4', duration: '5' } }));\n"
+    );
+    chmodSync(fakeFfprobe, 0o755);
+
+    const editWithMediaRun = runWan3Cli([
+      '--video', '-m', 'happywan',
+      '--reference-task-type', 'edit',
+      '--ref-video', sampleVideo,
+      '-c', 'https://example.com/style.png',
+      '--ref-audio', sampleAudio,
+      '--estimate-video-cost', '--json',
+      'Edit Video 1 using Image 1 and Audio 1.'
+    ], { FFPROBE_PATH: fakeFfprobe });
+    assert.equal(editWithMediaRun.exitCode, 0, `${editWithMediaRun.stderr}\n${editWithMediaRun.stdout}`);
+    assert.equal(editWithMediaRun.state.lastEstimateVideoCost.referenceTaskType, 'edit');
+    const extendVideoOnlyRun = runWan3Cli([
+      '--video', '-m', 'happywan',
+      '--reference-task-type', 'extend',
+      '--ref-video', sampleVideo,
+      '--estimate-video-cost', '--json',
+      'Extend Video 1 smoothly.'
+    ], { FFPROBE_PATH: fakeFfprobe });
+    assert.equal(extendVideoOnlyRun.exitCode, 0, `${extendVideoOnlyRun.stderr}\n${extendVideoOnlyRun.stdout}`);
+    assert.equal(extendVideoOnlyRun.state.lastEstimateVideoCost.referenceTaskType, 'extend');
+  } finally {
+    rmSync(tempDir, { recursive: true, force: true });
+  }
+  expectCliError(
     ['--video', '-m', 'happywan', '--workflow', 'i2v', '--ref', SCREENSHOT_FIXTURE, '-c', SCREENSHOT_FIXTURE, 'No mixing.'],
     'first/last-frame anchors cannot be combined with loose'
   );

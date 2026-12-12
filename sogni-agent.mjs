@@ -9005,6 +9005,9 @@ if (options.video) {
       if (looseVideos === 0) {
         fatalCliError(`HappyWan ${options.referenceTaskType || 'edit'} requires at least one --ref-video source clip.`, { code: 'INVALID_ARGUMENT' });
       }
+      if (options.referenceTaskType === 'extend' && (looseImages > 0 || looseAudios > 0)) {
+        fatalCliError('HappyWan extend accepts reference videos only; remove reference images and audio, or use --reference-task-type reference.', { code: 'INVALID_ARGUMENT' });
+      }
     }
     if (options.videoWorkflow === 'r2v') {
       if (options.refImageEnd) {

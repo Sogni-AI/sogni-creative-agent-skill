@@ -78,6 +78,7 @@
     "desktop-extension/",
     "skills/",
     "llm.txt",
+    "llms.txt",
     "skill-package.json",
     "host-launchers/",
     "scripts/build-mcpb.mjs",

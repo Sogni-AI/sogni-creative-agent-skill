@@ -1,0 +1,27 @@
+# Sogni Creative Agent Skill
+
+> Official agent skill, CLI (`sogni-agent`), and local MCP extension (`sogni-agent-mcp`) for Sogni AI image, video, music, speech, 3D, upscaling, segmentation, and creative workflow generation on the Sogni Supernet. Works with Claude Code, OpenAI Codex CLI, Goose, Hermes Agent, OpenClaw, Claude Desktop, and Manus AI.
+
+- Install: `npm install -g @sogni-ai/sogni-creative-agent-skill@latest` (or `npx setup-sogni-agent-skill --version=latest`)
+- Repository: https://github.com/Sogni-AI/sogni-creative-agent-skill
+- npm: https://www.npmjs.com/package/@sogni-ai/sogni-creative-agent-skill
+
+## Agent Entry Points
+
+- [SKILL.md](./SKILL.md): Authoritative agent skill instructions, CLI commands, prompt discipline, and workflow guidance.
+- [Condensed Install & Setup Reference (`llm.txt`)](./llm.txt): Full install matrix (Claude Code, Codex, Hermes, Goose, OpenClaw, ChatGPT) and capability summary.
+- [README.md](./README.md): Complete human and operator documentation.
+
+## Task & Model References
+
+- [Model Catalog & Limits (`references/models.md`)](./references/models.md): Active image, video, music, speech, 3D, upscaler, and segmentation models, selectors, and constraints.
+- [Hosted API & Workflows (`references/hosted-api.md`)](./references/hosted-api.md): Hosted chat completions, durable workflows, and tool contracts.
+- [Image Prompting Guide (`references/image-prompting.md`)](./references/image-prompting.md): Model-specific image prompting rules and layout guidance.
+- [Video Prompting Guide (`references/video-prompting.md`)](./references/video-prompting.md): Model-specific video prompting rules (HappyWan, Wan 3, MiniMax H3, Seedance, LTX, WAN 2.2).
+
+## Platform Discovery Indexes
+
+- [Sogni AI Agents & MCP Hub (Markdown)](https://docs.sogni.ai/agents/index.md): Hosted MCP (`https://mcp.sogni.ai/mcp`), authentication, pricing, and durable jobs.
+- [Sogni Documentation Index (docs.sogni.ai/llms.txt)](https://docs.sogni.ai/llms.txt): Full Markdown documentation index.
+- [TypeScript SDK Reference (sdk-docs.sogni.ai/llms.txt)](https://sdk-docs.sogni.ai/llms.txt): `@sogni-ai/sogni-client` reference.
+- [Sogni Platform Overview (www.sogni.ai/llms.txt)](https://www.sogni.ai/llms.txt): Products, models, and SuperApps.

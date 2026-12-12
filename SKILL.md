@@ -273,7 +273,7 @@ sogni-agent doctor --json
 | `--workflow <t>` | Force `t2v\|i2v\|r2v\|s2v\|ia2v\|a2v\|v2v\|animate-move\|animate-replace`. Seedance also takes the prompt guide's frame modes: `i2v` (`--ref`), `l2v` (`--ref-end`), `flf` (both) | inferred |
 | `--ref`, `-c`, `--ref-end`, `--ref-audio`, `--ref-video`, `--mask` | Frame / loose image / audio / video / mask references; audio/video repeat for H3 r2v; `--keyframe <image>@<sec>` pins an H3 keyframe (repeat, up to 8) | - |
 | `--seedance-task-type reference\|edit\|extend`; `--seedance-draft`, `--seedance-finalize <jobId>` | Seedance 2.5 loose-reference operation (v2v defaults to edit). Drafts require user consent after explaining their added cost; finalize an unchanged kept draft at 1080p by default or 4K with `--target-resolution 2160`, before `seedanceDraftExpiresAt`. See `references/models.md` § Seedance 2.5 | - |
-| `--reference-task-type reference\|edit\|extend` | HappyWan / HappyWan Prime loose-reference operation (`edit`/`extend` require `--ref-video`) | inferred |
+| `--reference-task-type reference\|edit\|extend` | HappyWan / HappyWan Prime loose-reference operation (`edit` requires `--ref-video`; `extend` accepts `--ref-video` only — no reference images or audio) | inferred |
 | `--video-ratio`, `--wan3-ratio`, `--smart-duration` | Ratio (`adaptive` or fixed; HappyWan adds `21:9`) and Wan 3 smart 2–30s duration | adaptive / fixed |
 | `--reference-file-url`, `--reference-link-url` | One public Wan 3 document or webpage context URL (mutually exclusive) | - |
 | `--expand-prompt`, `--no-expand-prompt` | Local video prompt guardrails (quote and duration checks, storyboard fallback) plus Sogni's server-side Wan 3 rewrite; `--no-expand-prompt` sends the prompt literally. | on |

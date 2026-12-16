@@ -791,15 +791,16 @@ Prefer `-Q fast|hq|pro` for images and automatic workflow routing for video. Pas
 | Default images | `z_image_turbo_bf16` |
 | OpenAI GPT Image generation, editing, or strong text rendering | `gpt-image-2` |
 | Highest-quality images | `qwen_image_2512_fp8` (or `-Q pro`) |
-| Image editing, chosen by what the request means (never Qwen Image Edit unless the user names it) | a person's likeness: `krea2_identity_edit_v1_2` (the `-c` default for 1-2 references); type, logos and graphic design: `flux3_image_klein_sd_int8_convrot` (the default for 3-10); NSFW: `dark_beast_krea2_identity_edit_v1_2`; the best result with Premium Spark: `gpt-image-2.5-sunburst` |
+| Image editing, chosen by what the request means (never Qwen Image Edit unless the user names it) | a person's likeness / restaging: `krea2_identity_edit_v2` (V2, refBoost 2) or legacy `krea2_identity_edit_v1_2` (current `-c` default for 1-2 references); general instruction edits (removals, recolors, relight, swaps, restyle, product shots): `krea2_general_edit_v2` (V2, refBoost 4); type, logos and graphic design: `flux3_image_klein_sd_int8_convrot` (the default for 3-10); NSFW: `dark_beast_krea2_identity_edit_v2` / `dark_beast_krea2_general_edit_v2` (or legacy `dark_beast_krea2_identity_edit_v1_2`); the best result with Premium Spark: `gpt-image-2.5-sunburst` |
 | Deterministic image upscaling through 16K | `rtx_vsr_pro` via `--upscale` |
 | Promptless video upscaling to 1080p/1440p | `flashvsr_v1.1_tiny_long_bf16` via `--upscale-video` |
 | Promptless video upscaling up to 2160p | `relayvsr_x2_lightx2v_int8_convrot`, `relayvsr_x4_int8_convrot` via `--upscale-video --upscale-model relayvsr` |
 | Object masks from points, boxes, or a description | `sam3_image_segment_bf16` via `--segment` |
 | Dark Beast Krea 2 images | `dark_beast_krea2_fp8` |
-| Identity-preserving Krea image edits | `krea2_identity_edit_v1_2` |
+| Identity-preserving Krea image edits (V2 / legacy v1.2) | `krea2_identity_edit_v2` (refBoost 2; legacy `krea2_identity_edit_v1_2`) |
+| Instruction-based general Krea image edits (V2) | `krea2_general_edit_v2` (refBoost 4) |
 | Text-to-image, image-to-image, or edits from up to ten references in one model (FLUX 3 Image Klein) | `flux3_image_klein_sd_int8_convrot` |
-| Uncensored identity-preserving Krea edits | `dark_beast_krea2_identity_edit_v1_2` |
+| Uncensored Krea image edits (V2 Identity / General, legacy v1.2) | `dark_beast_krea2_identity_edit_v2` (refBoost 2), `dark_beast_krea2_general_edit_v2` (refBoost 4), or legacy `dark_beast_krea2_identity_edit_v1_2` |
 | Seedream Standard generation or reference edits (5.5 supports 4K) | `seedream-5-5`, `seedream-5-0-pro` |
 | Seedream 5.0 Pro Uncensored images or edits from up to ten references, only when the user asks for it ("Seedream Uncensored") | `seedream-5-0-pro-uncensored` |
 | Seedream 5.5 Uncensored images or edits from up to ten references at up to 8,294,400 pixels, only when the user names Seedream 5.5 | `seedream-5-5-uncensored` |
@@ -850,7 +851,7 @@ Prefer `-Q fast|hq|pro` for images and automatic workflow routing for video. Pas
 | HappyWan Prime Uncensored faster unified video without upstream moderation (`--no-filter`, 2–45 s, 24 fps) | `happywan-prime-uncensored` / `happywan-prime-spicy` |
 | Face lip-sync with uploaded audio | `wan_v2.2-14b-fp8_s2v_lightx2v` |
 
-`gpt-image-2` supports flexible OpenAI image sizes up to 3840 px on either edge, max 3:1 aspect ratio, and total pixels from 655,360 to 8,294,400; the API snaps dimensions to valid multiples of 16. For image editing with `gpt-image-2`, you can pass up to 16 context images. For likeness-preserving edits of a referenced person or character, agents default to Krea 2 Identity Edit (`krea2_identity_edit_v1_2`) unless you explicitly choose another model. It and Dark Beast Krea 2 Identity Edit (`dark_beast_krea2_identity_edit_v1_2`) use `-c/--context`, accept 1-2 references at 512-2048 px, and leave execution defaults to the current model tier.
+`gpt-image-2` supports flexible OpenAI image sizes up to 3840 px on either edge, max 3:1 aspect ratio, and total pixels from 655,360 to 8,294,400; the API snaps dimensions to valid multiples of 16. For image editing with `gpt-image-2`, you can pass up to 16 context images. Krea 2 Edit V2 provides four 8-step, guidance 1 models (1-2 references at 512-2048 px): `krea2_identity_edit_v2` (refBoost 2: person restaging, poses, lighting, outfits, character sheets, 2-ref scene+person), `krea2_general_edit_v2` (refBoost 4: instruction edits — removals, recolors, relight, background/season swaps, restyle, product shots), `dark_beast_krea2_identity_edit_v2` (refBoost 2: uncensored identity restaging, horror, character sheets), and `dark_beast_krea2_general_edit_v2` (refBoost 4: uncensored instruction edits, clothing removal, dark restyling). Legacy v1.2 (`krea2_identity_edit_v1_2`, current `-c` default for 1-2 references, and `dark_beast_krea2_identity_edit_v1_2`) remains available. All Krea edit models use `-c/--context`, accept 1-2 references at 512-2048 px, and leave execution defaults to the current model tier.
 
 For Pixal3D mesh budgets, BiRefNet cutouts/mattes, Music 3 section tags, and all Qwen3-TTS modes, read [the model guide](references/models.md). Speech uses exact scripts without music duration or sampler controls; clone mode checks 3–30s recordings with `ffprobe`. Audio batches save every output with numbered filenames.
 

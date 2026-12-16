@@ -2516,6 +2516,42 @@ function getJpegDimensions(buffer) {
 const FLUX3_IMAGE_KLEIN_MODEL_ID = 'flux3_image_klein_sd_int8_convrot';
 const KREA2_IDENTITY_EDIT_MODEL_ID = 'krea2_identity_edit_v1_2';
 const KREA2_IDENTITY_EDIT_MAX_CONTEXT_IMAGES = 2;
+const KREA2_EDIT_V2_MODEL_IDS = new Set([
+  'krea2_identity_edit_v2',
+  'krea2_general_edit_v2',
+  'dark_beast_krea2_identity_edit_v2',
+  'dark_beast_krea2_general_edit_v2'
+]);
+const KREA2_EDIT_V2_PROMPT_GUIDE_ALIASES = new Set([
+  'krea2-identity-edit-v2',
+  'krea-2-identity-edit-v2',
+  'krea-identity-edit-v2',
+  'krea2-general-edit-v2',
+  'krea-2-general-edit-v2',
+  'krea-general-edit-v2',
+  'krea2-general-edit',
+  'krea-2-general-edit',
+  'krea-general-edit',
+  'dark-beast-krea2-identity-edit-v2',
+  'dark-beast-krea-2-identity-edit-v2',
+  'dark-beast-krea-identity-edit-v2',
+  'dark-beast-krea2-general-edit-v2',
+  'dark-beast-krea-2-general-edit-v2',
+  'dark-beast-krea-general-edit-v2',
+  'dark-beast-krea2-general-edit',
+  'dark-beast-krea-2-general-edit'
+]);
+
+function isKrea2EditV2ModelId(modelId) {
+  return typeof modelId === 'string' && KREA2_EDIT_V2_MODEL_IDS.has(modelId.trim().toLowerCase());
+}
+
+function isKrea2EditV2PromptGuideSelector(modelId) {
+  if (typeof modelId !== 'string') return false;
+  const trimmed = modelId.trim().toLowerCase();
+  if (KREA2_EDIT_V2_MODEL_IDS.has(trimmed)) return true;
+  return KREA2_EDIT_V2_PROMPT_GUIDE_ALIASES.has(trimmed.replace(/[_\s]+/g, '-'));
+}
 
 /**
  * The model a context edit (-c) uses when neither -m nor the OpenClaw
@@ -3234,6 +3270,7 @@ function isHappyHorseModelSelectionLocal(modelId) {
 
 function getMaxContextImages(modelId) {
   if (isGptImage2ModelSelection(modelId)) return 16;
+  if (isKrea2EditV2ModelId(modelId)) return KREA2_IDENTITY_EDIT_MAX_CONTEXT_IMAGES;
   return getWrapperMaxContextImages(modelId);
 }
 
@@ -4528,6 +4565,9 @@ function resolvePromptGuide(model, mode) {
   const candidates = isSeedreamImageModel(image) ? [image] : [video, image];
   if (isHappywanUncensoredModelLocal(video)) {
     candidates.push(HAPPYWAN_MODEL_ID);
+  }
+  if (isKrea2EditV2PromptGuideSelector(image)) {
+    candidates.push(KREA2_IDENTITY_EDIT_MODEL_ID);
   }
   for (const resolvedModel of new Set(candidates)) {
     const guide = getModelPromptGuide(resolvedModel, mode || undefined);
@@ -6646,8 +6686,12 @@ Image Models:
   moss-steppe-2x                  MOSS Upscale 2x (Steppe, moss_image_sft_int8_convrot_steppe_2x, 1024x1024 or 2048x2048)
   kandinsky-imagesr2              Kandinsky ImageSR 2.0 tiled upscaler (--upscale -m kandinsky-imagesr2 --upscale-scale 1|2|4)
   dark_beast_krea2_fp8            Dark Beast Krea 2 text-to-image
-  krea2_identity_edit_v1_2        Krea 2 Identity Edit LoRA (up to 2 context images)
-  dark_beast_krea2_identity_edit_v1_2  Dark Beast Krea 2 Identity Edit (up to 2 context images)
+  krea2_identity_edit_v2          Krea 2 Identity Edit V2 (8 steps, refBoost 2, 1-2 context images, 512-2048px): person restaging, poses, outfits, lighting, character sheets
+  krea2_general_edit_v2           Krea 2 General Edit V2 (8 steps, refBoost 4, 1-2 context images, 512-2048px): instruction edits, removals, recolors, relight, swaps, restyle, product shots
+  dark_beast_krea2_identity_edit_v2  Dark Beast Krea 2 Identity Edit V2 (8 steps, refBoost 2, 1-2 context images): uncensored identity restaging, horror, character sheets
+  dark_beast_krea2_general_edit_v2   Dark Beast Krea 2 General Edit V2 (8 steps, refBoost 4, 1-2 context images): uncensored instruction edits, clothing removal, dark restyling
+  krea2_identity_edit_v1_2        Krea 2 Identity Edit LoRA v1.2 (legacy, up to 2 context images)
+  dark_beast_krea2_identity_edit_v1_2  Dark Beast Krea 2 Identity Edit v1.2 (legacy, up to 2 context images)
   flux1-schnell-fp8               Very fast
   qwen_image_2512_fp8             High quality
   qwen_image_edit_2511_fp8        Older edit model (up to 3 images): only when named with -m
@@ -9954,7 +9998,7 @@ if (options.contextImages.length > 0 && !options.video) {
     fatalCliError(`Model ${options.model} does not support context images.`, {
       code: 'INVALID_ARGUMENT',
       details: { model: options.model },
-      hint: 'Try: krea2_identity_edit_v1_2 (people, up to 2), flux3_image_klein_sd_int8_convrot (type and design, up to 10), seedream-5-5 / seedream-5-5-uncensored (Premium Spark, up to 10), dark_beast_krea2_identity_edit_v1_2 (NSFW, up to 2), or gpt-image-2.5-sunburst (Premium Spark, up to 16)'
+      hint: 'Try: krea2_identity_edit_v2 (people V2, up to 2), krea2_general_edit_v2 (general instruction edits V2, up to 2), krea2_identity_edit_v1_2 (people, up to 2), flux3_image_klein_sd_int8_convrot (type and design, up to 10), seedream-5-5 / seedream-5-5-uncensored (Premium Spark, up to 10), dark_beast_krea2_identity_edit_v2 / dark_beast_krea2_general_edit_v2 / dark_beast_krea2_identity_edit_v1_2 (NSFW, up to 2), or gpt-image-2.5-sunburst (Premium Spark, up to 16)'
     });
   }
   if (options.contextImages.length > maxImages) {

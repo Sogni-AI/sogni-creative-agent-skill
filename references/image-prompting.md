@@ -126,10 +126,20 @@ Before writing an image prompt, print the rules Sogni's own image prompt writer 
 - `qwen` / `qwen-lightning` are edit selectors (Qwen Image Edit, an older
   model: only when the user names it) and `qwen-2512` / `qwen-2512-lightning`
   are generation selectors.
-- Use `krea-identity-edit` or
-  `dark-beast-krea2-identity-edit` for Krea identity edits. Assign
-  `context_image_0` as the base and `context_image_1` as the secondary
-  identity/outfit/pose/style reference when two inputs are requested.
+- Krea 2 Edit V2 splits into Identity Edit V2 (`krea2_identity_edit_v2` /
+  `krea-identity-edit-v2`, refBoost 2: person restaging, poses, lighting,
+  outfits, character sheets, 2-ref scene+person) and General Edit V2
+  (`krea2_general_edit_v2` / `krea-general-edit-v2`, refBoost 4: instruction
+  edits — removals, recolors, relight, background/season swap, restyle,
+  product shots), plus their uncensored Dark Beast V2 counterparts
+  (`dark_beast_krea2_identity_edit_v2` / `dark-beast-krea2-identity-edit-v2`
+  and `dark_beast_krea2_general_edit_v2` / `dark-beast-krea2-general-edit-v2`);
+  all V2 models run 8 steps, guidance 1, 1-2 context images, 512-2048 px.
+  Legacy v1.2 selectors `krea-identity-edit` (`krea2_identity_edit_v1_2`) and
+  `dark-beast-krea2-identity-edit` (`dark_beast_krea2_identity_edit_v1_2`)
+  remain supported. Assign `context_image_0` as the base and `context_image_1`
+  as the secondary identity/outfit/pose/style reference when two inputs are
+  requested.
 - Preserve the creator's subjects, actions, spatial relationships, exact
   visible copy, proper nouns, style, and constraints. Add supporting visual
   detail without inventing extra objects, labels, slogans, characters, or

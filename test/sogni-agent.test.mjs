@@ -1508,11 +1508,34 @@ test('a context edit without -m uses FLUX 3 Image Klein for more references than
 });
 
 test('a context edit keeps an explicitly named edit model, Qwen Image Edit included', () => {
-  for (const model of ['qwen_image_edit_2511_fp8', 'gpt-image-2.5-sunburst', 'dark_beast_krea2_identity_edit_v1_2']) {
+  for (const model of [
+    'qwen_image_edit_2511_fp8',
+    'gpt-image-2.5-sunburst',
+    'dark_beast_krea2_identity_edit_v1_2',
+    'krea2_identity_edit_v2',
+    'krea2_general_edit_v2',
+    'dark_beast_krea2_identity_edit_v2',
+    'dark_beast_krea2_general_edit_v2',
+  ]) {
     const { exitCode, state } = runCli(['-c', SCREENSHOT_FIXTURE, '-m', model, 'make it night']);
     assert.equal(exitCode, 0, model);
     // GPT Image edits are submitted as image projects with context images.
     assert.equal((state?.lastEditProject ?? state?.lastImageProject)?.modelId, model);
+  }
+  for (const v2Model of [
+    'krea2_identity_edit_v2',
+    'krea2_general_edit_v2',
+    'dark_beast_krea2_identity_edit_v2',
+    'dark_beast_krea2_general_edit_v2',
+  ]) {
+    const twoRefs = runCli(['-c', SCREENSHOT_FIXTURE, '-c', SCREENSHOT_FIXTURE, '-m', v2Model, 'combine scene and subject']);
+    assert.equal(twoRefs.exitCode, 0, `${v2Model} accepts 2 context images`);
+    assert.equal(twoRefs.state?.lastEditProject?.modelId, v2Model);
+    assert.equal(twoRefs.state?.lastEditProject?.contextImages?.length, 2);
+
+    const threeRefs = runCli(['-c', SCREENSHOT_FIXTURE, '-c', SCREENSHOT_FIXTURE, '-c', SCREENSHOT_FIXTURE, '-m', v2Model, 'too many refs']);
+    assert.equal(threeRefs.exitCode, 1, `${v2Model} rejects 3 context images`);
+    assert.match(threeRefs.stderr, /supports max 2 context images/);
   }
   const configured = runCli(['-c', SCREENSHOT_FIXTURE, 'make it night'], {
     OPENCLAW_PLUGIN_CONFIG: JSON.stringify({ defaultEditModel: 'flux3_image_klein_sd_int8_convrot' }),
@@ -6765,6 +6788,10 @@ test('live model filter flags require a model discovery action', () => {
 
 const TEST_KREA_MODEL_IDS = [
   'krea2_turbo_fp8_scaled',
+  'krea2_identity_edit_v2',
+  'krea2_general_edit_v2',
+  'dark_beast_krea2_identity_edit_v2',
+  'dark_beast_krea2_general_edit_v2',
   'krea2_identity_edit_v1_2',
   'dark_beast_krea2_fp8',
   'dark_beast_krea2_identity_edit_v1_2',

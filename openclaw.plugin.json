@@ -17,7 +17,7 @@
       },
       "defaultEditModel": {
         "type": "string",
-        "description": "Default model for image editing when context images are provided (e.g. krea2_identity_edit_v2 for identity/person edits or krea2_general_edit_v2 for general instruction edits). Unset: legacy krea2_identity_edit_v1_2 for one or two context images, flux3_image_klein_sd_int8_convrot for three to ten."
+        "description": "Default model for image editing when context images are provided (e.g. krea2_identity_edit_v2 for identity/person edits or krea2_general_edit_v2 for general instruction edits). Unset: krea2_identity_edit_v1_2 for one or two context images, flux3_image_klein_sd_int8_convrot for three to ten."
       },
       "defaultPhotoboothModel": {
         "type": "string",

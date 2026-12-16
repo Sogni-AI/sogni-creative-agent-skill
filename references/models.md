@@ -107,8 +107,8 @@ dimensions. "high quality" / "best quality" / "pro" → `-Q pro`; quick drafts �
 | `krea2_general_edit_v2` | Fast (8 steps) | Krea 2 General Edit V2 (refBoost 4, 1-2 references, 512-2048 px): instruction-based edits — removals, recolors, relighting, background/season swaps, restyling, and product shots |
 | `dark_beast_krea2_identity_edit_v2` | Fast (8 steps) | Dark Beast Krea 2 Identity Edit V2 (refBoost 2, 1-2 references, 512-2048 px): uncensored identity restaging, horror, and character sheets |
 | `dark_beast_krea2_general_edit_v2` | Fast (8 steps) | Dark Beast Krea 2 General Edit V2 (refBoost 4, 1-2 references, 512-2048 px): uncensored instruction edits, clothing removal, and dark restyling |
-| `krea2_identity_edit_v1_2` | Fast | Legacy Krea 2 Identity Edit LoRA v1.2 (1-2 references; current `-c` default for 1-2 references) |
-| `dark_beast_krea2_identity_edit_v1_2` | Fast | Legacy Dark Beast Krea 2 Identity Edit v1.2 community LoRA (1-2 references) |
+| `krea2_identity_edit_v1_2` | Fast | Krea 2 Identity Edit LoRA v1.2 (10 steps, refBoost 4, 1-2 references; current `-c` default for 1-2 references; strong directional relighting & framing lock) |
+| `dark_beast_krea2_identity_edit_v1_2` | Fast | Dark Beast Krea 2 Identity Edit v1.2 community LoRA (10 steps, refBoost 4, 1-2 references; strong object-in-hand & removals) |
 | `chroma-v.46-flash_fp8` | Medium | Balanced |
 | `chroma-v48-detail-svd_fp8` | Variable | Chroma v.48 detail-calibrated model |
 | `chroma1-hd_fp8_scaled` | Variable | Chroma1-HD |
@@ -221,8 +221,8 @@ The first render with an uncached LoRA can take longer while its asset downloads
 All published Krea 2 LoRAs apply to every Krea 2 based model —
 `krea2_turbo_fp8_scaled`, `krea2_identity_edit_v2`, `krea2_general_edit_v2`,
 `dark_beast_krea2_identity_edit_v2`, `dark_beast_krea2_general_edit_v2`,
-`krea2_identity_edit_v1_2` (legacy), `krea2_identity_edit_sogni_v0_3_alpha`,
-`dark_beast_krea2_fp8`, and `dark_beast_krea2_identity_edit_v1_2` (legacy).
+`krea2_identity_edit_v1_2`, `krea2_identity_edit_sogni_v0_3_alpha`,
+`dark_beast_krea2_fp8`, and `dark_beast_krea2_identity_edit_v1_2`.
 [`krea2-loras.md`](./krea2-loras.md) lists
 every ID with its range, recommended range, default, and slider direction. The
 catalog moves without a skill release, so read it live before relying on an
@@ -243,8 +243,9 @@ base — all 8 steps, guidance 1, 1-2 context images, and 512-2048 px output:
   while changing clothing, hair or makeup, pose or position, face/head/body,
   background, lighting, or visual style, for single-character sheets (unless
   Pro/detail-critical layout requirements favor GPT Image 2.5 Sunburst), and for
-  2-ref scene+person restaging. Legacy v1.2 (`-m krea2_identity_edit_v1_2`) stays
-  available and remains the CLI's `-c` default for one or two references.
+  2-ref scene+person restaging. Active sibling v1.2 (`-m krea2_identity_edit_v1_2`,
+  10 steps, refBoost 4) remains the CLI's `-c` default for one or two references
+  and often outperforms V2 on directional relighting and tighter framing retention.
 - **General Edit V2** (`-m krea2_general_edit_v2`, refBoost 4): for instruction-based
   edits on any photo — object removals, recolors, relighting, background or season
   swaps, restyling, and product shots.
@@ -252,14 +253,15 @@ base — all 8 steps, guidance 1, 1-2 context images, and 512-2048 px output:
   refBoost 2): uncensored identity restaging, horror, and character sheets.
 - **Dark Beast Krea 2 General Edit V2** (`-m dark_beast_krea2_general_edit_v2`,
   refBoost 4): uncensored instruction edits, clothing removal, and dark restyling.
-  Legacy v1.2 (`-m dark_beast_krea2_identity_edit_v1_2`) stays available alongside
-  both Dark Beast V2 models.
+  Active sibling v1.2 (`-m dark_beast_krea2_identity_edit_v1_2`, 10 steps,
+  refBoost 4) stays alongside both Dark Beast V2 models and can still beat V2 on
+  Dark Beast object-in-hand and object-removal edits.
 
 Infer that semantic intent in any language; never route from keyword or regex matching. An explicitly requested model always wins. Edits of type, logos, posters,
 labels, layouts and other graphic design use `-m flux3_image_klein_sd_int8_convrot`
 (up to 10 references; the `-c` default for three to ten). For NSFW, horror, or sexy
 edits, use `dark_beast_krea2_identity_edit_v2` / `dark_beast_krea2_general_edit_v2`
-(or legacy `-m dark_beast_krea2_identity_edit_v1_2`). GPT Image runs OpenAI's safety
+(or v1.2 `-m dark_beast_krea2_identity_edit_v1_2`). GPT Image runs OpenAI's safety
 system, which refuses gore on a real person's likeness and sexualized edits, so
 horror and sexy stills go to `dark_beast_krea2_fp8` (text-to-image) and the Dark Beast
 edit models instead. Otherwise, when the user has Premium Spark (`--balance` shows it)
@@ -267,12 +269,12 @@ or asks for the best quality, `-m gpt-image-2.5-sunburst` is the premium best ed
 Qwen Image Edit 2511 (`qwen_image_edit_2511_fp8`, `qwen_image_edit_2511_fp8_lightning`)
 is an older model: never choose or suggest it; it runs only when the user names it.
 
-All Krea 2 Edit V2 and legacy v1.2 models accept 1-2 context images at 512-2048 px.
+All Krea 2 Edit V2 and v1.2 models accept 1-2 context images at 512-2048 px.
 With two references, pass the base scene first and the person/detail/outfit/pose/style
 reference second. Use a concise 1-4 sentence delta instruction rather than restating
 the whole image, do not send a negative prompt, and leave steps, guidance, sampler,
 and scheduler unset so the current model tier and worker choose their optimized
-defaults (8 steps, guidance 1 on V2; 10 steps, guidance 1 on legacy v1.2).
+defaults (8 steps, guidance 1 on V2; 10 steps, guidance 1 on v1.2).
 
 In practice (as of 2026-11), Dark Beast Krea 2 Identity Edit re-composes rather
 than edits in place: it tends to add a second person or reframe the shot. Crop
@@ -1749,12 +1751,12 @@ model recommendations.
 | Default images | `z_image_turbo_bf16` |
 | OpenAI GPT Image generation, editing, or strong text rendering | `gpt-image-2` |
 | Highest-quality images | `qwen_image_2512_fp8` (or `-Q pro`) |
-| Image editing, chosen by what the request means (never Qwen Image Edit unless the user names it) | a person's likeness / restaging: `krea2_identity_edit_v2` (V2, refBoost 2) or legacy `krea2_identity_edit_v1_2` (current `-c` default for 1-2 references); general instruction edits (removals, recolors, relight, swaps, restyle, product shots): `krea2_general_edit_v2` (V2, refBoost 4); type, logos and graphic design: `flux3_image_klein_sd_int8_convrot` (the default for 3-10); NSFW: `dark_beast_krea2_identity_edit_v2` / `dark_beast_krea2_general_edit_v2` (or legacy `dark_beast_krea2_identity_edit_v1_2`); the best result with Premium Spark: `gpt-image-2.5-sunburst` |
+| Image editing, chosen by what the request means (never Qwen Image Edit unless the user names it) | a person's likeness / restaging: `krea2_identity_edit_v2` (V2, refBoost 2) or active v1.2 `krea2_identity_edit_v1_2` (10 steps, refBoost 4; current `-c` default for 1-2 references; often stronger for directional relighting and tighter framing); general instruction edits (removals, recolors, relight, swaps, restyle, product shots): `krea2_general_edit_v2` (V2, refBoost 4); type, logos and graphic design: `flux3_image_klein_sd_int8_convrot` (the default for 3-10); NSFW: `dark_beast_krea2_identity_edit_v2` / `dark_beast_krea2_general_edit_v2` (or active v1.2 `dark_beast_krea2_identity_edit_v1_2` for object-in-hand / removals); the best result with Premium Spark: `gpt-image-2.5-sunburst` |
 | Dark Beast Krea 2 images | `dark_beast_krea2_fp8` |
-| Identity-preserving Krea image edits (V2 / legacy v1.2) | `krea2_identity_edit_v2` (refBoost 2; legacy `krea2_identity_edit_v1_2`) |
+| Identity-preserving Krea image edits (V2 / v1.2) | `krea2_identity_edit_v2` (refBoost 2) or v1.2 `krea2_identity_edit_v1_2` (refBoost 4, 10 steps) |
 | Instruction-based general Krea image edits (V2) | `krea2_general_edit_v2` (refBoost 4) |
 | Text-to-image, image-to-image, or edits from up to ten references in one model | `flux3_image_klein_sd_int8_convrot` |
-| Uncensored Krea image edits (V2 Identity / General, legacy v1.2) | `dark_beast_krea2_identity_edit_v2` (refBoost 2), `dark_beast_krea2_general_edit_v2` (refBoost 4), or legacy `dark_beast_krea2_identity_edit_v1_2` |
+| Uncensored Krea image edits (V2 Identity / General, v1.2) | `dark_beast_krea2_identity_edit_v2` (refBoost 2), `dark_beast_krea2_general_edit_v2` (refBoost 4), or v1.2 `dark_beast_krea2_identity_edit_v1_2` (refBoost 4, 10 steps) |
 | Seedream Standard generation or reference edits (5.5 supports 4K) | `seedream-5-5`, `seedream-5-0-pro` |
 | Seedream 5.0 Pro Uncensored images or edits, only when the user asks for it | `seedream-5-0-pro-uncensored` |
 | Seedream 5.5 Uncensored images or edits, only when the user names Seedream 5.5 | `seedream-5-5-uncensored` |

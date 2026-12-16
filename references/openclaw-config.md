@@ -80,7 +80,7 @@ Notes:
 - `defaultEditModel` pins one model for every `-c` edit that names no `-m`
   (for example, `krea2_identity_edit_v2` for identity/person restaging or
   `krea2_general_edit_v2` for general instruction edits). Leave it unset to
-  keep the CLI's choice: legacy `krea2_identity_edit_v1_2` for one or two
+  keep the CLI's choice: `krea2_identity_edit_v1_2` for one or two
   context images, `flux3_image_klein_sd_int8_convrot` for three to ten.
 - `videoModels.i2v` also governs two-image `--ref` + `--ref-end` renders:
   when set, it overrides the built-in LTX-2.5 first/last-frame default

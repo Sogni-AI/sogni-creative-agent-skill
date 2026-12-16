@@ -8,10 +8,10 @@ every Krea 2 based model:
 - `krea2_general_edit_v2` — Krea 2 General Edit V2 (refBoost 4)
 - `dark_beast_krea2_identity_edit_v2` — Dark Beast Krea 2 Identity Edit V2 (refBoost 2)
 - `dark_beast_krea2_general_edit_v2` — Dark Beast Krea 2 General Edit V2 (refBoost 4)
-- `krea2_identity_edit_v1_2` — Krea 2 Identity Edit v1.2 (legacy)
+- `krea2_identity_edit_v1_2` — Krea 2 Identity Edit v1.2 (10 steps, refBoost 4)
 - `krea2_identity_edit_sogni_v0_3_alpha` — Sogni identity edit alpha
 - `dark_beast_krea2_fp8` — Dark Beast community text-to-image fine-tune
-- `dark_beast_krea2_identity_edit_v1_2` — Dark Beast community identity edit v1.2 (legacy)
+- `dark_beast_krea2_identity_edit_v1_2` — Dark Beast community identity edit v1.2 (10 steps, refBoost 4)
 
 No other model family accepts these IDs.
 

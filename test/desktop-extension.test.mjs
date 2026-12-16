@@ -164,7 +164,7 @@ test('TOOLS exposes the expected v1 tool names', () => {
 const EXISTING_TOOL_DIGESTS = {
   generate_image: 'b74b41ddb0460bba2babce34004a2ecdb1ce3089942e2da1a9f8e14191fa30dc',
   generate_video: '9adef5096589873d25e8a609032a9557076713149f4d26b2019ab7e5e81d48bc',
-  prompt_guide: 'fdfcd12d08757698cf387e94db08c8a9780aac3722d7a7a8554abe23ed1d5266',
+  prompt_guide: '98cef4ae6d4049c90fc4504b22fa3c6a09adc54711b9b51e3f54d01fd4966b65',
   generate_music: '098d41be333d1f629e5b4ebe81857165fbb974331384aad38989ac236a5d8c87',
   photobooth: 'c6a59a58b1db78b93223e0cee9c64376d6a9e76afac723ecc5aba53ca74818fe',
   edit_video: '65a3dafd84e8b7f7617d0f06339f5ccf68098d43bdabe9e1a385a632080c299d',

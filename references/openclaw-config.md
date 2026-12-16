@@ -19,7 +19,7 @@ CLI defaults are 512×512 images, count 1, spark tokens, prompt-hash seeds):
         "enabled": true,
         "config": {
           "defaultImageModel": "z_image_turbo_bf16",
-          "defaultEditModel": "krea2_identity_edit_v1_2",
+          "defaultEditModel": "krea2_identity_edit_v2",
           "defaultPhotoboothModel": "coreml-sogniXLturbo_alpha1_ad",
           "defaultMusicModel": "minimax_music3",
           "videoModels": {
@@ -77,9 +77,11 @@ Notes:
   workflows always run on Fast. Without a timeout setting, renders on Relaxed wait at
   least 30 minutes; a `default*TimeoutSec` value in this config replaces that, so
   raise any short one you have set.
-- `defaultEditModel` pins one model for every `-c` edit that names no `-m`.
-  Leave it unset to keep the CLI's choice: `krea2_identity_edit_v1_2` for one
-  or two context images, `flux3_image_klein_sd_int8_convrot` for three to ten.
+- `defaultEditModel` pins one model for every `-c` edit that names no `-m`
+  (for example, `krea2_identity_edit_v2` for identity/person restaging or
+  `krea2_general_edit_v2` for general instruction edits). Leave it unset to
+  keep the CLI's choice: legacy `krea2_identity_edit_v1_2` for one or two
+  context images, `flux3_image_klein_sd_int8_convrot` for three to ten.
 - `videoModels.i2v` also governs two-image `--ref` + `--ref-end` renders:
   when set, it overrides the built-in LTX-2.5 first/last-frame default
   (`ltx25-22b-int8_i2v_distilled`) that otherwise applies to first/last-frame

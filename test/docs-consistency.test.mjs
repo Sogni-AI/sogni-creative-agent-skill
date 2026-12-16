@@ -249,6 +249,10 @@ test('Krea identity routing follows typed shared policy without prose parsing', 
   // Edits route by meaning: Krea for people, Klein for type and design, Dark
   // Beast for NSFW, GPT Image 2.5 Sunburst with Premium Spark; never Qwen Image Edit.
   for (const text of [skill, models]) {
+    assert.match(text, /krea2_identity_edit_v2/);
+    assert.match(text, /krea2_general_edit_v2/);
+    assert.match(text, /dark_beast_krea2_identity_edit_v2/);
+    assert.match(text, /dark_beast_krea2_general_edit_v2/);
     assert.match(text, /krea2_identity_edit_v1_2/);
     assert.match(text, /flux3_image_klein_sd_int8_convrot/);
     assert.match(text, /dark_beast_krea2_identity_edit_v1_2/);

@@ -244,7 +244,7 @@ export const TOOLS = [
     inputSchema: {
       type: 'object',
       properties: {
-        model: str('The model id or alias you will pass as model, e.g. seedance2-5, ltx25, minimax-h3-r2v-balanced, wan22-i2v, krea2_identity_edit_v1_2'),
+        model: str('The model id or alias you will pass as model, e.g. seedance2-5, ltx25, minimax-h3-r2v-balanced, wan22-i2v, krea2_identity_edit_v2, krea2_general_edit_v2'),
         mode: str(
           'The mode you will run: t2v, i2v, l2v (last frame only), flf (first and last frame), r2v, v2v, a2v, ia2v, flfa2v, s2v, ' +
           'extend, i2v-keyframes, a2v-keyframes, animate-move, animate-replace, generate or edit. ' +

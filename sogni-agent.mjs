@@ -2522,34 +2522,45 @@ const KREA2_EDIT_V2_MODEL_IDS = new Set([
   'dark_beast_krea2_identity_edit_v2',
   'dark_beast_krea2_general_edit_v2'
 ]);
+const KREA2_EDIT_V2_MODEL_ALIASES = Object.freeze({
+  'krea-identity-edit-v2': 'krea2_identity_edit_v2',
+  'krea-general-edit-v2': 'krea2_general_edit_v2',
+  'dark-beast-krea2-identity-edit-v2': 'dark_beast_krea2_identity_edit_v2',
+  'dark-beast-krea-identity-edit-v2': 'dark_beast_krea2_identity_edit_v2',
+  'dark-beast-krea2-general-edit-v2': 'dark_beast_krea2_general_edit_v2',
+  'dark-beast-krea-general-edit-v2': 'dark_beast_krea2_general_edit_v2'
+});
 const KREA2_EDIT_V2_PROMPT_GUIDE_ALIASES = new Set([
+  ...Object.keys(KREA2_EDIT_V2_MODEL_ALIASES),
   'krea2-identity-edit-v2',
   'krea-2-identity-edit-v2',
-  'krea-identity-edit-v2',
   'krea2-general-edit-v2',
   'krea-2-general-edit-v2',
-  'krea-general-edit-v2',
   'krea2-general-edit',
   'krea-2-general-edit',
   'krea-general-edit',
-  'dark-beast-krea2-identity-edit-v2',
   'dark-beast-krea-2-identity-edit-v2',
-  'dark-beast-krea-identity-edit-v2',
-  'dark-beast-krea2-general-edit-v2',
   'dark-beast-krea-2-general-edit-v2',
-  'dark-beast-krea-general-edit-v2',
   'dark-beast-krea2-general-edit',
   'dark-beast-krea-2-general-edit'
 ]);
 
+function normalizeKrea2EditV2ModelAlias(modelId) {
+  if (typeof modelId !== 'string') return modelId;
+  const trimmed = modelId.trim().toLowerCase();
+  return KREA2_EDIT_V2_MODEL_ALIASES[trimmed] ?? modelId;
+}
+
 function isKrea2EditV2ModelId(modelId) {
-  return typeof modelId === 'string' && KREA2_EDIT_V2_MODEL_IDS.has(modelId.trim().toLowerCase());
+  if (typeof modelId !== 'string') return false;
+  const trimmed = modelId.trim().toLowerCase();
+  return KREA2_EDIT_V2_MODEL_IDS.has(trimmed) || Object.hasOwn(KREA2_EDIT_V2_MODEL_ALIASES, trimmed);
 }
 
 function isKrea2EditV2PromptGuideSelector(modelId) {
   if (typeof modelId !== 'string') return false;
   const trimmed = modelId.trim().toLowerCase();
-  if (KREA2_EDIT_V2_MODEL_IDS.has(trimmed)) return true;
+  if (isKrea2EditV2ModelId(trimmed)) return true;
   return KREA2_EDIT_V2_PROMPT_GUIDE_ALIASES.has(trimmed.replace(/[_\s]+/g, '-'));
 }
 
@@ -6863,7 +6874,8 @@ Examples:
   sogni-agent --video --ref subject.jpg --ref-video motion.mp4 --workflow animate-move "transfer motion"
   sogni-agent --video --last-image "gentle camera pan"
   sogni-agent -c photo.jpg "make the background a beach"
-  sogni-agent -c person.jpg -m krea2_identity_edit_v1_2 "editorial portrait, same identity, new wardrobe"
+  sogni-agent -c person.jpg -m krea2_identity_edit_v2 "editorial portrait, same identity, new wardrobe"
+  sogni-agent -c room.jpg -m krea2_general_edit_v2 "remove the clutter on the desk and warm up the afternoon window light"
   sogni-agent -c poster.png -m flux3_image_klein_sd_int8_convrot "the headline now reads GRAND OPENING in the same lettering"
   sogni-agent -c subject.jpg -c style.jpg "apply the style to the subject"
   sogni-agent -m flux3_image_klein_sd_int8_convrot -c mug.png -c kitchen.jpg "the mug from the first image on the oak counter from the second image, morning window light"
@@ -7227,7 +7239,9 @@ if (!options.video && !options.music && options.model) {
   } else if (isKandinskyImageSr2Model(options.model)) {
     options.model = KANDINSKY_IMAGESR2_MODEL_ID;
   } else {
-    options.model = normalizeSeedreamModelAlias(normalizeGptImageModelAlias(options.model));
+    options.model = normalizeKrea2EditV2ModelAlias(
+      normalizeSeedreamModelAlias(normalizeGptImageModelAlias(options.model))
+    );
   }
 }
 if (options.seedAudio) {
@@ -8066,6 +8080,10 @@ if (options.music) {
   }
 } else {
   options.model = options.model || openclawConfig?.defaultImageModel || 'z_image_turbo_bf16';
+}
+
+if (!options.video && !options.music && isKrea2EditV2ModelId(options.model)) {
+  options.model = normalizeKrea2EditV2ModelAlias(options.model);
 }
 
 if (!options.decomposeImage && (options.model === MING_LAYER_MODEL_ID || options.model === 'ming-image-design-layer')) {

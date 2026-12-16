@@ -118,6 +118,12 @@ test('prompt-guide --json returns the guide object, the resolved id and the mode
     'krea2_general_edit_v2',
     'dark_beast_krea2_identity_edit_v2',
     'dark_beast_krea2_general_edit_v2',
+    'krea-identity-edit-v2',
+    'krea-general-edit-v2',
+    'dark-beast-krea2-identity-edit-v2',
+    'dark-beast-krea-identity-edit-v2',
+    'dark-beast-krea2-general-edit-v2',
+    'dark-beast-krea-general-edit-v2',
   ]) {
     const v2 = runPromptGuide([v2Model, '--json']);
     assert.equal(v2.exitCode, 0, v2.stderr);

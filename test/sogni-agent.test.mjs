@@ -1544,6 +1544,38 @@ test('a context edit keeps an explicitly named edit model, Qwen Image Edit inclu
   assert.equal(configured.state?.lastEditProject?.modelId, 'flux3_image_klein_sd_int8_convrot');
 });
 
+test('Krea 2 Edit V2 hyphenated aliases normalize to canonical V2 model IDs and enforce the 2-context-image limit', () => {
+  const aliasCases = [
+    ['krea-identity-edit-v2', 'krea2_identity_edit_v2'],
+    ['krea-general-edit-v2', 'krea2_general_edit_v2'],
+    ['dark-beast-krea2-identity-edit-v2', 'dark_beast_krea2_identity_edit_v2'],
+    ['dark-beast-krea-identity-edit-v2', 'dark_beast_krea2_identity_edit_v2'],
+    ['dark-beast-krea2-general-edit-v2', 'dark_beast_krea2_general_edit_v2'],
+    ['dark-beast-krea-general-edit-v2', 'dark_beast_krea2_general_edit_v2'],
+  ];
+
+  for (const [alias, canonical] of aliasCases) {
+    const oneRef = runCli(['-c', SCREENSHOT_FIXTURE, '-m', alias, 'make it dusk']);
+    assert.equal(oneRef.exitCode, 0, `${alias} accepts 1 context image`);
+    assert.equal(oneRef.state?.lastEditProject?.modelId, canonical);
+
+    const twoRefs = runCli(['-c', SCREENSHOT_FIXTURE, '-c', SCREENSHOT_FIXTURE, '-m', alias, 'combine scene and subject']);
+    assert.equal(twoRefs.exitCode, 0, `${alias} accepts 2 context images`);
+    assert.equal(twoRefs.state?.lastEditProject?.modelId, canonical);
+    assert.equal(twoRefs.state?.lastEditProject?.contextImages?.length, 2);
+
+    const threeRefs = runCli(['-c', SCREENSHOT_FIXTURE, '-c', SCREENSHOT_FIXTURE, '-c', SCREENSHOT_FIXTURE, '-m', alias, 'too many refs']);
+    assert.equal(threeRefs.exitCode, 1, `${alias} rejects 3 context images`);
+    assert.match(threeRefs.stderr, /supports max 2 context images/);
+  }
+
+  const configuredAlias = runCli(['-c', SCREENSHOT_FIXTURE, 'remove desk clutter'], {
+    OPENCLAW_PLUGIN_CONFIG: JSON.stringify({ defaultEditModel: 'krea-general-edit-v2' }),
+  });
+  assert.equal(configuredAlias.exitCode, 0);
+  assert.equal(configuredAlias.state?.lastEditProject?.modelId, 'krea2_general_edit_v2');
+});
+
 test('Krea identity edit preserves explicitly supplied execution controls', () => {
   const { exitCode, state } = runCli([
     '-c', SCREENSHOT_FIXTURE,

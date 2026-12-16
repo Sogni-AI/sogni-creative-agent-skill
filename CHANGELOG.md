@@ -1,3 +1,9 @@
+## [3.80.0] - 2026-12-16
+
+- Added Krea 2 Identity Edit V2 (`-m krea-identity-edit-v2` / `krea2_identity_edit_v2`), Krea 2 General Edit V2 (`-m krea-general-edit-v2` / `krea2_general_edit_v2`), Dark Beast Krea 2 Identity Edit V2 (`-m dark-beast-krea2-identity-edit-v2`), and Dark Beast Krea 2 General Edit V2 (`-m dark-beast-krea2-general-edit-v2`) for faster 8-step photo edits with 1–2 reference images (scene first, person second), up to 2,048 px output, and full Krea 2 LoRA compatibility. Read the launch article at https://blog.sogni.ai/blogs/krea-2-edit-v2/.
+- Default 1–2 reference `-c` context edits now route to `krea2_identity_edit_v2` (and uncensored V2 edits route to Dark Beast V2 without auto-attaching `krea2-filter-bypass-2`), while explicit legacy v1.2 selectors (`krea-identity-edit`, `dark-beast-krea2-identity-edit`) continue working unchanged.
+- Use Sogni SDK 5.109.0 and intelligence-client 4.48.0.
+
 ## [3.79.0] - 2026-12-11
 
 - Added HappyWan Uncensored (`-m happywan-uncensored`) and HappyWan Prime Uncensored (`-m happywan-prime-uncensored`), and fixed HappyWan and Wan 3 CLI error reporting so failures name the right model, classify content-policy refusals and `InvalidParameter` rejections cleanly, and note when nothing was charged.

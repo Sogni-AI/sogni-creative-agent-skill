@@ -1,3 +1,8 @@
+## [3.80.1] - 2026-12-16
+
+- Updated Krea 2 Edit guidance across skill docs, prompt guides, and CLI help to present Krea 2 Identity Edit v1.2 (`krea2_identity_edit_v1_2` and `dark_beast_krea2_identity_edit_v1_2`, 10 steps, `refBoost=4`) as an active sibling model alongside V2 — noting where v1.2 can still outperform V2 (directional relighting, tighter framing retention, and Dark Beast object-in-hand or removal edits).
+- Use Sogni SDK 5.109.0 and intelligence-client 4.48.1.
+
 ## [3.80.0] - 2026-12-16
 
 - Added Krea 2 Identity Edit V2 (`-m krea-identity-edit-v2` / `krea2_identity_edit_v2`), Krea 2 General Edit V2 (`-m krea-general-edit-v2` / `krea2_general_edit_v2`), Dark Beast Krea 2 Identity Edit V2 (`-m dark-beast-krea2-identity-edit-v2`), and Dark Beast Krea 2 General Edit V2 (`-m dark-beast-krea2-general-edit-v2`) for faster 8-step photo edits with 1–2 reference images (scene first, person second), up to 2,048 px output, and full Krea 2 LoRA compatibility. Read the launch article at https://blog.sogni.ai/blogs/krea-2-edit-v2/.

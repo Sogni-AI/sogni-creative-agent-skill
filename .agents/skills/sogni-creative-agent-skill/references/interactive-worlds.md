@@ -27,7 +27,7 @@ inputs and controls before converting a stage into commands.
 | Step | Model | What it gives you |
 |---|---|---|
 | 1. Places | `krea2_turbo_fp8_scaled` | A scene as one wide still |
-| 2. The same character, somewhere new | `krea2_identity_edit_v2` (or `krea2_general_edit_v2` for scene-only edits; legacy `krea2_identity_edit_v1_2`) | A new place with a recognisable character in it, from two context references |
+| 2. The same character, somewhere new | `krea2_identity_edit_v2` (or `krea2_general_edit_v2` for scene-only edits; v1.2 `krea2_identity_edit_v1_2`) | A new place with a recognisable character in it, from two context references |
 | 3. Clickable objects | `sam3_image_segment_bf16` | A pixel mask of a named object, to trace into a hit area |
 | 4. Clean cut-outs | `birefnet_image_background_removal_fp16` | A soft matte with real edges, for anything going into 3D or a composite |
 | 5. Travel and dialogue | `minimax-h3-fastvideo-int8_flf2v_turbo`, `minimax-h3-fl2va-fp8_flf2v_turbo` | First/last-frame video with generated audio in one pass |
@@ -92,7 +92,7 @@ loosening the identity to get variety costs the thing the world is built on.
 
 ### Keeping a character
 
-A name is not an identity lock. `krea2_identity_edit_v2` (and legacy
+A name is not an identity lock. `krea2_identity_edit_v2` (and v1.2
 `krea2_identity_edit_v1_2`) accepts one or two
 context images; for this workflow give it the world in one and the character in the
 other, and say in the prompt which reference is for which. For scene-only

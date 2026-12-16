@@ -6701,8 +6701,8 @@ Image Models:
   krea2_general_edit_v2           Krea 2 General Edit V2 (8 steps, refBoost 4, 1-2 context images, 512-2048px): instruction edits, removals, recolors, relight, swaps, restyle, product shots
   dark_beast_krea2_identity_edit_v2  Dark Beast Krea 2 Identity Edit V2 (8 steps, refBoost 2, 1-2 context images): uncensored identity restaging, horror, character sheets
   dark_beast_krea2_general_edit_v2   Dark Beast Krea 2 General Edit V2 (8 steps, refBoost 4, 1-2 context images): uncensored instruction edits, clothing removal, dark restyling
-  krea2_identity_edit_v1_2        Krea 2 Identity Edit LoRA v1.2 (legacy, up to 2 context images)
-  dark_beast_krea2_identity_edit_v1_2  Dark Beast Krea 2 Identity Edit v1.2 (legacy, up to 2 context images)
+  krea2_identity_edit_v1_2        Krea 2 Identity Edit LoRA v1.2 (10 steps, refBoost 4, 1-2 context images): strong directional relighting & tight framing
+  dark_beast_krea2_identity_edit_v1_2  Dark Beast Krea 2 Identity Edit v1.2 (10 steps, refBoost 4, 1-2 context images): uncensored edits, object-in-hand & removals
   flux1-schnell-fp8               Very fast
   qwen_image_2512_fp8             High quality
   qwen_image_edit_2511_fp8        Older edit model (up to 3 images): only when named with -m

@@ -215,7 +215,7 @@ submit inline `input.steps`; `--workflow-input <json|@path>` supplies the
   model in the same step — `model: krea-2-turbo` or `dark-beast-krea2` for
   `generate_image`, `model: krea-identity-edit-v2`, `krea-general-edit-v2`,
   `dark-beast-krea2-identity-edit-v2`, `dark-beast-krea2-general-edit-v2`, or
-  legacy `krea-identity-edit` / `dark-beast-krea2-identity-edit` for
+  v1.2 `krea-identity-edit` / `dark-beast-krea2-identity-edit` for
   `edit_image`, and a `minimax-h3-*`
   `videoModel` for `generate_video` / `animate_photo`. Published ids and ranges
   come from `GET /v1/loras/comfy?modelId=<canonical-model-id>`.

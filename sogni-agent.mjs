@@ -94,15 +94,15 @@ import {
   dimensionsForAspectRatio,
   dimensionsWithShortSide,
   dispatchPublicSkillToolCall,
-  getModelDefaults as getSharedModelDefaultsRaw,
+  getModelDefaults as getSharedModelDefaults,
   getVideoPromptGuardrailPlan,
   inferVideoWorkflowFromAssets,
-  inferVideoWorkflowFromModel as inferSharedVideoWorkflowFromModel,
+  inferVideoWorkflowFromModel,
   isHappyHorseModel,
   isHappyHorseModelSelection,
   isLtx2Model,
-  isSeedanceModel as isSharedSeedanceModel,
-  isSeedanceModelSelection as isSharedSeedanceModelSelection,
+  isSeedanceModel,
+  isSeedanceModelSelection,
   normalizeReferenceAudioMimeType,
   normalizeVideoWorkflow,
   planCliVideoBrain,
@@ -175,13 +175,13 @@ import {
   HappyHorseReferenceLimitError,
   SeedanceReferenceLimitError,
   getHappyHorseReferenceLimits,
-  getSeedanceReferenceLimits as getSharedSeedanceReferenceLimits,
+  getSeedanceReferenceLimits,
   happyhorseTerminalGenerationFailurePayloadFromError,
   happyhorseTerminalPolicyPayloadFromError,
   seedanceTerminalGenerationFailurePayloadFromError,
   seedanceTerminalPolicyPayloadFromError,
   validateHappyHorseReferenceCounts,
-  validateSeedanceReferenceCounts as validateSharedSeedanceReferenceCounts
+  validateSeedanceReferenceCounts
 } from '@sogni-ai/sogni-intelligence-client/tools';
 
 const SPARK_PACKS_PURCHASE_URL = 'https://docs.sogni.ai/pricing/#spark-packs';
@@ -2834,8 +2834,6 @@ const SEEDANCE_26_ALL_MODEL_SELECTIONS = new Set([
   ...SEEDANCE_26_FLASH_MODEL_SELECTIONS,
   ...SEEDANCE_26_FLASH_UNCENSORED_MODEL_SELECTIONS,
 ]);
-const SEEDANCE_26_FULL_REFERENCE_LIMITS = Object.freeze({ images: 30, videos: 10, audios: 10, assets: 50 });
-const SEEDANCE_26_FLASH_REFERENCE_LIMITS = Object.freeze({ images: 10, videos: 5, audios: 5, assets: 20 });
 
 const WAN3_MODEL_ID = 'wan3.0-video';
 const WAN3_REGULAR_MODEL_SELECTIONS = new Set([
@@ -3198,102 +3196,6 @@ function isSeedance25Or26ModelSelectionLocal(modelId) {
   return isSeedance25ModelSelectionLocal(modelId) || isSeedance26ModelSelectionLocal(modelId);
 }
 
-function isSeedanceModel(modelId) {
-  return isSharedSeedanceModel(modelId) || isSeedance26ModelSelectionLocal(modelId);
-}
-
-function isSeedanceModelSelection(modelId) {
-  return isSharedSeedanceModelSelection(modelId) || isSeedance26ModelSelectionLocal(modelId);
-}
-
-function inferVideoWorkflowFromModel(modelId) {
-  if (isSeedance26ModelSelectionLocal(modelId)) {
-    const normalized = normalizeSeedanceModelSelectionLocal(modelId);
-    if (normalized.endsWith('-v2v')) return 'v2v';
-    if (normalized.endsWith('-ia2v')) return 'ia2v';
-    if (normalized.endsWith('-t2v')) return 't2v';
-    return null;
-  }
-  return inferSharedVideoWorkflowFromModel(modelId);
-}
-
-function getSharedModelDefaults(modelId, config) {
-  const shared = getSharedModelDefaultsRaw(modelId, config);
-  if (shared) return shared;
-  if (isSeedance26ModelSelectionLocal(modelId)) {
-    const isFlash = isSeedance26FlashModelSelectionLocal(modelId);
-    return {
-      workflow: 't2v',
-      family: 'seedance2',
-      defaultWidth: 1280,
-      defaultHeight: 720,
-      minDimension: 1,
-      maxDimension: isFlash ? 2206 : 4398,
-      dimensionMultiple: 1,
-      fps: 24,
-      frameStep: 1,
-      minFrames: 97,
-      maxFrames: 721,
-      supportsNativeAudio: true,
-    };
-  }
-  return null;
-}
-
-function getSeedanceReferenceLimits(modelId) {
-  if (isSeedance26ModelSelectionLocal(modelId)) {
-    return isSeedance26FlashModelSelectionLocal(modelId)
-      ? SEEDANCE_26_FLASH_REFERENCE_LIMITS
-      : SEEDANCE_26_FULL_REFERENCE_LIMITS;
-  }
-  return getSharedSeedanceReferenceLimits(modelId);
-}
-
-function validateSeedanceReferenceCounts(counts, modelId) {
-  if (isSeedance26ModelSelectionLocal(modelId)) {
-    const limits = getSeedanceReferenceLimits(modelId);
-    const images = Number(counts?.images ?? 0);
-    const videos = Number(counts?.videos ?? 0);
-    const audios = Number(counts?.audios ?? 0);
-    const total = images + videos + audios;
-    const label = isSeedance26FlashModelSelectionLocal(modelId) ? 'Seedance 2.6 Flash' : 'Seedance 2.6';
-    if (images > limits.images) {
-      throw new SeedanceReferenceLimitError(
-        `${label} supports up to ${limits.images} reference images per request (got ${images}).`,
-        'images',
-        images,
-        limits.images,
-      );
-    }
-    if (videos > limits.videos) {
-      throw new SeedanceReferenceLimitError(
-        `${label} supports up to ${limits.videos} reference videos per request (got ${videos}).`,
-        'videos',
-        videos,
-        limits.videos,
-      );
-    }
-    if (audios > limits.audios) {
-      throw new SeedanceReferenceLimitError(
-        `${label} supports up to ${limits.audios} reference audio clips per request (got ${audios}).`,
-        'audios',
-        audios,
-        limits.audios,
-      );
-    }
-    if (total > limits.assets) {
-      throw new SeedanceReferenceLimitError(
-        `${label} supports up to ${limits.assets} total reference assets per request (got ${total}).`,
-        'assets',
-        total,
-        limits.assets,
-      );
-    }
-    return;
-  }
-  return validateSharedSeedanceReferenceCounts(counts, modelId);
-}
-
 function normalizeMusicModelId(value) {
   const raw = String(value || '').trim();
   if (!raw) return null;
@@ -3435,8 +3337,6 @@ function isHappyHorseModelSelectionLocal(modelId) {
 function getMaxContextImages(modelId) {
   if (isGptImage2ModelSelection(modelId)) return 16;
   if (isKrea2EditV2ModelId(modelId)) return KREA2_IDENTITY_EDIT_MAX_CONTEXT_IMAGES;
-  if (isSeedance26FlashModelSelectionLocal(modelId)) return SEEDANCE_26_FLASH_REFERENCE_LIMITS.images;
-  if (isSeedance26ModelSelectionLocal(modelId)) return SEEDANCE_26_FULL_REFERENCE_LIMITS.images;
   return getWrapperMaxContextImages(modelId);
 }
 
@@ -7455,7 +7355,7 @@ if (options.outputFormat) {
 }
 
 if (options.returnLastFrame && (!options.video || (!isSeedance25Or26ModelSelectionLocal(options.model) && !isHappywanModelSelectionLocal(options.model)))) {
-  fatalCliError('--return-last-frame requires Seedance 2.5, Seedance 2.6, or HappyWan video.', { code: 'INVALID_ARGUMENT' });
+  fatalCliError('--return-last-frame requires Seedance 2.5 or HappyWan video.', { code: 'INVALID_ARGUMENT' });
 }
 
 if (!options.video && !options.music && options.imageBackground !== null && isMingImageModel(options.model)) {
@@ -8770,7 +8670,7 @@ if (options.video) {
     });
   }
   if (options.seedanceTaskType && !isSeedance25Or26Video) {
-    fatalCliError('--seedance-task-type is supported only by Seedance 2.5 and Seedance 2.6.', {
+    fatalCliError('--seedance-task-type is supported only by Seedance 2.5.', {
       code: 'INVALID_ARGUMENT',
       details: { model: options.model, seedanceTaskType: options.seedanceTaskType }
     });

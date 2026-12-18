@@ -94,15 +94,15 @@ import {
   dimensionsForAspectRatio,
   dimensionsWithShortSide,
   dispatchPublicSkillToolCall,
-  getModelDefaults as getSharedModelDefaults,
+  getModelDefaults as getSharedModelDefaultsRaw,
   getVideoPromptGuardrailPlan,
   inferVideoWorkflowFromAssets,
-  inferVideoWorkflowFromModel,
+  inferVideoWorkflowFromModel as inferSharedVideoWorkflowFromModel,
   isHappyHorseModel,
   isHappyHorseModelSelection,
   isLtx2Model,
-  isSeedanceModel,
-  isSeedanceModelSelection,
+  isSeedanceModel as isSharedSeedanceModel,
+  isSeedanceModelSelection as isSharedSeedanceModelSelection,
   normalizeReferenceAudioMimeType,
   normalizeVideoWorkflow,
   planCliVideoBrain,
@@ -175,13 +175,13 @@ import {
   HappyHorseReferenceLimitError,
   SeedanceReferenceLimitError,
   getHappyHorseReferenceLimits,
-  getSeedanceReferenceLimits,
+  getSeedanceReferenceLimits as getSharedSeedanceReferenceLimits,
   happyhorseTerminalGenerationFailurePayloadFromError,
   happyhorseTerminalPolicyPayloadFromError,
   seedanceTerminalGenerationFailurePayloadFromError,
   seedanceTerminalPolicyPayloadFromError,
   validateHappyHorseReferenceCounts,
-  validateSeedanceReferenceCounts
+  validateSeedanceReferenceCounts as validateSharedSeedanceReferenceCounts
 } from '@sogni-ai/sogni-intelligence-client/tools';
 
 const SPARK_PACKS_PURCHASE_URL = 'https://docs.sogni.ai/pricing/#spark-packs';
@@ -978,6 +978,7 @@ function isSeedanceModelHint(modelHint) {
     isSeedanceModel(modelHint)
     || isSeedanceModelSelection(modelHint)
     || isSeedance25ModelSelectionLocal(modelHint)
+    || isSeedance26ModelSelectionLocal(modelHint)
     || isSeedanceMiniUncensoredModelSelectionLocal(modelHint)
   );
 }
@@ -2793,6 +2794,48 @@ const SEEDANCE_25_MODEL_SELECTIONS = new Set([
   'seedance2-5-v2v',
   ...SEEDANCE_25_UNCENSORED_MODEL_SELECTIONS,
 ]);
+const SEEDANCE_26_MODEL_ID = 'seedance-2-6';
+const SEEDANCE_26_UNCENSORED_MODEL_ID = 'seedance-2-6-uncensored';
+const SEEDANCE_26_FLASH_MODEL_ID = 'seedance-2-6-flash';
+const SEEDANCE_26_FLASH_UNCENSORED_MODEL_ID = 'seedance-2-6-flash-uncensored';
+const SEEDANCE_26_REGULAR_MODEL_SELECTIONS = new Set([
+  SEEDANCE_26_MODEL_ID,
+  'seedance2-6',
+  'seedance2-6-t2v',
+  'seedance2-6-ia2v',
+  'seedance2-6-v2v',
+]);
+const SEEDANCE_26_UNCENSORED_MODEL_SELECTIONS = new Set([
+  SEEDANCE_26_UNCENSORED_MODEL_ID,
+  'seedance2-6-uncensored',
+  'seedance2-6-uncensored-t2v',
+  'seedance2-6-uncensored-ia2v',
+  'seedance2-6-uncensored-v2v',
+  'seedance-2-6-spicy',
+]);
+const SEEDANCE_26_FLASH_MODEL_SELECTIONS = new Set([
+  SEEDANCE_26_FLASH_MODEL_ID,
+  'seedance2-6-flash',
+  'seedance2-6-flash-t2v',
+  'seedance2-6-flash-ia2v',
+  'seedance2-6-flash-v2v',
+]);
+const SEEDANCE_26_FLASH_UNCENSORED_MODEL_SELECTIONS = new Set([
+  SEEDANCE_26_FLASH_UNCENSORED_MODEL_ID,
+  'seedance2-6-flash-uncensored',
+  'seedance2-6-flash-uncensored-t2v',
+  'seedance2-6-flash-uncensored-ia2v',
+  'seedance2-6-flash-uncensored-v2v',
+  'seedance-2-6-flash-spicy',
+]);
+const SEEDANCE_26_ALL_MODEL_SELECTIONS = new Set([
+  ...SEEDANCE_26_REGULAR_MODEL_SELECTIONS,
+  ...SEEDANCE_26_UNCENSORED_MODEL_SELECTIONS,
+  ...SEEDANCE_26_FLASH_MODEL_SELECTIONS,
+  ...SEEDANCE_26_FLASH_UNCENSORED_MODEL_SELECTIONS,
+]);
+const SEEDANCE_26_FULL_REFERENCE_LIMITS = Object.freeze({ images: 30, videos: 10, audios: 10, assets: 50 });
+const SEEDANCE_26_FLASH_REFERENCE_LIMITS = Object.freeze({ images: 10, videos: 5, audios: 5, assets: 20 });
 
 const WAN3_MODEL_ID = 'wan3.0-video';
 const WAN3_REGULAR_MODEL_SELECTIONS = new Set([
@@ -3141,6 +3184,116 @@ function isSeedance25ModelSelectionLocal(modelId) {
   return SEEDANCE_25_MODEL_SELECTIONS.has(normalized) || isSeedance25UncensoredModelSelectionLocal(modelId);
 }
 
+function isSeedance26FlashModelSelectionLocal(modelId) {
+  const normalized = normalizeSeedanceModelSelectionLocal(modelId);
+  return SEEDANCE_26_FLASH_MODEL_SELECTIONS.has(normalized)
+    || SEEDANCE_26_FLASH_UNCENSORED_MODEL_SELECTIONS.has(normalized);
+}
+
+function isSeedance26ModelSelectionLocal(modelId) {
+  return SEEDANCE_26_ALL_MODEL_SELECTIONS.has(normalizeSeedanceModelSelectionLocal(modelId));
+}
+
+function isSeedance25Or26ModelSelectionLocal(modelId) {
+  return isSeedance25ModelSelectionLocal(modelId) || isSeedance26ModelSelectionLocal(modelId);
+}
+
+function isSeedanceModel(modelId) {
+  return isSharedSeedanceModel(modelId) || isSeedance26ModelSelectionLocal(modelId);
+}
+
+function isSeedanceModelSelection(modelId) {
+  return isSharedSeedanceModelSelection(modelId) || isSeedance26ModelSelectionLocal(modelId);
+}
+
+function inferVideoWorkflowFromModel(modelId) {
+  if (isSeedance26ModelSelectionLocal(modelId)) {
+    const normalized = normalizeSeedanceModelSelectionLocal(modelId);
+    if (normalized.endsWith('-v2v')) return 'v2v';
+    if (normalized.endsWith('-ia2v')) return 'ia2v';
+    if (normalized.endsWith('-t2v')) return 't2v';
+    return null;
+  }
+  return inferSharedVideoWorkflowFromModel(modelId);
+}
+
+function getSharedModelDefaults(modelId, config) {
+  const shared = getSharedModelDefaultsRaw(modelId, config);
+  if (shared) return shared;
+  if (isSeedance26ModelSelectionLocal(modelId)) {
+    const isFlash = isSeedance26FlashModelSelectionLocal(modelId);
+    return {
+      workflow: 't2v',
+      family: 'seedance2',
+      defaultWidth: 1280,
+      defaultHeight: 720,
+      minDimension: 1,
+      maxDimension: isFlash ? 2206 : 4398,
+      dimensionMultiple: 1,
+      fps: 24,
+      frameStep: 1,
+      minFrames: 97,
+      maxFrames: 721,
+      supportsNativeAudio: true,
+    };
+  }
+  return null;
+}
+
+function getSeedanceReferenceLimits(modelId) {
+  if (isSeedance26ModelSelectionLocal(modelId)) {
+    return isSeedance26FlashModelSelectionLocal(modelId)
+      ? SEEDANCE_26_FLASH_REFERENCE_LIMITS
+      : SEEDANCE_26_FULL_REFERENCE_LIMITS;
+  }
+  return getSharedSeedanceReferenceLimits(modelId);
+}
+
+function validateSeedanceReferenceCounts(counts, modelId) {
+  if (isSeedance26ModelSelectionLocal(modelId)) {
+    const limits = getSeedanceReferenceLimits(modelId);
+    const images = Number(counts?.images ?? 0);
+    const videos = Number(counts?.videos ?? 0);
+    const audios = Number(counts?.audios ?? 0);
+    const total = images + videos + audios;
+    const label = isSeedance26FlashModelSelectionLocal(modelId) ? 'Seedance 2.6 Flash' : 'Seedance 2.6';
+    if (images > limits.images) {
+      throw new SeedanceReferenceLimitError(
+        `${label} supports up to ${limits.images} reference images per request (got ${images}).`,
+        'images',
+        images,
+        limits.images,
+      );
+    }
+    if (videos > limits.videos) {
+      throw new SeedanceReferenceLimitError(
+        `${label} supports up to ${limits.videos} reference videos per request (got ${videos}).`,
+        'videos',
+        videos,
+        limits.videos,
+      );
+    }
+    if (audios > limits.audios) {
+      throw new SeedanceReferenceLimitError(
+        `${label} supports up to ${limits.audios} reference audio clips per request (got ${audios}).`,
+        'audios',
+        audios,
+        limits.audios,
+      );
+    }
+    if (total > limits.assets) {
+      throw new SeedanceReferenceLimitError(
+        `${label} supports up to ${limits.assets} total reference assets per request (got ${total}).`,
+        'assets',
+        total,
+        limits.assets,
+      );
+    }
+    return;
+  }
+  return validateSharedSeedanceReferenceCounts(counts, modelId);
+}
+
 function normalizeMusicModelId(value) {
   const raw = String(value || '').trim();
   if (!raw) return null;
@@ -3282,6 +3435,8 @@ function isHappyHorseModelSelectionLocal(modelId) {
 function getMaxContextImages(modelId) {
   if (isGptImage2ModelSelection(modelId)) return 16;
   if (isKrea2EditV2ModelId(modelId)) return KREA2_IDENTITY_EDIT_MAX_CONTEXT_IMAGES;
+  if (isSeedance26FlashModelSelectionLocal(modelId)) return SEEDANCE_26_FLASH_REFERENCE_LIMITS.images;
+  if (isSeedance26ModelSelectionLocal(modelId)) return SEEDANCE_26_FULL_REFERENCE_LIMITS.images;
   return getWrapperMaxContextImages(modelId);
 }
 
@@ -3289,7 +3444,7 @@ function videoDurationLimitsLikeWrapper(modelId) {
   if (isMiniMaxH3Model(modelId)) return { ...MINIMAX_H3_DURATION_LIMITS };
   if (isHappywanModelSelectionLocal(modelId)) return { min: 2, max: 45 };
   if (isWan3ModelSelectionLocal(modelId)) return { min: 2, max: 30 };
-  if (isSeedance25ModelSelectionLocal(modelId)) return { min: 4, max: 30 };
+  if (isSeedance25Or26ModelSelectionLocal(modelId)) return { min: 4, max: 30 };
   if (isSeedanceModel(modelId)) return { min: 4, max: 15 };
   if (isHappyHorseModel(modelId)) return { min: 3, max: 15 };
   if (isLtxFamilyModel(modelId) || isWanAnimateVideoModelId(modelId)) return { min: 1, max: 20 };
@@ -3948,8 +4103,13 @@ function resolveSkillVideoModelAlias(
   const normalized = String(modelId || '').trim().toLowerCase();
   // Mini Uncensored first: "Uncensored Seedance Mini" must never read as 2.5 Uncensored.
   if (isSeedanceMiniUncensoredModelSelectionLocal(normalized)) return SEEDANCE_MINI_UNCENSORED_MODEL_ID;
-  if (SEEDANCE_FLASH_MODEL_SELECTIONS.has(normalizeSeedanceModelSelectionLocal(normalized))) return 'seedance-2-5-flash';
-  if (SEEDANCE_FLASH_UNCENSORED_MODEL_SELECTIONS.has(normalizeSeedanceModelSelectionLocal(normalized))) return 'seedance-2-5-flash-uncensored';
+  const normalizedSeedance = normalizeSeedanceModelSelectionLocal(normalized);
+  if (SEEDANCE_26_FLASH_UNCENSORED_MODEL_SELECTIONS.has(normalizedSeedance)) return SEEDANCE_26_FLASH_UNCENSORED_MODEL_ID;
+  if (SEEDANCE_26_FLASH_MODEL_SELECTIONS.has(normalizedSeedance)) return SEEDANCE_26_FLASH_MODEL_ID;
+  if (SEEDANCE_26_UNCENSORED_MODEL_SELECTIONS.has(normalizedSeedance)) return SEEDANCE_26_UNCENSORED_MODEL_ID;
+  if (SEEDANCE_26_REGULAR_MODEL_SELECTIONS.has(normalizedSeedance)) return SEEDANCE_26_MODEL_ID;
+  if (SEEDANCE_FLASH_MODEL_SELECTIONS.has(normalizedSeedance)) return 'seedance-2-5-flash';
+  if (SEEDANCE_FLASH_UNCENSORED_MODEL_SELECTIONS.has(normalizedSeedance)) return 'seedance-2-5-flash-uncensored';
   if (isSeedance25UncensoredModelSelectionLocal(normalized)) return SEEDANCE_25_UNCENSORED_MODEL_ID;
   if (isWan3EnhancedModelSelectionLocal(normalized)) return WAN3_ENHANCED_MODEL_ID;
   if (isWan3ModelSelectionLocal(normalized)) return WAN3_MODEL_ID;
@@ -6472,7 +6632,8 @@ Video Options:
   --generate-audio, --no-generate-audio  Keep/strip H3 audio; enable/disable Wan 3 and Seedance native audio
 
 Seedance Reference Modes (mutually exclusive on seedance2 / seedance2-mini / seedance2-mini-uncensored /
-seedance2-fast / seedance2-5 / seedance2-5-flash / seedance2-5-flash-uncensored / seedance2-5-uncensored):
+seedance2-fast / seedance2-5 / seedance2-5-flash / seedance2-5-flash-uncensored / seedance2-5-uncensored /
+seedance2-6 / seedance2-6-uncensored / seedance2-6-flash / seedance2-6-flash-uncensored):
   - DEDICATED FRAME MODE: --ref (first frame) and/or --ref-end (last frame).
     Best when you want canonical first/last frame anchoring; do not attach loose
     image, video, or audio references to the same request.
@@ -6480,8 +6641,9 @@ seedance2-fast / seedance2-5 / seedance2-5-flash / seedance2-5-flash-uncensored 
     --ref-video extras. Anchor frame intent in the prompt with @Image1, @Image2,
     @Video1, @Audio1 etc. (e.g. "Use @Image1 as the opening shot reference").
     Up to 9 image / 3 video / 3 audio / 12 total references per video request
-    on the 2.0 family; seedance2-5 and seedance2-5-uncensored raise the caps to 30
-    image / 10 video / 10 audio / 50 total.
+    on the 2.0 family; seedance2-5, seedance2-5-uncensored, seedance2-6 and
+    seedance2-6-uncensored raise the caps to 30 image / 10 video / 10 audio / 50 total
+    (2.5 Flash and 2.6 Flash allow 10 image / 5 video / 5 audio / 20 total).
   - Typed IA2V exception: with --workflow ia2v, --ref is a loose @Image
     reference beside --ref-audio, not a first_frame anchor. --ref-end is invalid.
   Combining native frame anchors with any loose reference is rejected client-side.
@@ -6758,6 +6920,18 @@ Seedance Video Model Selectors:
                                      Use it only when asked for. Each account first accepts a one-time
                                      likeness and consent agreement in the Sogni app; until then jobs fail
                                      with error 4103 (not retryable)
+  seedance2-6                       Seedance 2.6 text-to-video (alias seedance2-6-t2v, seedance-2-6): 4-30s
+                                     single clips at 24fps, 720p (default)/1080p/4K (no 480p), MP4/MOV and
+                                     last-frame export, native audio, up to 30 image / 10 video / 10 audio refs (50 total)
+  seedance2-6-ia2v                  Seedance 2.6 image+audio-to-video
+  seedance2-6-v2v                   Seedance 2.6 video-to-video, editing, and extension, no ControlNet
+  seedance2-6-uncensored            Seedance 2.6 Uncensored (seedance-2-6-uncensored): every Seedance 2.6 mode
+                                     and limit above, using the shared likeness and consent agreement (error 4103 until accepted)
+  seedance2-6-flash                 Seedance 2.6 Flash (seedance-2-6-flash): 4-30s clips at 24fps, 720p (default)
+                                     or 1080p (no 480p or 4K), MP4/MOV and last-frame export, native audio,
+                                     up to 10 image / 5 video / 5 audio refs (20 total)
+  seedance2-6-flash-uncensored      Seedance 2.6 Flash Uncensored (seedance-2-6-flash-uncensored): Seedance 2.6 Flash
+                                     limits with the shared likeness and consent agreement (error 4103 until accepted)
 
 MiniMax H3 Video Model Selectors (fixed 24fps, native 32kHz stereo audio + dialogue,
 frames 124+n*17 = 5.17-15.08s, sizes /32 up to 1,032,192px. FL2VA/Balanced/LightX2V Turbo and
@@ -7266,7 +7440,7 @@ if (options.outputFormat) {
       });
     }
   } else if (options.video || options.upscaleVideo || options.segmentVideo) {
-    if (!['mp4', ...(options.video && (isSeedance25ModelSelectionLocal(options.model) || isHappywanModelSelectionLocal(options.model)) ? ['mov'] : [])].includes(options.outputFormat)) {
+    if (!['mp4', ...(options.video && (isSeedance25Or26ModelSelectionLocal(options.model) || isHappywanModelSelectionLocal(options.model)) ? ['mov'] : [])].includes(options.outputFormat)) {
       fatalCliError('Video output format must be "mp4" (Seedance 2.5 and HappyWan also support "mov").', {
         code: 'INVALID_ARGUMENT',
         details: { outputFormat: options.outputFormat }
@@ -7280,8 +7454,8 @@ if (options.outputFormat) {
   }
 }
 
-if (options.returnLastFrame && (!options.video || (!isSeedance25ModelSelectionLocal(options.model) && !isHappywanModelSelectionLocal(options.model)))) {
-  fatalCliError('--return-last-frame requires Seedance 2.5 or HappyWan video.', { code: 'INVALID_ARGUMENT' });
+if (options.returnLastFrame && (!options.video || (!isSeedance25Or26ModelSelectionLocal(options.model) && !isHappywanModelSelectionLocal(options.model)))) {
+  fatalCliError('--return-last-frame requires Seedance 2.5, Seedance 2.6, or HappyWan video.', { code: 'INVALID_ARGUMENT' });
 }
 
 if (!options.video && !options.music && options.imageBackground !== null && isMingImageModel(options.model)) {
@@ -8568,10 +8742,20 @@ if (options.photobooth) {
 if (options.video) {
   const isSeedanceVideo = isSeedanceModel(options.model);
   const isSeedance25Video = isSeedance25ModelSelectionLocal(options.model);
+  const isSeedance26Video = isSeedance26ModelSelectionLocal(options.model);
+  const isSeedance26Flash = isSeedance26FlashModelSelectionLocal(options.model);
+  const isSeedance25Or26Video = isSeedance25Video || isSeedance26Video;
+  const seedanceGenerationLabel = isSeedance26Video ? 'Seedance 2.6' : 'Seedance 2.5';
   const selection = normalizeSeedanceModelSelectionLocal(options.model);
   const isFlash = SEEDANCE_FLASH_MODEL_SELECTIONS.has(selection) || SEEDANCE_FLASH_UNCENSORED_MODEL_SELECTIONS.has(selection);
   if (isFlash && (cliSet.targetResolution || targetResolutionFromPrompt) && ![480, 720].includes(options.targetResolution)) {
     fatalCliError('Seedance 2.5 Flash supports 480p and 720p.', { code: 'INVALID_ARGUMENT' });
+  }
+  if (isSeedance26Flash && (cliSet.targetResolution || targetResolutionFromPrompt) && ![720, 1080].includes(options.targetResolution)) {
+    fatalCliError('Seedance 2.6 Flash supports 720p and 1080p.', { code: 'INVALID_ARGUMENT' });
+  }
+  if (isSeedance26Video && !isSeedance26Flash && (cliSet.targetResolution || targetResolutionFromPrompt) && ![720, 1080, 2160].includes(options.targetResolution)) {
+    fatalCliError('Seedance 2.6 supports 720p, 1080p, and 2160p (4K).', { code: 'INVALID_ARGUMENT' });
   }
   const isHappyHorseVideo = isHappyHorseModel(options.model);
   const isWan3Video = isWan3ModelLocal(options.model);
@@ -8585,8 +8769,8 @@ if (options.video) {
       details: { seedanceTaskType: options.seedanceTaskType }
     });
   }
-  if (options.seedanceTaskType && !isSeedance25Video) {
-    fatalCliError('--seedance-task-type is supported only by Seedance 2.5.', {
+  if (options.seedanceTaskType && !isSeedance25Or26Video) {
+    fatalCliError('--seedance-task-type is supported only by Seedance 2.5 and Seedance 2.6.', {
       code: 'INVALID_ARGUMENT',
       details: { model: options.model, seedanceTaskType: options.seedanceTaskType }
     });
@@ -8696,7 +8880,7 @@ if (options.video) {
       code: 'INVALID_ARGUMENT'
     });
   }
-  if (isSeedance25Video && !options.seedanceTaskType) {
+  if (isSeedance25Or26Video && !options.seedanceTaskType) {
     if (options.videoWorkflow === 'v2v') {
       options.seedanceTaskType = 'edit';
     } else if (
@@ -8717,7 +8901,7 @@ if (options.video) {
     (options.refImageEnd || (options.refImage && !seedance25TypedIa2vImage))
   ) {
     fatalCliError(
-      'Seedance 2.5 reference/edit/extend uses loose media only. Use -c/--context for images; omit --ref/--ref-end frame anchors.',
+      `${seedanceGenerationLabel} reference/edit/extend uses loose media only. Use -c/--context for images; omit --ref/--ref-end frame anchors.`,
       {
         code: 'INVALID_ARGUMENT',
         details: { seedanceTaskType: options.seedanceTaskType }
@@ -8728,7 +8912,7 @@ if (options.video) {
     (options.seedanceTaskType === 'edit' || options.seedanceTaskType === 'extend') &&
     !options.refVideo && options.refVideos.length === 0
   ) {
-    fatalCliError(`Seedance 2.5 ${options.seedanceTaskType} requires --ref-video.`, {
+    fatalCliError(`${seedanceGenerationLabel} ${options.seedanceTaskType} requires --ref-video.`, {
       code: 'INVALID_ARGUMENT',
       details: { seedanceTaskType: options.seedanceTaskType }
     });
@@ -8739,14 +8923,14 @@ if (options.video) {
     !options.refAudio && options.refAudios.length === 0 &&
     !options.refVideo && options.refVideos.length === 0
   ) {
-    fatalCliError(`Seedance 2.5 ${options.seedanceTaskType} requires at least one loose reference.`, {
+    fatalCliError(`${seedanceGenerationLabel} ${options.seedanceTaskType} requires at least one loose reference.`, {
       code: 'INVALID_ARGUMENT',
       details: { seedanceTaskType: options.seedanceTaskType }
     });
   }
   if (options.seedanceTaskType === 'edit' && !cliSet.duration) {
     fatalCliError(
-      'Seedance 2.5 edit requires --duration set to @Video1\'s source duration.',
+      `${seedanceGenerationLabel} edit requires --duration set to @Video1's source duration.`,
       {
         code: 'INVALID_ARGUMENT',
         details: { seedanceTaskType: options.seedanceTaskType }
@@ -8757,8 +8941,13 @@ if (options.video) {
     (options.seedanceTaskType === 'edit' || options.seedanceTaskType === 'extend') &&
     (cliSet.width || cliSet.height)
   ) {
+    const allowedResText = isSeedance26Flash
+      ? '720 or 1080'
+      : isSeedance26Video
+        ? '720, 1080 or 2160'
+        : '480, 720, 1080 or 2160';
     fatalCliError(
-      `Seedance 2.5 ${options.seedanceTaskType} inherits @Video1's aspect ratio; use --target-resolution 480, 720, 1080 or 2160 instead of --width/--height.`,
+      `${seedanceGenerationLabel} ${options.seedanceTaskType} inherits @Video1's aspect ratio; use --target-resolution ${allowedResText} instead of --width/--height.`,
       {
         code: 'INVALID_ARGUMENT',
         details: { seedanceTaskType: options.seedanceTaskType }
@@ -8805,12 +8994,12 @@ if (options.video) {
       details: { targetResolution: options.targetResolution }
     });
   }
-  const seedanceWorkflows = isSeedance25Video
+  const seedanceWorkflows = isSeedance25Or26Video
     ? ['t2v', 'ia2v', 'a2v', 'v2v']
     : ['t2v', 'ia2v', 'v2v'];
   if (isSeedanceVideo && !seedanceWorkflows.includes(options.videoWorkflow)) {
-    fatalCliError(isSeedance25Video
-      ? 'Seedance 2.5 supports only t2v, ia2v, a2v, or v2v workflows.'
+    fatalCliError(isSeedance25Or26Video
+      ? `${seedanceGenerationLabel} supports only t2v, ia2v, a2v, or v2v workflows.`
       : 'Seedance 2.0 models support only t2v, ia2v, or v2v workflows.', {
       code: 'INVALID_ARGUMENT',
       details: { workflow: options.videoWorkflow, model: options.model }
@@ -9280,7 +9469,7 @@ if (options.video) {
   if (options.videoStart !== null && !options.refVideo) {
     fatalCliError('--video-start requires --ref-video.', { code: 'INVALID_ARGUMENT' });
   }
-  if (isSeedanceVideo && !isSeedance25Video && options.refAudio && !options.refImage && !options.refImageEnd && !options.refVideo
+  if (isSeedanceVideo && !isSeedance25Or26Video && options.refAudio && !options.refImage && !options.refImageEnd && !options.refVideo
       && (!Array.isArray(options.contextImages) || options.contextImages.length === 0)) {
     fatalCliError('Seedance 2.0 audio references require --ref, --ref-video, or -c/--context image refs.', { code: 'INVALID_ARGUMENT' });
   }
@@ -9796,7 +9985,12 @@ if (options.video) {
   // frame is measured once it is downloaded, at the render.
   const seedanceFrames = seedanceFramesAsGiven();
   if (seedanceFrames) {
-    options._seedanceFrameBand = options.seedanceDraft ? '480p' : seedanceResolutionBand(options.width, options.height);
+    let frameBand = options.seedanceDraft ? '480p' : seedanceResolutionBand(options.width, options.height);
+    if (isSeedance26ModelSelectionLocal(options.model)) {
+      if (frameBand === '480p') frameBand = '720p';
+      if (isSeedance26FlashModelSelectionLocal(options.model) && frameBand === '4k') frameBand = '1080p';
+    }
+    options._seedanceFrameBand = frameBand;
     const framePath = options.refImage || options.refImageEnd;
     if (!isHttpUrl(framePath) && existsSync(framePath)) {
       const dims = getImageDimensionsFromBuffer(readFileSync(framePath));
@@ -11479,7 +11673,7 @@ function storyboardWorkflowImageQualityFromCli() {
 }
 
 function normalizeSeedance25StoryboardPlanDimensions(plan, targetResolution) {
-  if (!plan?.video || !isSeedance25ModelSelectionLocal(plan.video.model)) return plan;
+  if (!plan?.video || !isSeedance25Or26ModelSelectionLocal(plan.video.model)) return plan;
   const videoStep = plan.input?.steps?.find((step) => step?.toolName === 'generate_video');
   const ratioParts = String(plan.storyboardProject?.targetVideoAspectRatio || '')
     .split(':')
@@ -13395,12 +13589,14 @@ async function trimSeedanceV2VSourceVideo(request) {
   };
 }
 
-// Seedance 2.5 and 2.5 Uncensored accept 30 s of reference video and audio; the 2.0 family accepts 15 s.
+// Seedance 2.5 and 2.6 accept 30 s of reference video and audio; the 2.0 family accepts 15 s.
 function seedanceReferenceVideoMaxSeconds() {
+  if (isSeedance26ModelSelectionLocal(options.model)) return 30;
   return getSeedanceV2VReferenceMaxDurationSeconds(options.model);
 }
 
 function seedanceReferenceAudioMaxSeconds() {
+  if (isSeedance26ModelSelectionLocal(options.model)) return 30;
   return Math.floor(getSeedanceReferenceAudioMaxDurationSeconds(options.model));
 }
 
@@ -16453,7 +16649,7 @@ function videoWorkflowHasFrameAnchors() {
 // (seedanceFrameCanvas). A size asked for in pixels, or an explicit
 // --auto-resize-assets choice, keeps the wrapper's frame fit.
 function seedanceFramesAsGiven() {
-  return isSeedance25ModelSelectionLocal(options.model)
+  return isSeedance25Or26ModelSelectionLocal(options.model)
     && options.seedanceFinalize === null
     && !options.seedanceTaskType
     && Boolean(options.refImage || options.refImageEnd)

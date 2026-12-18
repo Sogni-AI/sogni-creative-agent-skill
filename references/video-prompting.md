@@ -1074,12 +1074,15 @@ FINAL ASSESSMENT: silently verify the exact field order, required alignment line
 
 Applies to Seedance 2.0 (`seedance2`, `seedance2-ia2v`, `seedance2-v2v`), Mini
 and Fast (`seedance2-mini`, `seedance2-fast`), Seedance 2.5 (`seedance2-5`,
-`seedance2-5-ia2v`, `seedance2-5-v2v`), and the uncensored variants
-(`seedance2-5-uncensored`, `seedance2-mini-uncensored`). They all read the same
-director-style grammar. Seedance 2.5 widens only the limits: 4-30 s clips and
-30 image / 10 video / 10 audio references (50 in all), against 4-15 s and
-9 / 3 / 3 (12 in all) for the 2.0 family, and it also accepts audio as the only
-reference. Direct mode sends your prompt to the model as written, and there is
+`seedance2-5-ia2v`, `seedance2-5-v2v`, `seedance2-5-flash`), Seedance 2.6
+(`seedance2-6`, `seedance2-6-ia2v`, `seedance2-6-v2v`, `seedance2-6-flash`),
+and the uncensored variants (`seedance2-5-uncensored`,
+`seedance2-5-flash-uncensored`, `seedance2-6-uncensored`,
+`seedance2-6-flash-uncensored`, `seedance2-mini-uncensored`). They all read the same
+director-style grammar. Seedance 2.5 and Seedance 2.6 widen only the limits: 4-30 s clips and
+30 image / 10 video / 10 audio references (50 in all; Flash variants cap at 10 / 5 / 5, 20 total), against 4-15 s and
+9 / 3 / 3 (12 in all) for the 2.0 family, and they also accept audio as the only
+reference. Seedance 2.6 defaults to 720p and supports 720p/1080p/4K (no 480p), while Seedance 2.6 Flash supports 720p/1080p (no 480p or 4K). Direct mode sends your prompt to the model as written, and there is
 no negative-prompt field. The rules Sogni's own prompt writer uses close this
 section; `sogni-agent prompt-guide seedance2-5 --mode <mode>` prints the one for
 your mode. What follows adds the CLI side and what the rules leave out.

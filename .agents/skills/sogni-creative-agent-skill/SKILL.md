@@ -33,6 +33,8 @@ Use `-m seedance2-5-flash` for Seedance 2.5 Flash with provider moderation.
 
 For an explicit Seedance 2.5 Flash Uncensored selection, use `-m seedance2-5-flash-uncensored`. Flash accepts 4–30 seconds at 480p or 720p and uses the shared likeness agreement.
 
+For Seedance 2.6, use `-m seedance2-6` (or `-m seedance2-6-uncensored` when the user asks for Uncensored) for 4–30 seconds at 24 fps in 720p (default), 1080p, or 4K (no 480p), MP4/MOV, last-frame export, and up to 30 images / 10 videos / 10 audios (50 total). Use `-m seedance2-6-flash` (or `-m seedance2-6-flash-uncensored` when explicitly requested) for 4–30 seconds at 24 fps in 720p (default) or 1080p (no 480p or 4K), MP4/MOV, last-frame export, and up to 10 images / 5 videos / 5 audios (20 total). Uncensored variants use the shared likeness agreement.
+
 ## Set up the CLI
 
 This skill runs the local CLI. For local versus hosted MCP setup and hosted

@@ -19,7 +19,7 @@ model-selection questions. Seedance 2.5 supports 1080p with
 `--video -m seedance2-5 --target-resolution 1080`, 4–30s clips, MOV export,
 and optional last-frame images. Seedance 2.5 Uncensored (`-m seedance2-5-uncensored`)
 has the same limits. Seedance 2.5 Flash (`-m seedance2-5-flash`) uses provider moderation.
-Seedance 2.5 Flash Uncensored (`-m seedance2-5-flash-uncensored`) supports 4–30 seconds at 480p or 720p, and Seedance 2.0 Mini Uncensored
+Seedance 2.5 Flash Uncensored (`-m seedance2-5-flash-uncensored`) supports 4–30 seconds at 480p or 720p, Seedance 2.6 (`-m seedance2-6`) and Seedance 2.6 Uncensored (`-m seedance2-6-uncensored`) support 4–30 seconds at 24 fps in 720p (default), 1080p, or 4K (no 480p) with MP4/MOV, last-frame export, and up to 30 images / 10 videos / 10 audios (50 total), Seedance 2.6 Flash (`-m seedance2-6-flash`) and Seedance 2.6 Flash Uncensored (`-m seedance2-6-flash-uncensored`) support 4–30 seconds at 24 fps in 720p (default) or 1080p (no 480p or 4K) with up to 10 images / 5 videos / 5 audios (20 total), and Seedance 2.0 Mini Uncensored
 (`-m seedance2-mini-uncensored`) has Seedance 2.0 Mini's; use them only when
 asked, and on error 4103 tell the user to accept their shared one-time likeness
 and consent agreement in the Sogni app (never retry). Other recent additions include FastH3

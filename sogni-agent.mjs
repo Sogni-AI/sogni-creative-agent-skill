@@ -6381,9 +6381,9 @@ Image Options:
   --distance <key>      close-up|medium|wide
   --angle-strength <n>  LoRA strength for multiple_angles (default: 0.9)
   --angle-description <text>  Optional subject description
-  --output-format <f>   Images: png|jpg|webp|gif (GIF: GPT Image 2.6); video: mp4|mov (MOV: Seedance 2.5, HappyWan)
+  --output-format <f>   Images: png|jpg|webp|gif (GIF: GPT Image 2.6); video: mp4|mov (MOV: Seedance 2.5/2.6, HappyWan)
   --no-prompt-metadata  Omit prompt/settings metadata from worker image outputs
-  --return-last-frame   Export the final video frame as an image (Seedance 2.5, HappyWan)
+  --return-last-frame   Export the final video frame as an image (Seedance 2.5/2.6, HappyWan)
   --image-complexity <q> GPT Image 2.6: low|medium|high planning effort
   --image-frame-count <n> GIF: 2-16 frames (default 9), use --output-format gif
   --image-frame-duration-ms <n> GIF: 20-2000 ms per frame (default 200)
@@ -6487,7 +6487,7 @@ Video Options:
   --video, -v           Generate video instead of image
   --workflow <type>     Video workflow: t2v|i2v|r2v|s2v|ia2v|a2v|v2v|animate-move|animate-replace
                         Seedance also takes the prompt guide's frame modes: i2v (--ref), l2v (--ref-end), flf (both)
-  --seedance-task-type <type> Seedance 2.5 loose-reference operation: reference|edit|extend
+  --seedance-task-type <type> Seedance 2.5/2.6 loose-reference operation: reference|edit|extend
   --reference-task-type <type> HappyWan loose-reference operation: reference|edit|extend (edit/extend require --ref-video)
   --seedance-draft      Seedance 2.5: render a 480p draft that --seedance-finalize can render at 1080p or 4K
   --seedance-finalize <draft-job-id> Seedance 2.5: render that draft at 1080p by default; --target-resolution 2160 selects 4K.
@@ -7341,7 +7341,7 @@ if (options.outputFormat) {
     }
   } else if (options.video || options.upscaleVideo || options.segmentVideo) {
     if (!['mp4', ...(options.video && (isSeedance25Or26ModelSelectionLocal(options.model) || isHappywanModelSelectionLocal(options.model)) ? ['mov'] : [])].includes(options.outputFormat)) {
-      fatalCliError('Video output format must be "mp4" (Seedance 2.5 and HappyWan also support "mov").', {
+      fatalCliError('Video output format must be "mp4" (Seedance 2.5, Seedance 2.6 and HappyWan also support "mov").', {
         code: 'INVALID_ARGUMENT',
         details: { outputFormat: options.outputFormat }
       });
@@ -7355,7 +7355,7 @@ if (options.outputFormat) {
 }
 
 if (options.returnLastFrame && (!options.video || (!isSeedance25Or26ModelSelectionLocal(options.model) && !isHappywanModelSelectionLocal(options.model)))) {
-  fatalCliError('--return-last-frame requires Seedance 2.5 or HappyWan video.', { code: 'INVALID_ARGUMENT' });
+  fatalCliError('--return-last-frame requires Seedance 2.5, Seedance 2.6 or HappyWan video.', { code: 'INVALID_ARGUMENT' });
 }
 
 if (!options.video && !options.music && options.imageBackground !== null && isMingImageModel(options.model)) {
@@ -8670,7 +8670,7 @@ if (options.video) {
     });
   }
   if (options.seedanceTaskType && !isSeedance25Or26Video) {
-    fatalCliError('--seedance-task-type is supported only by Seedance 2.5.', {
+    fatalCliError('--seedance-task-type is supported only by Seedance 2.5 and 2.6.', {
       code: 'INVALID_ARGUMENT',
       details: { model: options.model, seedanceTaskType: options.seedanceTaskType }
     });

@@ -300,7 +300,7 @@ localhost and private-network URLs are rejected before forwarding. Seedance 2.0
 audio references must be paired with an image or video reference; Seedance 2.5
 `reference` accepts audio by itself.
 
-For direct Seedance 2.5 loose-reference operations, use
+For direct Seedance 2.5 or 2.6 loose-reference operations, use
 `--seedance-task-type reference|edit|extend`. Edit and extend require
 `--ref-video`, reject `--ref`/`--ref-end` frame anchors, and inherit the source
 video's aspect ratio. Edit requires `--duration` equal to the source duration;

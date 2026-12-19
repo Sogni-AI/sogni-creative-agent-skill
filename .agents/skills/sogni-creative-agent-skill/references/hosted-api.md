@@ -266,8 +266,9 @@ private media that must not leave the local machine.**
 
 ## Seedance reference modes (mutually exclusive)
 
-When `--video -m seedance2`, `-m seedance2-mini`, `-m seedance2-fast`, or
-`-m seedance2-5` is selected, pick one mode per video request:
+When `--video -m seedance2`, `-m seedance2-mini`, `-m seedance2-fast`,
+`-m seedance2-5`, or `-m seedance2-6` is selected, pick one mode per video
+request:
 
 - **Dedicated frame mode — `--ref` and/or `--ref-end`.** First-class
   first-frame / last-frame anchoring; the Seedance worker pins them as
@@ -280,8 +281,9 @@ When `--video -m seedance2`, `-m seedance2-mini`, `-m seedance2-fast`, or
   storage automatically, so you do **not** need `--api-chat` / `--durable-chat`
   just to attach a local loose-reference image. The 2.0 family supports up to
   9 image refs, 3 video refs, 3 audio refs, and 12 total reference assets per
-  request; `seedance2-5` raises the caps to 30 image / 10 video / 10 audio /
-  50 total (canonical per-model caps come from `SEEDANCE_REFERENCE_LIMITS` /
+  request; `seedance2-5` and `seedance2-6` raise the caps to
+  30 image / 10 video / 10 audio / 50 total, and their Flash editions to
+  10 / 5 / 5 / 20 (canonical per-model caps come from `SEEDANCE_REFERENCE_LIMITS` /
   `validateSeedanceReferenceCounts()` in
   `@sogni-ai/sogni-intelligence-client/tools`).
 
@@ -298,7 +300,7 @@ several local audio or video files in one request). Seedance accepts public
 HTTPS image, video, and audio references that pass the CLI URL safety checks;
 localhost and private-network URLs are rejected before forwarding. Seedance 2.0
 audio references must be paired with an image or video reference; Seedance 2.5
-`reference` accepts audio by itself.
+and 2.6 `reference` accept audio by itself.
 
 For direct Seedance 2.5 or 2.6 loose-reference operations, use
 `--seedance-task-type reference|edit|extend`. Edit and extend require

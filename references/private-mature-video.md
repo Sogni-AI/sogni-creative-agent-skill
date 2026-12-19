@@ -27,6 +27,8 @@ Other models:
 - [Seedance 2.5 Uncensored](#seedance-25-uncensored)
   (`seedance-2-5-uncensored`) when the creator asks for it or for film-quality
   explicit scenes; it bills Premium Spark.
+- Seedance 2.6 Uncensored and 2.6 Flash Uncensored (below) only when the
+  creator names them.
 - **HappyWan Uncensored** (`happywan-uncensored`) and **HappyWan Prime
   Uncensored** (`happywan-prime-uncensored`) when the creator asks for HappyWan
   or needs 2–45 s duration, 21:9, edit/extend, or up to 70 multimodal references

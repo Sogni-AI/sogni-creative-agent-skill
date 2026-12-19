@@ -196,7 +196,7 @@ sogni-agent --music --lyrics $'[Verse]\nRise with the morning light\n[Chorus]\nW
 # Seedance 2.0 4K (4-15s vendor video with native audio)
 sogni-agent --video -m seedance2 --target-resolution 2160 --duration 8 "<Seedance prompt with time-coded beats>"
 
-# Seedance 2.5 loose-reference operations: fixed 24fps, 480p/720p/1080p/4K; edit inherits source ratio/duration, extend source ratio and requested continuation duration. Same for -m seedance2-5-uncensored; -m seedance2-mini-uncensored follows seedance2-mini.
+# Seedance 2.5/2.6 loose-reference operations: fixed 24fps, 480p/720p/1080p/4K (2.6 720p/1080p/4K, 2.6 Flash 720p/1080p); edit inherits source ratio/duration, extend source ratio and requested continuation duration. Same for -m seedance2-6 and the 2.5/2.6 -uncensored selectors; -m seedance2-mini-uncensored follows seedance2-mini.
 sogni-agent --video -m seedance2-5 --target-resolution 1080 --seedance-task-type reference --ref-audio voice.m4a "<one job for @Audio1, then the Seedance prompt>"
 sogni-agent --video -m seedance2-5-v2v --seedance-task-type edit --ref-video source.mp4 --duration 8 --target-resolution 720 "Edit @Video1. Replace <what changes>. Keep the subject, camera path, and timing."
 sogni-agent --video -m seedance2-5-v2v --seedance-task-type extend --ref-video source.mp4 --duration 8 --target-resolution 720 "Extend @Video1. <the new footage after its ending, in time-coded beats>"

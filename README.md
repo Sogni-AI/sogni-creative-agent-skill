@@ -842,6 +842,10 @@ Prefer `-Q fast|hq|pro` for images and automatic workflow routing for video. Pas
 | Seedance 2.5 Flash with provider moderation at 480p or 720p | `seedance2-5-flash` |
 | Seedance 2.5 Flash Uncensored, when explicitly selected for 480p or 720p | `seedance2-5-flash-uncensored` |
 | Seedance 2.5 Uncensored, only when the user asks for it ("Seedance Uncensored", "Seedance Spicy") | `seedance2-5-uncensored` |
+| Seedance 2.6 single clip up to 30s (720p/1080p/4K, no 480p, MP4/MOV and last-frame export) | `seedance2-6` (`seedance2-6-ia2v` / `seedance2-6-v2v` for image+audio and v2v/editing) |
+| Seedance 2.6 Uncensored, only when the user asks for it (720p/1080p/4K, no 480p, shared likeness agreement) | `seedance2-6-uncensored` |
+| Seedance 2.6 Flash at 720p or 1080p (no 480p or 4K, up to 10 img / 5 vid / 5 aud, 20 total) | `seedance2-6-flash` |
+| Seedance 2.6 Flash Uncensored, when explicitly selected for 720p or 1080p (shared likeness agreement) | `seedance2-6-flash-uncensored` |
 | Seedance 2.0 Mini Uncensored, only when the user asks for it ("Seedance Mini Uncensored", "Uncensored Seedance Mini") | `seedance2-mini-uncensored` |
 | Wan 3 unified text, frame, reference, audio, or video generation | `wan3` / `wan3.0-video` |
 | Wan 3.0 Enhanced text, frame, reference, audio, or video generation | `wan3-enhanced` / `wan3.0-spicy-video` |
@@ -857,7 +861,7 @@ For Pixal3D mesh budgets, BiRefNet cutouts/mattes, Music 3 section tags, and all
 
 Music generation uses `--music` and outputs `mp3` by default. `--audio` remains the video-reference alias for `--ref-audio`; use `--music` or `--generate-music` for direct audio-only generation.
 
-Seedance 2.5 loose-reference operations use an explicit task contract. `reference` accepts any loose image/video/audio set (including audio-only); `edit` and `extend` require `@Video1` through `--ref-video` and reject first/last-frame anchors. Edit inherits the source aspect ratio and requires its source duration, while extend inherits the ratio and uses the requested continuation duration:
+Seedance 2.5 and 2.6 loose-reference operations use an explicit task contract. `reference` accepts any loose image/video/audio set (including audio-only); `edit` and `extend` require `@Video1` through `--ref-video` and reject first/last-frame anchors. Edit inherits the source aspect ratio and requires its source duration, while extend inherits the ratio and uses the requested continuation duration:
 
 ```bash
 sogni-agent --video -m seedance2-5 --seedance-task-type reference --ref-audio voice.m4a "Use @Audio1 as the singer's voice. <the new performance, in time-coded beats>"

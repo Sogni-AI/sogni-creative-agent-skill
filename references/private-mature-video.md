@@ -27,6 +27,8 @@ Other models:
 - [Seedance 2.5 Uncensored](#seedance-25-uncensored)
   (`seedance-2-5-uncensored`) when the creator asks for it or for film-quality
   explicit scenes; it bills Premium Spark.
+- Seedance 2.6 Uncensored and 2.6 Flash Uncensored (below) only when the
+  creator names them.
 - **HappyWan Uncensored** (`happywan-uncensored`) and **HappyWan Prime
   Uncensored** (`happywan-prime-uncensored`) when the creator asks for HappyWan
   or needs 2–45 s duration, 21:9, edit/extend, or up to 70 multimodal references
@@ -39,6 +41,8 @@ Other models:
   fails.
 
 Seedance 2.5 Flash Uncensored uses `seedance2-5-flash-uncensored` (SDK ID `seedance-2-5-flash-uncensored`). Select it explicitly for 4–30 seconds at 480p or 720p. It uses the shared likeness agreement; the live estimate shows its price.
+
+Seedance 2.6 Uncensored (`seedance2-6-uncensored`, SDK ID `seedance-2-6-uncensored`) supports 4–30 seconds at 24 fps in 720p (default), 1080p, or 4K (no 480p) with MP4/MOV, last-frame export, and up to 30 images / 10 videos / 10 audios (50 total). Seedance 2.6 Flash Uncensored (`seedance2-6-flash-uncensored`, SDK ID `seedance-2-6-flash-uncensored`) supports 4–30 seconds at 24 fps in 720p (default) or 1080p (no 480p or 4K) with up to 10 images / 5 videos / 5 audios (20 total). Both use the shared likeness agreement and are selected only when explicitly requested.
 
 ## MiniMax H3 Prism
 

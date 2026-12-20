@@ -3,7 +3,7 @@ name: sogni-creative-agent-skill
 description: "Generate and edit images, create Pixal3D 3D models, remove backgrounds with BiRefNet, synthesize Qwen3-TTS speech, upscale images, create video and music, animate image folders into seamless reels, and manage reusable personas with Sogni AI. Use when a Hermes user asks to draw, render, upscale, edit or restyle an image, animate an image, make a video, create music or lyrics, build a media workflow, build a playable world, apply a saved identity, or refine an earlier Sogni result."
 license: MIT
 metadata:
-  version: "3.80.1"
+  version: "3.81.0"
   author: Sogni AI
   hermes:
     category: creative
@@ -32,6 +32,8 @@ have identical flags and output; the Hermes launcher adds host attribution.
 Use `-m seedance2-5-flash` for Seedance 2.5 Flash with provider moderation.
 
 For an explicit Seedance 2.5 Flash Uncensored selection, use `-m seedance2-5-flash-uncensored`. Flash accepts 4–30 seconds at 480p or 720p and uses the shared likeness agreement.
+
+For Seedance 2.6, use `-m seedance2-6` (or `-m seedance2-6-uncensored` when the user asks for Uncensored) for 4–30 seconds at 24 fps in 720p (default), 1080p, or 4K (no 480p), MP4/MOV, last-frame export, and up to 30 images / 10 videos / 10 audios (50 total). Use `-m seedance2-6-flash` (or `-m seedance2-6-flash-uncensored` when explicitly requested) for 4–30 seconds at 24 fps in 720p (default) or 1080p (no 480p or 4K), MP4/MOV, last-frame export, and up to 10 images / 5 videos / 5 audios (20 total). Uncensored variants use the shared likeness agreement.
 
 ## Set up the CLI
 

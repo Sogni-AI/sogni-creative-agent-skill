@@ -2,7 +2,7 @@
 name: sogni-creative-agent-skill
 description: "CLI and agent skill for personal LoRAs, image, video, and music generation using Sogni AI's decentralized GPU network. Supports Pixal3D single- and multi-view image-to-GLB, BiRefNet background removal, Qwen3-TTS speech/voice cloning/design, MiniMax Music 3, SAM 3 object selection, promptless RTX VSR image upscaling through 16K, promptless FlashVSR and RelayVSR video upscaling up to 2160p, one-click image-folder loop reels, personas (people with saved photos and voices), persistent memories, custom personality, style transfer, angle synthesis, MiniMax H3/H3 Balanced/LightX2V Turbo/FastH3 Turbo (including audio-to-video from an uploaded track)/Seedance/LTX/WAN video, music/lyrics, hosted chat, durable workflows, replay records, and multi-step creative workflows. Ask the agent to \"draw\", \"generate\", \"create an image\", \"upscale an image\", \"upscale a video\", \"make a video/animate\", \"turn this image folder into a loop\", \"make music\", \"build a playable world\", \"apply a style\", or \"generate me as a superhero\"."
 metadata:
-  version: "3.80.1"
+  version: "3.81.0"
   homepage: https://sogni.ai
   openclaw:
     emoji: "🎨"
@@ -196,7 +196,7 @@ sogni-agent --music --lyrics $'[Verse]\nRise with the morning light\n[Chorus]\nW
 # Seedance 2.0 4K (4-15s vendor video with native audio)
 sogni-agent --video -m seedance2 --target-resolution 2160 --duration 8 "<Seedance prompt with time-coded beats>"
 
-# Seedance 2.5 loose-reference operations: fixed 24fps, 480p/720p/1080p/4K; edit inherits source ratio/duration, extend source ratio and requested continuation duration. Same for -m seedance2-5-uncensored; -m seedance2-mini-uncensored follows seedance2-mini.
+# Seedance 2.5/2.6 loose-reference operations: fixed 24fps, 480p/720p/1080p/4K (2.6 720p/1080p/4K, 2.6 Flash 720p/1080p); edit inherits source ratio/duration, extend source ratio and requested continuation duration. Same for -m seedance2-6 and the 2.5/2.6 -uncensored selectors; -m seedance2-mini-uncensored follows seedance2-mini.
 sogni-agent --video -m seedance2-5 --target-resolution 1080 --seedance-task-type reference --ref-audio voice.m4a "<one job for @Audio1, then the Seedance prompt>"
 sogni-agent --video -m seedance2-5-v2v --seedance-task-type edit --ref-video source.mp4 --duration 8 --target-resolution 720 "Edit @Video1. Replace <what changes>. Keep the subject, camera path, and timing."
 sogni-agent --video -m seedance2-5-v2v --seedance-task-type extend --ref-video source.mp4 --duration 8 --target-resolution 720 "Extend @Video1. <the new footage after its ending, in time-coded beats>"
@@ -272,7 +272,7 @@ sogni-agent doctor --json
 | `--video`, `--music` | Generate video / music instead of image | - |
 | `--workflow <t>` | Force `t2v\|i2v\|r2v\|s2v\|ia2v\|a2v\|v2v\|animate-move\|animate-replace`. Seedance also takes the prompt guide's frame modes: `i2v` (`--ref`), `l2v` (`--ref-end`), `flf` (both) | inferred |
 | `--ref`, `-c`, `--ref-end`, `--ref-audio`, `--ref-video`, `--mask` | Frame / loose image / audio / video / mask references; audio/video repeat for H3 r2v; `--keyframe <image>@<sec>` pins an H3 keyframe (repeat, up to 8) | - |
-| `--seedance-task-type reference\|edit\|extend`; `--seedance-draft`, `--seedance-finalize <jobId>` | Seedance 2.5 loose-reference operation (v2v defaults to edit). Drafts require user consent after explaining their added cost; finalize an unchanged kept draft at 1080p by default or 4K with `--target-resolution 2160`, before `seedanceDraftExpiresAt`. See `references/models.md` § Seedance 2.5 | - |
+| `--seedance-task-type reference\|edit\|extend`; `--seedance-draft`, `--seedance-finalize <jobId>` | Seedance 2.5/2.6 loose-reference operation (v2v defaults to edit). 2.5-only drafts require user consent after explaining their added cost; finalize an unchanged kept draft at 1080p by default or 4K with `--target-resolution 2160`, before `seedanceDraftExpiresAt`. See `references/models.md` § Seedance 2.5 | - |
 | `--reference-task-type reference\|edit\|extend` | HappyWan / HappyWan Prime loose-reference operation (`edit` requires `--ref-video`; `extend` accepts `--ref-video` only — no reference images or audio) | inferred |
 | `--video-ratio`, `--wan3-ratio`, `--smart-duration` | Ratio (`adaptive` or fixed; HappyWan adds `21:9`) and Wan 3 smart 2–30s duration | adaptive / fixed |
 | `--reference-file-url`, `--reference-link-url` | One public Wan 3 document or webpage context URL (mutually exclusive) | - |
@@ -392,6 +392,8 @@ When the person wants an interactive or explorable world, a game-like or choose-
 Use `-m seedance2-5-flash` for Seedance 2.5 Flash with provider moderation.
 
 For an explicit Seedance 2.5 Flash Uncensored selection, use `-m seedance2-5-flash-uncensored`. Flash accepts 4–30 seconds at 480p or 720p and uses the shared likeness agreement.
+
+For Seedance 2.6, use `-m seedance2-6` (or `-m seedance2-6-uncensored` when the user asks for Uncensored) for 4–30 seconds at 24 fps in 720p (default), 1080p, or 4K (no 480p), MP4/MOV, last-frame export, and up to 30 images / 10 videos / 10 audios (50 total). Use `-m seedance2-6-flash` (or `-m seedance2-6-flash-uncensored` when explicitly requested) for 4–30 seconds at 24 fps in 720p (default) or 1080p (no 480p or 4K), MP4/MOV, last-frame export, and up to 10 images / 5 videos / 5 audios (20 total). Uncensored variants use the shared likeness agreement.
 
 Prefer `-Q` presets and automatic workflow routing. When a specific model is needed (GPT Image 2 text rendering, Seedance /  Wan 3 / Wan 3.0 Enhanced / MiniMax H3 native audio and dialogue, WAN 2.2 lip-sync, LTX dialogue), **read [`references/models.md`](./references/models.md)** for the catalog, recommended selectors, and sizing/divisibility rules. Seedance 2.5 Uncensored (`-m seedance2-5-uncensored`, also "Seedance Uncensored" or "Seedance Spicy") has every Seedance 2.5 mode and limit; use it only when the user asks for it. Seedream 5.0 Pro Uncensored (`-m seedream-5-0-pro-uncensored`, also "Seedream 5 Pro Uncensored" or "Seedream Uncensored") generates images and edits from 1-10 `-c` references; use it only when the user asks for it. Seedream 5.5 Uncensored (`-m seedream-5-5-uncensored`, also "Seedream 5.5" or "Seedream 5.5 Spicy") does the same up to 8,294,400 pixels; use it only when the user names Seedream 5.5, because "Seedream Uncensored" stays on 5.0 Pro. The Uncensored models share one likeness agreement. Seedream uses filtered 5.5 (`seedream-5-5`). Seedream 5.0 Pro uses `seedream-5-0-pro`. Both accept up to ten reference images with the content filter on and require Premium Spark. Only Uncensored models require the likeness agreement. On error 4103, show the returned `consentUrl` as a clickable link and include `consentInstructions`, with the account to use and how to return to the original request after manual acceptance. Never accept for the user or retry while acceptance is pending.
 

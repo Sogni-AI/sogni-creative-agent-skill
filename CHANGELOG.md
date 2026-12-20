@@ -1,3 +1,9 @@
+## [3.81.0] - 2026-12-19
+
+- Select `seedance2-6` for Seedance 2.6 or `seedance2-6-uncensored` for Seedance 2.6 Uncensored to make 4–30 second videos at 720p, 1080p or 4K with native audio, and to edit or extend an existing video with `--seedance-task-type edit` or `extend`.
+- Both 2.6 models accept up to 30 images, 10 videos and 10 audio tracks as references (50 total), and support `--output-format mov` and `--return-last-frame`. Seedance 2.6 Uncensored uses the same likeness agreement as the other Seedance Uncensored models.
+- Use Sogni SDK 5.111.0 and intelligence-client 4.49.0.
+
 ## [3.80.1] - 2026-12-16
 
 - Updated Krea 2 Edit guidance across skill docs, prompt guides, and CLI help to present Krea 2 Identity Edit v1.2 (`krea2_identity_edit_v1_2` and `dark_beast_krea2_identity_edit_v1_2`, 10 steps, `refBoost=4`) as an active sibling model alongside V2 — noting where v1.2 can still outperform V2 (directional relighting, tighter framing retention, and Dark Beast object-in-hand or removal edits).

@@ -2016,7 +2016,7 @@ test('invalid image output format returns a validation error', () => {
 });
 
 test('invalid video output format returns a validation error', () => {
-  expectCliError(['--video', '--output-format', 'jpg', 'a cat'], 'Video output format must be "mp4" (Seedance 2.5 and HappyWan also support "mov").');
+  expectCliError(['--video', '--output-format', 'jpg', 'a cat'], 'Video output format must be "mp4" (Seedance 2.5, Seedance 2.6 and HappyWan also support "mov").');
 });
 
 test('help advertises a 30 minute default video timeout', () => {
@@ -4310,6 +4310,18 @@ test('seedance 2.5 rejects provider-auto task classification', () => {
       'Transform the source clip.'
     ],
     '--seedance-task-type must be one of: reference, edit, extend'
+  );
+});
+
+test('--seedance-task-type outside Seedance 2.5 and 2.6 names both supported versions', () => {
+  expectCliError(
+    [
+      '--video', '-m', 'seedance2',
+      '--seedance-task-type', 'edit',
+      '--ref-video', 'https://example.com/source.mp4',
+      'Transform the source clip.'
+    ],
+    '--seedance-task-type is supported only by Seedance 2.5 and 2.6.'
   );
 });
 
@@ -11259,7 +11271,7 @@ test('json error: a Seedance content refusal keeps the socket message and its co
 });
 
 test('Seedance export flags reject other video models', () => {
-  expectCliError(['--video', '-m', 'seedance2', '--return-last-frame', 'A quiet bookshop.'], '--return-last-frame requires Seedance 2.5');
+  expectCliError(['--video', '-m', 'seedance2', '--return-last-frame', 'A quiet bookshop.'], '--return-last-frame requires Seedance 2.5, Seedance 2.6 or HappyWan video.');
   expectCliError(['--video', '-m', 'seedance2', '--output-format', 'mov', 'A quiet bookshop.'], 'Video output format must be');
 });
 

@@ -64,11 +64,14 @@ function docFlags(text) {
 
 test('every CLI flag mentioned in the docs exists in the parser', () => {
   const known = parserFlags();
+  const studioFlags = docFlags(read('references/microdrama-studio.py').split('\n')
+    .filter((line) => line.includes('.add_argument(')).join('\n'));
   assert.ok(known.has('--video') && known.has('--json'), 'parser flag extraction sanity check');
   const problems = [];
   for (const docFile of DOC_FILES) {
     for (const flag of docFlags(read(docFile))) {
       if (NON_SOGNI_FLAG_ALLOWLIST.has(flag)) continue;
+      if (/^references\/microdrama(?:-handoff)?\.md$/.test(docFile) && studioFlags.has(flag)) continue;
       if (!known.has(flag)) problems.push(`${docFile}: ${flag}`);
     }
   }

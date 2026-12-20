@@ -53,9 +53,31 @@ Here is a two-shot cut of a single original. The second angle has another select
 - **Series.** Optionally add `"series": {"episode": 1, "cast": "Mira in a green jacket", "ending": "She kept the key.", "references": ["portrait.png"]}`. Reuse each returning picture in at least one shot’s opening or references. Studio carries forward only photos still in use. Names alone cannot preserve identity.
 - **Files.** Paths are relative to the sheet and must remain in its folder tree. Use original H.264/AAC MP4, PNG or JPEG, and WAV for the easiest handoff. MOV, WebM, WebP, MP3 and M4A also require readable stream timing and browser codec support. Use a small, known-good browser-compatible clip to test a new codec before packaging a batch. The archive contains every listed original, alternate, media basename, prompt and caption. Never include unapproved files. Keep archives small enough for browser memory and classic ZIP. FFprobe decodes each distinct source and checks format and duration. Its result cannot guarantee browser playback. Check media playback separately.
 
+## Optional checks before rendering
+
+For one speaking turn, put the action in `direction` and add `speech` on that shot. Studio gets the named speaker and quoted line in the prompt. Write the words once. Use the usual direction text for overlapping dialogue or multiple turns.
+
+```json
+{"frames": 48, "direction": "Mira folds the receipt. Hold on the cashier.",
+ "speech": {"speaker": "Mira", "line": "Keep the change.", "words_per_second": 2.5, "reserve": 12}}
+```
+
+Use the performer's measured `frames` instead of a rate when possible. Otherwise declare either `words_per_second` for whitespace-separated words or `characters_per_second` for letters and numbers. Rates are your estimates. Here 29 speech frames and 12 reserved for the reaction leave 7 spare. Check `speech_frames` and `speech_overruns` in the report. A negative spare count is a warning. The builder keeps the line and cut intact. Listen to the performance to decide what to change.
+
+For a reviewed video take add `"approved": [24, 72]` on that take to keep its entire trim between source frames 24 and 71 inclusive. This still packages the full original. For any take you can also pin `sha256` to the 64-digit digest recorded when reviewing the original, for example with `shasum -a 256 master.mp4`. Keep those values fixed when revising the trim. Each alternate with a declared range or digest is checked, including unselected takes. The tool never infers approval.
+
 ## Return to a cut
 
 Keep the shot sheet, its original folder tree, the last Studio export and a note of which version is newest. If the sheet is current, copy the JSON next to the original, change only the requested fields and run the checks again with a new archive name. To try a second take set `pick` to 1. Check downstream captions and music again after a timing change. The packer refuses to replace existing archives. If Studio contains newer edits, reopen that ZIP in Studio and export the revision there. The packer reads the production sheet. It cannot merge a Studio ZIP or its internal manifest back into the sheet.
+
+For a narrow change, compare the new sheet against a separate copy of the previous JSON. This example allows only the selected take of shot two to change.
+
+```sh
+python3 "$tools/microdrama-studio.py" v2.json --against v1.json --allow 2.pick -c
+python3 "$tools/microdrama-studio.py" v2.json --against v1.json --allow 2.pick -o v2.studio.zip
+```
+
+Shot numbers here start at 1. Repeat `--allow` for each requested field, such as `--allow title` or `--allow 2.direction`. Without any allowances the sheets must match. Check `changed_fields` for missing or extra edits. A field such as `2.takes` or `captions` covers its entire list. This comparison checks written values, including timing, speaker and dialogue, at the same shot positions. Use hashes to check file contents. Review insertions and deletions as new cuts. Newer Studio edits live in the exported ZIP.
 
 ## Open and verify
 

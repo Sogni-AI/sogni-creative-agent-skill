@@ -144,6 +144,7 @@ Then ask your agent to do something:
 - "Generate an image of a sunset over mountains"
 - "Edit this image to add a rainbow"
 - "Use Sogni Loop Maker on my image folder"
+- "Use Sogni Microdrama to turn my three takes into an editable Studio cut"
 - "Make a video of a cat playing piano"
 - "Generate a 30 second synthwave product-launch theme"
 - "Turn my selfie into James Bond using photobooth"
@@ -462,6 +463,19 @@ Hosts that share storage across simultaneous writers can pass `--result-download
 ---
 
 ## Usage
+
+### Sogni Microdrama
+
+Write a skit, time a recurring episode, or assemble original clips and alternate takes as an editable [Sogni Video Studio](https://studio.sogni.ai/) project. The Studio editor is currently restricted to the Sogni team. Anyone can write and package a project offline. Use the plugin commands below in Codex and Claude Code respectively. In a single-skill install ask Sogni Creative Agent for the Microdrama workflow.
+
+```text
+$sogni-creative-agent:microdrama Plan an 11-second hospital comedy. Give me a Studio project. No renders.
+/sogni-creative-agent:microdrama Use episode-01.json and swap the final take. Keep the approved opening.
+```
+
+[The workflow](./references/microdrama.md) includes an [example shot sheet](./references/microdrama-example.json) and [offline packaging instructions](./references/microdrama-handoff.md). The optional packer uses Python 3.9+ and FFprobe for media. Planning and packaging require no account or model jobs. A plan with empty shots still needs footage before video export.
+
+### Sogni Loop Maker
 
 Claude Code plugin users can launch the complete folder-to-loop workflow with one skill invocation:
 

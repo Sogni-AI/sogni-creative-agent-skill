@@ -35,6 +35,8 @@ test('Claude and Codex plugin skills select their fixed launchers', () => {
   assert.match(claudeLoop, /sogni-agent-claude-code/);
   assert.match(codex, /sogni-agent-codex/);
   assert.match(codexLoop, /sogni-agent-codex/);
+  assert.match(readFileSync(join(ROOT, 'skills/microdrama/SKILL.md'), 'utf8'), /sogni-agent-codex/);
+  assert.match(readFileSync(join(ROOT, 'plugin-skills/microdrama/SKILL.md'), 'utf8'), /sogni-agent-claude-code/);
 });
 
 test('agent-facing and human-facing docs name every host launcher', () => {

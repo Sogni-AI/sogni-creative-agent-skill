@@ -1,0 +1,32 @@
+{
+  "title": "Emergency Contact",
+  "brief": "Martin thinks his wife accidentally listed a goose as her emergency contact. Its perfect attendance makes him the understudy.",
+  "ratio": "9:16",
+  "model": "ltx",
+  "look": "Cool fluorescent ER waiting room. Martin wears a damp navy suit. Jo has a bright yellow cast. Play every interaction straight.",
+  "series": {
+    "episode": 1,
+    "cast": "Jo, yellow cast on her left arm. Martin, Jo’s husband. An ordinary white goose wears a visitor sticker.",
+    "ending": "The goose stays. Martin has to wait."
+  },
+  "shots": [
+    {
+      "name": "The call",
+      "frames": 80,
+      "camera": "Chest-high two-shot. Stay on the hallway side of the curtain.",
+      "direction": "The guard steps across Martin’s path. Over two phone buzzes the guard says, \"Her emergency contact is already here.\" At 2.8 seconds the guard pulls the curtain aside. Cut as it clears Martin’s face."
+    },
+    {
+      "name": "First in line",
+      "frames": 112,
+      "camera": "Reverse from Martin’s eyeline. Hold both chairs.",
+      "direction": "Jo, wearing a yellow cast, sits beside a white goose with a visitor sticker. Let the goose register for one second. Martin, offscreen, asks, \"You put him before me?\" The goose tucks a ringing phone under its wing. Cut on the click."
+    },
+    {
+      "name": "The answer",
+      "frames": 72,
+      "camera": "Locked close-up of Jo. Keep the edge of a white wing in frame.",
+      "direction": "Jo looks up at Martin offscreen. Hold one silent second. Jo says, \"He picked up.\" The goose gives a small satisfied grunt. Cut before Jo smiles."
+    }
+  ]
+}

@@ -89,6 +89,7 @@ When MiniMax H3 is selected for loose visual references and the creator has opte
 - Wan 3.0 Enhanced through MuleRouter: `sogni-agent --video -m wan3-enhanced --target-resolution 1080 --smart-duration --wan3-ratio adaptive 'a presenter says "Welcome" in a detailed studio'`
 - One-click image-folder loop: `/sogni-creative-agent:loop-maker ./images`
 - One-click image-folder loop in Codex: `$sogni-creative-agent:loop-maker ./images`
+- Write or edit a Studio microdrama with `/sogni-creative-agent:microdrama` in Claude Code or `$sogni-creative-agent:microdrama` in Codex.
 - Music (MiniMax Music 3 by default): `sogni-agent --music --duration 30 "ambient drone, 60 BPM, D minor"`
 - Hosted workflow: `sogni-agent --api-workflow storyboard-video --storyboard-frames 6 "9:16 bakery launch video"`
 - List inbound media the user sent (Telegram etc.): `sogni-agent --json --list-media`

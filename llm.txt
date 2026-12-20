@@ -78,6 +78,8 @@ sogni-agent --version
 # sogni-agent). Run both slash commands from inside Claude Code:
 #   /plugin marketplace add Sogni-AI/sogni-creative-agent-skill
 #   /plugin install sogni-creative-agent@sogni
+# Write or assemble editable Studio skits with /sogni-creative-agent:microdrama
+# in Claude Code or $sogni-creative-agent:microdrama in the Codex plugin.
 # Pick ONE Claude Code registration: the plugin OR the ~/.claude/skills install
 # from the npx installer — not both.
 

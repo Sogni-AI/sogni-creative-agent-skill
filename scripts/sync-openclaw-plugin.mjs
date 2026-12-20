@@ -17,7 +17,7 @@ for (const filename of ['SKILL.md', 'openclaw.plugin.json', 'openclaw-plugin.mjs
 // the pointers resolve inside OpenClaw installs too.
 mkdirSync(join(pluginRoot, 'references'), { recursive: true });
 for (const filename of readdirSync(join(repoRoot, 'references'))) {
-  if (!filename.endsWith('.md')) continue;
+  if (!filename.endsWith('.md') && !['microdrama-example.json', 'microdrama-studio.py'].includes(filename)) continue;
   copyFileSync(join(repoRoot, 'references', filename), join(pluginRoot, 'references', filename));
 }
 

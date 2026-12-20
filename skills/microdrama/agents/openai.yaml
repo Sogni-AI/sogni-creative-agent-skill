@@ -1,0 +1,7 @@
+interface:
+  display_name: "Sogni Microdrama"
+  short_description: "Write, cut and hand off short films to Sogni Studio"
+  default_prompt: "Use $microdrama to turn my premise into a timed vertical short with an editable Studio project."
+
+policy:
+  allow_implicit_invocation: true

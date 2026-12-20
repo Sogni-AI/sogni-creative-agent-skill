@@ -1,6 +1,6 @@
 ---
 name: sogni-creative-agent-skill
-description: "Generate and edit images, create Pixal3D 3D models, remove backgrounds with BiRefNet, synthesize Qwen3-TTS speech, upscale images, create video and music, animate image folders into seamless reels, and manage reusable personas with Sogni AI. Use when a Hermes user asks to draw, render, upscale, edit or restyle an image, animate an image, make a video, create music or lyrics, build a media workflow, build a playable world, apply a saved identity, or refine an earlier Sogni result."
+description: "Generate and edit images, create Pixal3D 3D models, remove backgrounds with BiRefNet, synthesize Qwen3-TTS speech, upscale images, create video and music, assemble Studio microdramas, animate image folders into seamless reels, and manage reusable personas with Sogni AI. Use when a Hermes user asks to draw, render, upscale, edit or restyle an image, animate an image, make a video, create music or lyrics, build a media workflow, build a playable world, apply a saved identity, or refine an earlier Sogni result."
 license: MIT
 metadata:
   version: "3.81.0"
@@ -266,6 +266,8 @@ and Music 3 section tags. Discover 3D with `--search-models pixal3d` or
   [personas-memory.md](references/personas-memory.md).
 - Hosted chat, durable workflows, structured contracts, and replay records:
   read [hosted-api.md](references/hosted-api.md).
+- For skits and editable Sogni Video Studio projects with timed takes,
+  captions and sound layers, read [microdrama.md](references/microdrama.md).
 - Turning an image folder into a deduplicated, music-backed seamless reel:
   read [loop-maker.md](references/loop-maker.md) completely before starting.
 - Explorable scenes, clickable objects, collectible 3D assets, and recurring

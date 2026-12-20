@@ -143,6 +143,24 @@ class Studio(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.build(shot(speech=speech))
 
+    def test_timed_board(self):
+        plan = self.folder / "plan.json"
+        board = self.folder / "timing.html"
+        label = "A < B & </script> · 明天"
+        plan.write_text(json.dumps({"title": label, "brief": "PRIVATE", "shots": [
+            shot(13, camera="Push in"), shot(22, speech={"line": "Hold.", "speaker": "Pat", "frames": 30})
+        ]}))
+        command = [sys.executable, "-B", packer, plan, "--board", board]
+        subprocess.run(command, check=True, capture_output=True)
+        text = board.read_text(encoding="utf-8")
+        self.assertNotIn("PRIVATE", text)
+        self.assertNotIn(label, text)
+        data = json.loads(text.split('type="application/json">')[1].split("</script>")[0])
+        self.assertEqual(data["title"], label)
+        self.assertEqual([(s["start"], s["end"]) for s in data["shots"]], [(0, 13), (13, 35)])
+        self.assertEqual(data["shots"][1]["timing"]["spare"], -8)
+        self.assertNotEqual(subprocess.run(command, capture_output=True).returncode, 0)
+
     def test_source_clock_origin(self):
         clip = self.folder / "offset.webm"
         subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=s=64x96:r=24:d=1",

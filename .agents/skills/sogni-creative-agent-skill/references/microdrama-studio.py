@@ -637,12 +637,30 @@ def read_sheet(path):
     return sheet
 
 
+def write_board(path, project, report):
+    require(path.suffix.lower() == ".html", "Use a new .html name for the shot plan.")
+    frames = report["boundaries"]
+    timing = {item["shot"]: item for item in report.get("speech_frames", [])}
+    shots = [
+        dict(name=s["name"], start=frames[i], end=frames[i + 1], prompt=s["setup"]["prompt"],
+             camera=s["setup"]["camera"], timing=timing.get(i + 1))
+        for i, s in enumerate(project["shots"])
+    ]
+    # Only the written plan travels with this file. Keep all text inside the JSON element.
+    data = dict(title=project["name"], ratio=project["ratio"], fps=FPS, frames=frames[-1], shots=shots)
+    template = Path(__file__).with_name("microdrama-board.html").read_text(encoding="utf-8")
+    encoded = json.dumps(data, ensure_ascii=False).replace("<", "\\u003c")
+    with path.open("x", encoding="utf-8") as output:
+        output.write(template.replace("__SHOT_DATA__", encoded))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("sheet", type=Path)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("-c", "--check", action="store_true", help="validate without writing")
     mode.add_argument("-o", "--output", type=Path, help="new .studio.zip path")
+    mode.add_argument("--board", type=Path, help="new .html file for a timed text read-through")
     parser.add_argument("--against", type=Path, help="prior JSON sheet to protect during a revision")
     parser.add_argument("--allow", action="append", default=[], help="field allowed to change, e.g. 2.pick (repeatable)")
     args = parser.parse_args()
@@ -660,6 +678,9 @@ def main():
         if args.output:
             originals.package(project, args.output)
             report["archive"] = str(args.output)
+        if args.board:
+            write_board(args.board, project, report)
+            report["board"] = str(args.board)
         print(json.dumps(report, ensure_ascii=False))
     except LargeZipFile:
         parser.error("This project exceeds classic ZIP limits. Split the film into smaller cuts.")

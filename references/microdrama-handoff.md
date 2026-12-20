@@ -12,6 +12,10 @@ python3 "$tools/microdrama-studio.py" episode-01.json -o episode-01-v1.studio.zi
 
 Python 3.9+ suffices for a plan. Packaging originals also requires FFprobe on the PATH or at `FFPROBE_PATH`. The script checks inputs and writes a fresh, uncompressed Studio ZIP. The JSON report lists frame boundaries, unfilled shots and selected stills. No network, sign-in, render or upload is involved. The report uses one-based shot numbers. `boundaries` includes the exclusive end. With a media project, read the checks below before delivery.
 
+## Read the plan in a browser
+
+Run `python3 "$tools/microdrama-studio.py" episode-01.json --board timing.html` for an offline text read-through. Open the file, press Play or jump between shots with the arrow keys. The board includes names, directions, any dialogue, camera notes and speech timing. Keep private scripts local. It embeds no footage or audio and needs no Studio login. Check the actual edit separately.
+
 ## With media
 
 Here is a two-shot cut of a single original. The second angle has another selectable take. A WAV layer and two editable subtitle cues are optional.

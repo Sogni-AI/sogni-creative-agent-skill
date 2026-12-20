@@ -7,9 +7,7 @@ Use the requested stage. A premise request gets writing. A Studio project can be
 - For a returning film, open the latest project notes and verdicts first. Keep the original footage and approved choices. Change only what the revision needs. Record the latest cut ID, its source sheet or Studio export, and the exact requested change. When Studio has newer edits, reopen that ZIP. Keep the JSON sheet and originals beside the cut for future rebuilds. Give each revision a distinct ID.
 - Read `~/.config/sogni/lessons.md` once if available. Keep audience preferences and project details local. Record a new reusable lesson without names, private prompts or media. Share externally only with permission.
 - When exploring, vary the premise, rhythm, point of view and visual mechanism. For each contender write the exact opening, what the viewer assumes, the visible event that changes it and the final line or image. Compare the ideas side by side. If the same punchline works after swapping the props, change the underlying joke. Don't spoil the reveal in its screening title.
-- For a visual joke, watch once on mute. Can a viewer see who wanted what, what they did and how that made things worse? Check who can see the problem before the reveal. Let the last action use something planted in the opening. For example, a nervous guest keeps straightening the place cards. When dessert arrives, the waiter puts the bill in front of the name the guest moved.
-- For a locked ending, work backwards from the exact line or image. Give the preceding shot the one physical change or decision the ending needs. Check that the first frame of the next shot is possible from the last frame of this one.
-- Time dialogue aloud and leave space for the listener to react. With a known pace or recorded line, use the optional speech budget in the handoff. For a loop, check the actual join in picture and sound over repeated playback. Label a narrative reset honestly.
+- Time the dialogue aloud. Put each pause or reaction in the shot that earns it. For a loop, check the actual join in picture and sound over repeated playback. Label a narrative reset honestly.
 
 ## Build the cut
 
@@ -22,6 +20,8 @@ For generation use the installed **Sogni Creative Agent** skill and its current 
 - Store the exact prompts, input roles, model ID, settings, reported seed, timestamps, cost and untrimmed originals privately. Keep credentials, private URLs and billing receipts outside the project ZIP.
 
 ## Screen and revise
+
+When a creator wants to judge pacing before a render, use the optional speech budget and `--board` in the handoff. It creates an offline timed text plan. For competing drafts, compare what a first-time viewer understands with what the editor can stage in the allotted frames. If they disagree, show the specific tradeoff and keep the creator's choices intact.
 
 Listen beyond both ends of each line. A performer can speak a casting direction or start moving their mouth during another voice. Preserve the original and set the trim to the clean interval. Use approved frame ranges and source hashes when the review specifies them. For a targeted revision from a current JSON sheet, run the packer with `--against` and allow only the requested fields. Check the changed fields and the actual playback before returning it.
 

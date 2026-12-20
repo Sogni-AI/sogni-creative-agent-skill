@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Shot plan</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:1140px;padding:clamp(16px,4vw,56px);background:#13151a;color:#fbf6ec;font:16px/1.5 system-ui;overflow-wrap:anywhere}
+header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header,footer{font:12px/1.5 ui-monospace,monospace;color:#c2c8d1}
+header strong{color:#fcab71;letter-spacing:.1em}
+h1{font:clamp(30px,4vw,54px)/1.1 Georgia,serif;margin:.5em 0 .7em}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(200px,28%);gap:22px}
+article{background:#f5f1e6;color:#202125;padding:clamp(18px,3vw,38px);border-radius:12px;min-height:300px}
+article .row{font:600 13px/1.5 ui-monospace,monospace;color:#814018}
+h2{margin:1em 0 .45em;font-size:18px}
+p{white-space:pre-wrap;margin:.5em 0}
+#direction{font:clamp(21px,2.4vw,29px)/1.36 Georgia,serif}
+#camera{color:#4c5058}
+#pace{color:#71401c;font-weight:600}
+button{background:#292d35;color:inherit;min-height:44px;border:none;border-radius:8px;padding:10px 16px;cursor:pointer;font:inherit}
+button:hover{background:#404651}
+button:disabled{opacity:.45;cursor:default}
+#play{background:#fcab71;color:#1f1e1e;font-weight:bold;min-width:86px}
+nav{display:flex;flex-direction:column;gap:6px;max-height:55vh;overflow:auto}
+nav button{text-align:left;display:flex;gap:10px;align-items:baseline}
+nav span,output{font:13px ui-monospace,monospace}
+nav span{color:#fcab71}
+nav [aria-current]{background:#3d322b;box-shadow:inset 3px 0 #fcab71}
+input{width:100%;margin:12px 0;min-height:28px;accent-color:#fcab71}
+footer{margin-top:24px;border-top:1px solid #383b43;padding-top:14px}
+@media(max-width:720px){main{grid-template-columns:minmax(0,1fr)}article{min-height:0}nav{max-height:28vh}.row{gap:6px}button{padding:9px 11px}output{width:100%;margin-top:6px}}
+</style>
+<header><strong>SOGNI / SHOT PLAN</strong><span id="format"></span></header>
+<h1 id="title"></h1>
+<main>
+<section aria-label="Read through">
+<article>
+<div class="row"><span id="number"></span><span id="length"></span></div>
+<h2 id="name"></h2>
+<p id="direction"></p>
+<p id="camera"></p>
+<p id="pace"></p>
+</article>
+<input id="seek" type="range" min="0" value="0" aria-label="Timeline frame">
+<div class="row">
+<button id="back">Previous</button><button id="play">Play</button><button id="next">Next</button>
+<output id="clock" aria-live="off"></output>
+</div>
+</section>
+<nav aria-label="Jump to shot"></nav>
+</main>
+<footer><span>Timed text only · No video or audio</span><span>← / → Shots &nbsp; Space Play or pause</span></footer>
+<script id="sheet" type="application/json">__SHOT_DATA__</script>
+<script>
+const el = id => document.getElementById(id)
+const show = (id, text) => { el(id).textContent = text }
+const {title, ratio, shots, fps, frames} = JSON.parse(el('sheet').textContent)
+const pad = n => String(n).padStart(2, '0')
+const tc = f => [Math.floor(f / fps / 60), Math.floor(f / fps) % 60, f % fps].map(pad).join(':')
+const play = el('play'), seek = el('seek'), nav = document.querySelector('nav')
+document.title = title + ' · Shot plan'
+show('title', title)
+show('format', ratio + ' · ' + fps + ' fps · ' + frames + ' frames')
+seek.max = frames - 1
+let index = -1, timer = null
+const buttons = shots.map((shot, i) => {
+  const b = document.createElement('button')
+  const start = document.createElement('span')
+  start.textContent = tc(shot.start)
+  b.append(start, shot.name)
+  b.onclick = () => jump(i)
+  nav.append(b)
+  return b
+})
+function display(frame) {
+  seek.value = frame
+  show('clock', tc(frame) + ' / ' + tc(frames))
+  if (index >= 0 && shots[index].start <= frame && frame < shots[index].end) return
+  if (index >= 0) buttons[index].removeAttribute('aria-current')
+  index = shots.findIndex(shot => frame < shot.end)
+  const shot = shots[index], button = buttons[index]
+  button.setAttribute('aria-current', 'true')
+  if (button.offsetTop < nav.offsetTop + nav.scrollTop ||
+      button.offsetTop + button.offsetHeight > nav.offsetTop + nav.scrollTop + nav.clientHeight) {
+    nav.scrollTop = button.offsetTop - nav.offsetTop
+  }
+  show('number', 'SHOT ' + pad(index + 1) + ' / ' + pad(shots.length))
+  show('length', (shot.end - shot.start) + ' frames')
+  show('name', shot.name)
+  show('direction', shot.prompt)
+  show('camera', shot.camera)
+  const spare = shot.timing?.spare
+  show('pace', spare == null ? '' : spare < 0 ? 'Over by ' + -spare + ' frames' : spare + ' spare frames')
+  el('back').disabled = index === 0
+  el('next').disabled = index === shots.length - 1
+}
+function pause() {
+  cancelAnimationFrame(timer)
+  timer = null
+  play.textContent = 'Play'
+}
+function jump(i) {
+  pause()
+  display(shots[Math.min(Math.max(0,i),shots.length - 1)].start)
+}
+play.onclick = () => {
+  if (timer !== null) return pause()
+  const at = Number(seek.value) === frames - 1 ? 0 : Number(seek.value)
+  const start = performance.now()
+  play.textContent = 'Pause'
+  function tick() {
+    const frame = at + Math.floor((performance.now() - start) * fps / 1000)
+    display(Math.min(frame, frames - 1))
+    if (frame >= frames) pause()
+    else timer = requestAnimationFrame(tick)
+  }
+  tick()
+}
+seek.oninput = () => { pause(); display(Number(seek.value)) }
+el('back').onclick = () => jump(index - 1)
+el('next').onclick = () => jump(index + 1)
+document.addEventListener('keydown', e => {
+  if (e.altKey || e.ctrlKey || e.metaKey || e.target === seek) return
+  if (e.key === 'ArrowLeft') jump(index - 1)
+  else if (e.key === 'ArrowRight') jump(index + 1)
+  else if (e.code === 'Space' && e.target.tagName !== 'BUTTON') play.click()
+  else return
+  e.preventDefault()
+})
+display(0)
+</script>
+</html>

@@ -99,6 +99,76 @@ class Studio(unittest.TestCase):
         self.assertEqual(studio["timestamp"](1), "00:00:00,042")
         self.assertEqual(studio["timestamp"](24 * 3600 - 1), "00:59:59,958")
 
+    def test_protect_revision(self):
+        prior = self.folder / "v1.json"
+        updated = self.folder / "v2.json"
+        dest = self.folder / "rev.studio.zip"
+        a = {"title": "Dinner", "shots": [shot(), shot(camera="Static")]}
+        prior.write_text(json.dumps(a))
+        a["shots"][1]["camera"] = "Dolly"
+        updated.write_text(json.dumps(a))
+        cmd = [sys.executable, "-B", packer, updated, "--against", prior, "--allow", "2.camera", "-o", dest]
+        a["shots"][0]["frames"] -= 1
+        a["shots"][1]["frames"] += 1
+        updated.write_text(json.dumps(a))
+        denied = subprocess.run(cmd, capture_output=True)
+        self.assertNotEqual(denied.returncode, 0)
+        self.assertIn(b"1.frames", denied.stderr)
+        self.assertFalse(dest.exists())
+        a["shots"][0]["frames"] += 1
+        a["shots"][1]["frames"] -= 1
+        updated.write_text(json.dumps(a))
+        self.assertEqual(json.loads(subprocess.check_output(cmd))["changed_fields"], ["2.camera"])
+        for bad in [None, True, "Jo", {}, {"shots": []}, {"shots": [shot()]}]:
+            with self.assertRaises(ValueError):
+                studio["check_revision"](bad, a, [])
+        with self.assertRaisesRegex(ValueError, "Unknown revision"):
+            studio["check_revision"](a, a, ["3.camera"])
+        a["shots"][0]["direction"] = 'Lou says, "He picked up."'
+        with self.assertRaisesRegex(ValueError, "1.direction"):
+            studio["check_revision"](studio["read_sheet"](prior), a, ["2.camera"])
+
+    def test_speech(self):
+        line = dict(speaker="Mira", line="Keep the change.", words_per_second=2.5, reserve=12)
+        short = dict(speaker="Jo", line="等等。", characters_per_second=4)
+        measured = dict(speaker="Lou", line="Right.", frames=25)
+        p, r = self.build(shot(48, speech=line), shot(12, speech=short), shot(24, speech=measured))
+        self.assertTrue(p["shots"][0]["setup"]["prompt"].endswith('Mira says "Keep the change."'))
+        self.assertEqual([t["spare"] for t in r["speech_frames"]], [7, 0, -1])
+        self.assertEqual(r["speech_overruns"], [3])
+        self.assertEqual(r["frames"], 84)
+        self.assertNotIn("speech_frames", self.build(shot())[1])
+        for speech in [None, {}, dict(line, frames=18), dict(short, characters_per_second=False),
+                       dict(line, words_per_second=0), dict(measured, reserve=-1)]:
+            with self.assertRaises(ValueError):
+                self.build(shot(speech=speech))
+
+    def test_timed_board(self):
+        plan = self.folder / "plan.json"
+        board = self.folder / "timing.html"
+        label = "A < B & </script> · 明天"
+        plan.write_text(json.dumps({"title": label, "brief": "PRIVATE", "shots": [
+            shot(13, camera="Push in"), shot(22, speech={"line": "Hold.", "speaker": "Pat", "frames": 30})
+        ]}))
+        command = [sys.executable, "-B", packer, plan, "--board", board]
+        subprocess.run(command, check=True, capture_output=True)
+        text = board.read_text(encoding="utf-8")
+        self.assertNotIn("PRIVATE", text)
+        self.assertNotIn(label, text)
+        data = json.loads(text.split('type="application/json">')[1].split("</script>")[0])
+        self.assertEqual(data["title"], label)
+        self.assertEqual([(s["start"], s["end"]) for s in data["shots"]], [(0, 13), (13, 35)])
+        self.assertEqual(data["shots"][1]["timing"]["spare"], -8)
+        self.assertNotEqual(subprocess.run(command, capture_output=True).returncode, 0)
+
+    def test_source_clock_origin(self):
+        clip = self.folder / "offset.webm"
+        subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=s=64x96:r=24:d=1",
+                        "-an", "-c:v", "libvpx-vp9", "-output_ts_offset", "2", clip], check=True)
+        self.assertEqual(studio["probe"](clip, "video"), 24)
+        with self.assertRaisesRegex(ValueError, "24 frames"):
+            self.build(shot(25, takes=[{"file": clip.name}]))
+
     def test_real_media_and_cut(self):
         clip = self.folder / "Mañana 01.mp4"
         song = self.folder / "tune.wav"
@@ -160,6 +230,16 @@ class Studio(unittest.TestCase):
             self.assertEqual(z.read("media/" + p["library"][0] + ".mp4"), clip.read_bytes())
             srt = z.read("media/" + p["mixes"][0]["extras"][0] + ".srt").decode()
             self.assertIn("00:00:00,042 --> 00:00:01,958\nMañana\nagain", srt)
+        digest = hashlib.sha256(clip.read_bytes()).hexdigest()
+        approved = dict(file=clip.name, start=12, approved=[12, 36], sha256=digest)
+        verified = studio["Originals"](self.folder)
+        locked, _ = studio["assemble"]({"title": "Cut", "shots": [shot(takes=[approved])]}, verified)
+        verified.package(locked, self.folder / "reviewed.studio.zip")
+        for invalid in [dict(approved, start=11), dict(approved, start=13), dict(approved, approved=[12, 49]),
+                        dict(approved, sha256="a" * 64), dict(approved, sha256=123), dict(approved, approved=[]),
+                        dict(file=still.name, approved=[0, 24])]:
+            with self.assertRaises(ValueError):
+                self.build(shot(takes=[approved, invalid]))
         item["takes"][1]["start"] = 25
         with self.assertRaisesRegex(ValueError, "48 frames"):
             self.build(item)

@@ -13,6 +13,8 @@ import re
 import subprocess
 import tempfile
 import uuid
+import unicodedata
+from fractions import Fraction
 from pathlib import Path
 from zipfile import ZIP_STORED, LargeZipFile, ZipFile, is_zipfile
 
@@ -150,7 +152,9 @@ def video_duration(path):
     data = ffprobe(path, "-select_streams", "v:0", "-show_entries", "packet=pts_time,duration_time")
     packets = data.get("packets", [])
     if packets and all("pts_time" in p and "duration_time" in p for p in packets):
-        return max(float(p["pts_time"]) + float(p["duration_time"]) for p in packets)
+        # The source window begins at the first picture, which need not have PTS zero.
+        first = min(float(p["pts_time"]) for p in packets)
+        return max(float(p["pts_time"]) + float(p["duration_time"]) for p in packets) - first
 
 
 def probe(path, kind):
@@ -221,6 +225,7 @@ class Originals:
         self.root = root
         self.sources = {}
         self.signatures = {}
+        self.reviewed = {}
         self.items = {}
 
     def add(self, name, mime, data, frames=None):
@@ -252,6 +257,19 @@ class Originals:
         key = self.sources[path]
         return key, self.items[key][3]
 
+    def check_digest(self, key, expected, tag):
+        path = self.items[key][2]
+        require(isinstance(expected, str) and re.fullmatch("[a-fA-F0-9]{64}", expected),
+                f"Use the full SHA-256 of the reviewed original in {tag}.")
+        if key not in self.reviewed:
+            digest = hashlib.sha256()
+            with path.open("rb") as stream:
+                for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                    digest.update(chunk)
+            self.reviewed[key] = digest.hexdigest()
+        require(self.reviewed[key] == expected.lower(),
+                f"{tag} — {path.name} differs from the reviewed original. Check the file.")
+
     def package(self, project, dest):
         require(dest.name.endswith(".studio.zip"), "Use a new .studio.zip filename.")
         require(dest.parent.is_dir(), "Create the destination folder before packing.")
@@ -276,6 +294,8 @@ class Originals:
                                 signature(data) == self.signatures[data],
                                 f"{name} changed while packing. Retry the cut.",
                             )
+                    if key in self.reviewed:
+                        require(self.reviewed[key] == digest.hexdigest(), f"{name} changed after review.")
                     entries.append({"name": name, "type": mime, "sha256": digest.hexdigest()})
                 manifest = dict(project, library=list(self.items), media=entries)
                 z.writestr("project.json", json.dumps(manifest, ensure_ascii=False, allow_nan=False))
@@ -369,6 +389,52 @@ def gaps(ranges, total):
     return result
 
 
+def speech_timing(spec, tag, length, direction):
+    fields(spec, "speaker line words_per_second characters_per_second frames reserve", tag + " speech")
+    speaker = word(spec.get("speaker"), tag + " speaker")
+    line = word(spec.get("line"), tag + " line")
+    modes = [k for k in ("words_per_second", "characters_per_second", "frames") if k in spec]
+    require(len(modes) == 1, f"{tag} speech needs measured frames or one explicit speaking rate.")
+    mode = modes[0]
+    if mode == "frames":
+        spoken = count(spec[mode], tag + " speech frames", 1)
+    else:
+        rate = spec[mode]
+        require(type(rate) in (int, float) and 0 < rate <= 2**53 - 1, f"Check {tag} speech rate.")
+        # The writer chooses the unit and pace. Never infer a language from a prompt.
+        units = len(line.split()) if mode == "words_per_second" else sum(
+            unicodedata.category(c)[0] in ("L", "N") for c in line
+        )
+        require(units, f"Use measured speech frames for {tag}.")
+        spoken = math.ceil(units * FPS / Fraction(str(rate)))
+    reserve = count(spec.get("reserve", 0), tag + " speech reserve")
+    direction["prompt"] += f'\n{speaker} says {json.dumps(line, ensure_ascii=False)}'
+    return {"spoken": spoken, "reserve": reserve, "spare": length - spoken - reserve}
+
+
+def check_revision(before, after, allow):
+    """Compare shot sheets before assigning random Studio IDs. Shot numbers are one-based."""
+    def entries(sheet):
+        require(isinstance(sheet, dict), "Expected a JSON shot sheet.")
+        shots = array(sheet.get("shots"), "shots")
+        require(shots and all(isinstance(s, dict) for s in shots), "Check the original shots.")
+        values = {k: v for k, v in sheet.items() if k != "shots"}
+        for i, shot in enumerate(shots, 1):
+            values.update({f"{i}.{k}": v for k, v in shot.items()})
+        return values
+
+    old, new = entries(before), entries(after)
+    require(len(before["shots"]) == len(after["shots"]), "Shot count changed. Review the new cut separately.")
+    keys = old.keys() | new.keys()
+    invalid = set(allow) - keys
+    require(not invalid, "Unknown revision fields: " + ", ".join(sorted(invalid)))
+    changed = sorted(k for k in keys if k not in old or k not in new or
+                     json.dumps(old[k], sort_keys=True) != json.dumps(new[k], sort_keys=True))
+    blocked = sorted(set(changed) - set(allow))
+    require(not blocked, "Unexpected revision changes: " + ", ".join(blocked))
+    return changed
+
+
 def assemble(sheet, originals):
     fields(
         sheet,
@@ -408,21 +474,25 @@ def assemble(sheet, originals):
         }
     bounds = [0]
     pending, stills, capped = [], [], []
+    speech = []
     incoming = 0
     for i, shot in enumerate(array(sheet.get("shots"), "shots"), 1):
         tag = f"shot {i}"
         fields(
             shot,
-            "name direction frames takes pick volume fit model resolution camera opening references still audio transition",
+            "name direction frames takes pick volume fit model resolution camera opening references still audio transition speech",
             tag,
         )
         length = count(shot.get("frames"), f"{tag} frames", 1)
         direction, limited = setup(sheet, shot, length, originals, tag)
+        if "speech" in shot:
+            timing = speech_timing(shot["speech"], tag, length, direction)
+            speech.append({"shot": i, **timing})
         if limited:
             capped.append(i)
         takes = []
         for t in array(shot.get("takes", []), f"{tag} takes"):
-            fields(t, "file start", f"{tag} take")
+            fields(t, "file start approved sha256", f"{tag} take")
             asset, available = originals.file(t.get("file"), ("video", "image"), tag)
             start = count(t.get("start", 0), f"{tag} start")
             if available is None:
@@ -432,6 +502,15 @@ def assemble(sheet, originals):
                     start + length <= available,
                     f"{tag} needs frame {start + length - 1} of {t['file']}, which has {available} frames.",
                 )
+            if "approved" in t:
+                window = array(t["approved"], tag + " approved range")
+                require(available is not None and len(window) == 2, f"{tag} needs a video range [in, out).")
+                left, right = (count(n, tag + " approved frame") for n in window)
+                require(0 <= left <= start and start + length <= right <= available,
+                        f"{tag} — check [{start}, {start + length}) against approved [{left}, {right}) "
+                        f"and the {available} frames in {t['file']}.")
+            if "sha256" in t:
+                originals.check_digest(asset, t["sha256"], tag)
             takes.append({"id": uid(), "asset": asset, "start": start, "length": length})
         pick = count(shot.get("pick", 0), f"{tag} pick")
         require(pick < max(1, len(takes)), f"Missing selected take in {tag}.")
@@ -528,6 +607,8 @@ def assemble(sheet, originals):
         "rerender_would_shorten": capped,
         "captions": len(cues),
         "media": len(originals.items),
+        **({"speech_frames": speech, "speech_overruns": [s["shot"] for s in speech if s["spare"] < 0]}
+           if speech else {}),
     }
 
 
@@ -556,20 +637,50 @@ def read_sheet(path):
     return sheet
 
 
+def write_board(path, project, report):
+    require(path.suffix.lower() == ".html", "Use a new .html name for the shot plan.")
+    frames = report["boundaries"]
+    timing = {item["shot"]: item for item in report.get("speech_frames", [])}
+    shots = [
+        dict(name=s["name"], start=frames[i], end=frames[i + 1], prompt=s["setup"]["prompt"],
+             camera=s["setup"]["camera"], timing=timing.get(i + 1))
+        for i, s in enumerate(project["shots"])
+    ]
+    # Only the written plan travels with this file. Keep all text inside the JSON element.
+    data = dict(title=project["name"], ratio=project["ratio"], fps=FPS, frames=frames[-1], shots=shots)
+    template = Path(__file__).with_name("microdrama-board.html").read_text(encoding="utf-8")
+    encoded = json.dumps(data, ensure_ascii=False).replace("<", "\\u003c")
+    with path.open("x", encoding="utf-8") as output:
+        output.write(template.replace("__SHOT_DATA__", encoded))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("sheet", type=Path)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("-c", "--check", action="store_true", help="validate without writing")
     mode.add_argument("-o", "--output", type=Path, help="new .studio.zip path")
+    mode.add_argument("--board", type=Path, help="new .html file for a timed text read-through")
+    parser.add_argument("--against", type=Path, help="prior JSON sheet to protect during a revision")
+    parser.add_argument("--allow", action="append", default=[], help="field allowed to change, e.g. 2.pick (repeatable)")
     args = parser.parse_args()
     try:
         sheet = args.sheet.resolve(strict=True)
         originals = Originals(sheet.parent)
-        project, report = assemble(read_sheet(sheet), originals)
+        current = read_sheet(sheet)
+        require(not args.allow or args.against, "Use --allow with --against and a prior JSON shot sheet.")
+        if args.against:
+            require(not sheet.samefile(args.against), "Use a separate prior shot sheet for --against.")
+            changes = check_revision(read_sheet(args.against), current, args.allow)
+        project, report = assemble(current, originals)
+        if args.against:
+            report["changed_fields"] = changes
         if args.output:
             originals.package(project, args.output)
             report["archive"] = str(args.output)
+        if args.board:
+            write_board(args.board, project, report)
+            report["board"] = str(args.board)
         print(json.dumps(report, ensure_ascii=False))
     except LargeZipFile:
         parser.error("This project exceeds classic ZIP limits. Split the film into smaller cuts.")

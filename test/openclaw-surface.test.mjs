@@ -21,7 +21,7 @@ test('OpenClaw link surface stays in sync with root plugin files', async () => {
     }
 
     const references = readdirSync(join(repoRoot, 'references')).filter((name) => name.endsWith('.md'));
-    for (const filename of [...references, 'microdrama-example.json', 'microdrama-studio.py']) {
+    for (const filename of [...references, 'microdrama-board.html', 'microdrama-example.json', 'microdrama-studio.py']) {
       const rootFile = readFileSync(join(repoRoot, 'references', filename), 'utf8');
       const linkFile = readFileSync(join(linkDir, 'references', filename), 'utf8');
       assert.equal(linkFile, rootFile, `references/${filename} is out of sync; run npm run openclaw:sync`);

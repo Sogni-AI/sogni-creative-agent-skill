@@ -24,6 +24,7 @@ const referenceFiles = [
   'long-jobs-and-queues.md',
   'loop-maker.md',
   'microdrama.md',
+  'microdrama-board.html',
   'microdrama-example.json',
   'microdrama-handoff.md',
   'microdrama-studio.py',

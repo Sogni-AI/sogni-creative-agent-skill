@@ -21,6 +21,10 @@ For generation use the installed **Sogni Creative Agent** skill and its current 
 
 ## Screen and revise
 
+When a creator wants to judge pacing before a render, use the optional speech budget and `--board` in the handoff. It creates an offline timed text plan. For competing drafts, compare what a first-time viewer understands with what the editor can stage in the allotted frames. If they disagree, show the specific tradeoff and keep the creator's choices intact.
+
+Listen beyond both ends of each line. A performer can speak a casting direction or start moving their mouth during another voice. Preserve the original and set the trim to the clean interval. Use approved frame ranges and source hashes when the review specifies them. For a targeted revision from a current JSON sheet, run the packer with `--against` and allow only the requested fields. Check the changed fields and the actual playback before returning it.
+
 Treat a packer pass as a file check. Review each unfilled shot, still, capped rerender and replacement audio gap with the intended cut. Use Sogni’s media tools to inspect the complete source and edit. Use the packaged builder for Studio archives. Check at least 24 native frames or 100% crops per take, all if shorter, plus both sides of every cut. Watch the decisive motion continuously. Listen all the way through by ear for speaker changes, clipped words, overlapping effects and timing. Check captions on a phone-sized view with sound off. Reopen the project and test an edit when Studio is available. Distinguish file validation from a tested Studio import.
 
 Use the local review workflow when available. Include only new contenders in the queue. Keep a sound-on player, synchronized clean and captioned versions, original sources, settings, caveats and direct downloads together. Include mode, tier, dimensions, duration, steps, seed, elapsed time, worker temperature state and peak memory where applicable. Mark unavailable measurements unknown. Record **Keep**, **Rework** or **Reject** with the viewer’s own note against each cut. Recheck saved decisions after reload. Never count an agent’s impression as the viewer’s verdict.

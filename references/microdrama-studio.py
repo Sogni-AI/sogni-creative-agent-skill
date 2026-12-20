@@ -41,6 +41,7 @@ MIME = {
 }
 SUFFIX = {
     "video/quicktime": "mov",
+    "image/jpeg": "jpg",
     "audio/mpeg": "mp3",
     "audio/mp4": "m4a",
     "application/octet-stream": "srt",

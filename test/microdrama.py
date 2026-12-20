@@ -102,6 +102,7 @@ class Studio(unittest.TestCase):
     def test_real_media_and_cut(self):
         clip = self.folder / "Mañana 01.mp4"
         song = self.folder / "tune.wav"
+        still = self.folder / "opening.jpeg"
         subprocess.run(
             [
                 "ffmpeg",
@@ -125,13 +126,18 @@ class Studio(unittest.TestCase):
                 "-map",
                 "1:a",
                 song,
+                "-map",
+                "0:v",
+                "-frames:v",
+                "1",
+                still,
             ],
             check=True,
         )
         item = shot(takes=[{"file": clip.name}, {"file": clip.name, "start": 24}], pick=1)
         doc = {
             "title": "Screen",
-            "shots": [item, shot(takes=[{"file": clip.name}])],
+            "shots": [item, shot(opening=still.name, takes=[{"file": clip.name}])],
             "tracks": [{"file": song.name, "at": 4, "trim": 2}, {"file": song.name, "at": 26, "volume": 0}],
             "replace_audio": True,
             "captions": [[1, 47, "Mañana\r\nagain"]],
@@ -143,7 +149,11 @@ class Studio(unittest.TestCase):
         originals.package(project, archive)
         with ZipFile(archive) as z:
             p = json.loads(z.read("project.json"))
-            self.assertEqual(len(p["library"]), 3)
+            self.assertEqual(len(p["library"]), 4)
+            # Studio always resolves image/jpeg as .jpg, even for .jpeg originals.
+            picture = p["shots"][1]["setup"]["start"]
+            self.assertEqual(z.read(f"media/{picture}.jpg"), still.read_bytes())
+            self.assertEqual(p["media"][p["library"].index(picture)]["name"], still.name)
             self.assertEqual([s["pick"] for s in p["shots"]], [1, 0])
             self.assertEqual(p["shots"][0]["takes"][1]["start"], 24)
             self.assertEqual(p["media"][0]["sha256"], hashlib.sha256(clip.read_bytes()).hexdigest())

@@ -9,6 +9,18 @@ Use the requested stage. A premise request gets writing. A Studio project can be
 - When exploring, vary the premise, rhythm, point of view and visual mechanism. For each contender write the exact opening, what the viewer assumes, the visible event that changes it and the final line or image. Compare the ideas side by side. If the same punchline works after swapping the props, change the underlying joke. Don't spoil the reveal in its screening title.
 - Time the dialogue aloud. Put each pause or reaction in the shot that earns it. For a loop, check the actual join in picture and sound over repeated playback. Label a narrative reset honestly.
 
+## Earn the ending
+
+Before committing to a premise, rendering or recommending a finished cut, answer these from the audience’s point of view.
+
+1. **Beginning.** What do I want to find out? Show a desire, expectation or rule and why the outcome matters.
+2. **Middle.** What choice, obstacle or discovery changes what I expect? A new angle or a bigger effect alone leaves the question where it started.
+3. **End.** What exact action, line or reaction answers that question? Why is it funny, moving, satisfying or worth seeing again? Leave time to feel it. A loop can turn the opening into the answer. A cliffhanger still owes us a consequence in this episode.
+
+Try cutting the last beat. If the audience loses only a pretty picture, rewrite. If the opening gives away the whole joke, find a second surprise. In *Emergency Contact*, the goose is funny on sight. “He picked up” tells us what the husband failed to do. A second shot of the goose would miss the point.
+
+Screen the actual cut once without a pitch, explanatory title or notes. Where did your expectation change? What landed, and at what time? Check whether the viewer can see or hear the cause and result. Understanding the action and caring about the outcome are separate judgments. Reject an empty premise. Rework missing evidence or timing. Keep technique tests out of the finished lineup. Label a self-review honestly and never invent audience reactions.
+
 ## Build the cut
 
 Write a shot sheet using [the Studio handoff](microdrama-handoff.md) and [an original example](microdrama-example.json). For a project, use [the local packer](microdrama-studio.py) to check the sheet and create a new `.studio.zip`. Track framing, the speaker, quoted words, the physical state before and after a gag, sound cues and the intended cut. Keep the full source and its handles. For recurring characters use the same original photos, voice references when authorized, and a brief recap of what changed.

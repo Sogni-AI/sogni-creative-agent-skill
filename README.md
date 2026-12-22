@@ -858,8 +858,8 @@ Prefer `-Q fast|hq|pro` for images and automatic workflow routing for video. Pas
 | Seedance 2.5 Uncensored, only when the user asks for it ("Seedance Uncensored", "Seedance Spicy") | `seedance2-5-uncensored` |
 | Seedance 2.6 single clip up to 30s (720p/1080p/4K, no 480p, MP4/MOV and last-frame export) | `seedance2-6` (`seedance2-6-ia2v` / `seedance2-6-v2v` for image+audio and v2v/editing) |
 | Seedance 2.6 Uncensored, only when the user asks for it (720p/1080p/4K, no 480p, shared likeness agreement) | `seedance2-6-uncensored` |
-| Seedance 2.6 Flash at 720p or 1080p (no 480p or 4K, up to 10 img / 5 vid / 5 aud, 20 total) | `seedance2-6-flash` |
-| Seedance 2.6 Flash Uncensored, when explicitly selected for 720p or 1080p (shared likeness agreement) | `seedance2-6-flash-uncensored` |
+| Seedance 2.6 Flash at 480p, 720p or 1080p (no 4K, up to 10 img / 5 vid / 5 aud, 20 total) | `seedance2-6-flash` |
+| Seedance 2.6 Flash Uncensored, when explicitly selected for 480p, 720p or 1080p (shared likeness agreement) | `seedance2-6-flash-uncensored` |
 | Seedance 2.0 Mini Uncensored, only when the user asks for it ("Seedance Mini Uncensored", "Uncensored Seedance Mini") | `seedance2-mini-uncensored` |
 | Wan 3 unified text, frame, reference, audio, or video generation | `wan3` / `wan3.0-video` |
 | Wan 3.0 Enhanced text, frame, reference, audio, or video generation | `wan3-enhanced` / `wan3.0-spicy-video` |

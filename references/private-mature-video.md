@@ -42,7 +42,7 @@ Other models:
 
 Seedance 2.5 Flash Uncensored uses `seedance2-5-flash-uncensored` (SDK ID `seedance-2-5-flash-uncensored`). Select it explicitly for 4–30 seconds at 480p or 720p. It uses the shared likeness agreement; the live estimate shows its price.
 
-Seedance 2.6 Uncensored (`seedance2-6-uncensored`, SDK ID `seedance-2-6-uncensored`) supports 4–30 seconds at 24 fps in 720p (default), 1080p, or 4K (no 480p) with MP4/MOV, last-frame export, and up to 30 images / 10 videos / 10 audios (50 total). Seedance 2.6 Flash Uncensored (`seedance2-6-flash-uncensored`, SDK ID `seedance-2-6-flash-uncensored`) supports 4–30 seconds at 24 fps in 720p (default) or 1080p (no 480p or 4K) with up to 10 images / 5 videos / 5 audios (20 total). Both use the shared likeness agreement and are selected only when explicitly requested.
+Seedance 2.6 Uncensored (`seedance2-6-uncensored`, SDK ID `seedance-2-6-uncensored`) supports 4–30 seconds at 24 fps in 720p (default), 1080p, or 4K (no 480p) with MP4/MOV, last-frame export, and up to 30 images / 10 videos / 10 audios (50 total). Seedance 2.6 Flash Uncensored (`seedance2-6-flash-uncensored`, SDK ID `seedance-2-6-flash-uncensored`) supports 4–30 seconds at 24 fps in 480p, 720p (default), or 1080p (no 4K) with up to 10 images / 5 videos / 5 audios (20 total). Both use the shared likeness agreement and are selected only when explicitly requested.
 
 ## MiniMax H3 Prism
 

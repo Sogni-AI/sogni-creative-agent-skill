@@ -1,3 +1,9 @@
+## [3.82.0] - 2026-12-22
+
+- Add `--target-resolution 480` with `seedance2-6-flash` or `seedance2-6-flash-uncensored` to draft a Seedance 2.6 Flash video at 480p before you pay for 720p or 1080p. 720p stays the default, and Seedance 2.6 (non-Flash) still starts at 720p.
+- Plan a short scene, time a recurring episode or swap alternate takes with the optional Sogni Microdrama workflow, then package the result as a [Sogni Video Studio](https://studio.sogni.ai/) project offline. Opening the project in Studio is currently limited to the Sogni team. `--board timing.html` writes a local read-through with a shot list and dialogue warnings.
+- Use Sogni SDK 5.112.0 and intelligence-client 4.49.1.
+
 ## [3.81.0] - 2026-12-19
 
 - Select `seedance2-6` for Seedance 2.6 or `seedance2-6-uncensored` for Seedance 2.6 Uncensored to make 4–30 second videos at 720p, 1080p or 4K with native audio, and to edit or extend an existing video with `--seedance-task-type edit` or `extend`.

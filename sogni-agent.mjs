@@ -6827,8 +6827,8 @@ Seedance Video Model Selectors:
   seedance2-6-v2v                   Seedance 2.6 video-to-video, editing, and extension, no ControlNet
   seedance2-6-uncensored            Seedance 2.6 Uncensored (seedance-2-6-uncensored): every Seedance 2.6 mode
                                      and limit above, using the shared likeness and consent agreement (error 4103 until accepted)
-  seedance2-6-flash                 Seedance 2.6 Flash (seedance-2-6-flash): 4-30s clips at 24fps, 720p (default)
-                                     or 1080p (no 480p or 4K), MP4/MOV and last-frame export, native audio,
+  seedance2-6-flash                 Seedance 2.6 Flash (seedance-2-6-flash): 4-30s clips at 24fps, 480p, 720p
+                                     (default) or 1080p (no 4K), MP4/MOV and last-frame export, native audio,
                                      up to 10 image / 5 video / 5 audio refs (20 total)
   seedance2-6-flash-uncensored      Seedance 2.6 Flash Uncensored (seedance-2-6-flash-uncensored): Seedance 2.6 Flash
                                      limits with the shared likeness and consent agreement (error 4103 until accepted)
@@ -8651,8 +8651,8 @@ if (options.video) {
   if (isFlash && (cliSet.targetResolution || targetResolutionFromPrompt) && ![480, 720].includes(options.targetResolution)) {
     fatalCliError('Seedance 2.5 Flash supports 480p and 720p.', { code: 'INVALID_ARGUMENT' });
   }
-  if (isSeedance26Flash && (cliSet.targetResolution || targetResolutionFromPrompt) && ![720, 1080].includes(options.targetResolution)) {
-    fatalCliError('Seedance 2.6 Flash supports 720p and 1080p.', { code: 'INVALID_ARGUMENT' });
+  if (isSeedance26Flash && (cliSet.targetResolution || targetResolutionFromPrompt) && ![480, 720, 1080].includes(options.targetResolution)) {
+    fatalCliError('Seedance 2.6 Flash supports 480p, 720p, and 1080p.', { code: 'INVALID_ARGUMENT' });
   }
   if (isSeedance26Video && !isSeedance26Flash && (cliSet.targetResolution || targetResolutionFromPrompt) && ![720, 1080, 2160].includes(options.targetResolution)) {
     fatalCliError('Seedance 2.6 supports 720p, 1080p, and 2160p (4K).', { code: 'INVALID_ARGUMENT' });

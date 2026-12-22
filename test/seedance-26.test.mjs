@@ -68,16 +68,16 @@ const VARIANTS = [
     selector: 'seedance2-6-flash',
     canonicalId: 'seedance-2-6-flash',
     friendlyNames: ['Seedance 2.6 Flash', 'seedance-2-6-flash', 'seedance2-6-flash-t2v'],
-    allowedResolutions: [720, 1080],
-    rejectedResolutions: [480, 2160],
+    allowedResolutions: [480, 720, 1080],
+    rejectedResolutions: [2160],
     maxImages: 10,
   },
   {
     selector: 'seedance2-6-flash-uncensored',
     canonicalId: 'seedance-2-6-flash-uncensored',
     friendlyNames: ['Seedance 2.6 Flash Uncensored', 'seedance-2-6-flash-uncensored', 'seedance2-6-flash-uncensored-t2v'],
-    allowedResolutions: [720, 1080],
-    rejectedResolutions: [480, 2160],
+    allowedResolutions: [480, 720, 1080],
+    rejectedResolutions: [2160],
     maxImages: 10,
   },
 ];
@@ -108,7 +108,7 @@ test('Seedance 2.6 variants resolve to canonical IDs, default to 720p, and prese
   }
 });
 
-test('Seedance 2.6 and 2.6 Flash enforce exact resolution tiers (no 480p; no 4K on Flash)', () => {
+test('Seedance 2.6 and 2.6 Flash enforce exact resolution tiers (no 480p on 2.6; no 4K on Flash)', () => {
   for (const variant of VARIANTS) {
     for (const target of variant.allowedResolutions) {
       const ok = runCli([

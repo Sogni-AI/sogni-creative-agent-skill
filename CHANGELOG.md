@@ -1,3 +1,11 @@
+## [3.82.0] - 2026-12-22
+
+- Keep the last beat of a timed edit. When joining clips over one soundtrack, pass the planned length of each shot with `--concat-durations 15,15` to fit small timing differences. `--verify-video` now reports picture and sound lengths separately.
+- HappyWan edit estimates and render summaries now show the length of the selected source instead of the default five seconds.
+- Plan a short film with the microdrama builder, preview shot timings and open the editable cut in Video Studio. You can revise individual shots while keeping the takes you approved.
+- Select 480p for Seedance 2.6 Flash and Flash Uncensored.
+- Use Sogni SDK 5.112.0 and intelligence-client 4.49.1.
+
 ## [3.81.0] - 2026-12-19
 
 - Select `seedance2-6` for Seedance 2.6 or `seedance2-6-uncensored` for Seedance 2.6 Uncensored to make 4–30 second videos at 720p, 1080p or 4K with native audio, and to edit or extend an existing video with `--seedance-task-type edit` or `extend`.

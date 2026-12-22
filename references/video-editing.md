@@ -109,6 +109,8 @@ WAN path (silent clip). Plain single-image i2v (one
 
 This ensures visual continuity — the new clip picks up exactly where the previous one ended.
 
+For timed edits with a known shot list and the original soundtrack, pass the planned seconds per clip, for example `--concat-audio song.wav --concat-durations 15,15`. This fits small frame shortfalls (up to seven frames or 0.3 seconds, whichever is smaller) to their slots. Verify the picture and sound lengths separately with `--verify-video --json` (`videoDuration`, `audioDuration`, and overall `duration`). Leave out the durations for freely cut footage. Never derive shot lengths from the music alone.
+
 When the final stitched output needs a single external soundtrack, add `--concat-audio /path/to/audio.mp3` and optional `--concat-audio-start <sec>` to the same `--concat-videos` command. This is the local-agent advantage over browser-only workflows: generate clips with Sogni, then stitch and mux audio locally.
 
 ## Preserve a Specific Song or Trending Soundtrack

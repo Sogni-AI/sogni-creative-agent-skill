@@ -9286,6 +9286,55 @@ test('--extract-last-frame with non-existent video file returns an error', () =>
   assert.ok(stderr.includes('not found') || stderr.includes('FILE_NOT_FOUND'), `Expected file-not-found error, got: ${stderr}`);
 });
 
+test('timed edits measure both streams, quote the source and retain the final sound', t => {
+  if (['ffmpeg', 'ffprobe'].some(tool => spawnSync(tool, ['-version']).status !== 0)) {
+    t.skip('requires ffmpeg and ffprobe');
+    return;
+  }
+  const dir = mkdtempSync(join(tmpdir(), 'sogni-timed-edits-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const clip = join(dir, 'short.mp4');
+  const mixed = join(dir, 'long-audio.mp4');
+  const bed = join(dir, 'bed.wav');
+  const full = join(dir, 'source.mp4');
+  const output = join(dir, 'joined.mp4');
+  function ffmpeg(...args) {
+    const run = spawnSync('ffmpeg', ['-v', 'error', ...args]);
+    assert.equal(run.status, 0, run.stderr.toString());
+    return run.stdout;
+  }
+  function cli(...args) {
+    const result = runCli([...args, '--json']);
+    assert.equal(result.exitCode, 0, result.stderr);
+    return JSON.parse(result.stdout);
+  }
+  ffmpeg('-f', 'lavfi', '-i', 'color=s=96x64:r=24:d=15', '-c:v', 'libx264', full);
+  ffmpeg('-i', full, '-frames:v', '357', '-c:v', 'libx264', clip);
+  ffmpeg('-i', clip, '-f', 'lavfi', '-i', 'sine=duration=15:sample_rate=48000', '-c:v', 'copy', '-c:a', 'aac', mixed);
+  ffmpeg('-f', 'lavfi', '-i', 'sine=duration=30:sample_rate=48000', '-af', 'volume=0:enable=lt(t\\,29.9)', bed);
+  for (const model of ['happywan', 'happywan-uncensored']) {
+    const quote = cli('--video', '-m', model, '--workflow', 'v2v', '--ref-video', full, '--estimate-video-cost');
+    assert.equal(quote.duration, 15);
+  }
+  const verification = cli('--verify-video', mixed);
+  assert.equal(verification.duration, 15);
+  assert.equal(verification.audioDuration, 15);
+  assert.equal(verification.videoDuration, 14.875);
+  assert.equal(cli('--verify-video', clip).audioDuration, null);
+  const joinArgs = ['--concat-videos', output, clip, clip, '--concat-audio', bed];
+  cli(...joinArgs);
+  assert.equal(cli('--verify-video', output).videoDuration, 29.75);
+  cli(...joinArgs, '--concat-durations', '15,15');
+  const joined = cli('--verify-video', output);
+  assert.equal(joined.videoDuration, 30);
+  assert.equal(joined.audioDuration, 30);
+  const tail = ffmpeg('-ss', '29.94', '-i', output, '-map', '0:a', '-f', 's16le', '-');
+  assert.ok(new Int16Array(tail.buffer, tail.byteOffset, tail.length / 2).some(x => Math.abs(x) > 500));
+  for (const invalid of ['15', '15,17', '15,0']) {
+    assert.notEqual(runCli([...joinArgs, '--concat-durations', invalid]).exitCode, 0);
+  }
+});
+
 test('--concat-videos requires at least 2 clips', () => {
   expectCliError(['--concat-videos', '/tmp/out.mp4', '/tmp/a.mp4'], '--concat-videos requires at least 2 clip');
 });

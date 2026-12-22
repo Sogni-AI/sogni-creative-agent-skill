@@ -4932,6 +4932,7 @@ const options = {
   extractLastFrameOutput: null,
   concatVideos: null, // --concat-videos <out> <clip1> <clip2> [...]
   concatVideosClips: null,
+  concatDurations: null,
   concatAudio: null, // Optional audio file to mux over concatenated clips
   concatAudioStart: null,
   concatFps: null, // --concat-fps <n>: override target fps for concat normalization
@@ -5795,6 +5796,10 @@ for (let i = 0; i < args.length; i++) {
     }
     options.concatVideos = outArg;
     options.concatVideosClips = clips;
+  } else if (arg === '--concat-durations') {
+    const raw = requireFlagValue(args, i, arg);
+    i++;
+    options.concatDurations = raw.split(',').map(value => parseNumberValue(value, arg));
   } else if (arg === '--concat-audio') {
     const raw = requireFlagValue(args, i, arg);
     i++;
@@ -6691,6 +6696,7 @@ General:
                         Normalizes fps/size and fills silent audio so mismatched clips stitch cleanly.
   --concat-fps <n>      Override target fps for --concat-videos (default: highest clip fps)
   --concat-audio <path> Optional audio track to mux over --concat-videos output
+  --concat-durations <s1,s2,...> Fit small picture shortfalls to planned slots with --concat-audio
   --concat-audio-start <sec> Start offset into --concat-audio
   --remix-audio <in> <out>  Rebuild a video's audio without re-encoding video (safe ffmpeg wrapper).
                         Combine with the audio flags below.
@@ -13340,6 +13346,14 @@ async function prepareWan3ReferenceMediaPlan() {
   wan3ReferenceVideoDurationSeconds = totalVideoDuration;
 }
 
+// Editing follows the selected reference window. Keep the SDK request and
+// pricing untouched and use the measured target only for user-facing reports.
+function reportedVideoDuration(fallback) {
+  return isHappywanModelLocal(options.model) && options.referenceTaskType === 'edit' && wan3ReferenceVideoDurationSeconds > 0
+    ? wan3ReferenceVideoDurationSeconds
+    : fallback;
+}
+
 async function prepareHappywanReferenceMediaPlan() {
   const audioSources = [options.refAudio, ...options.refAudios].filter(Boolean);
   const videoSources = [options.refVideo, ...options.refVideos].filter(Boolean);
@@ -14559,18 +14573,26 @@ async function probeVideoStreamInfo(filePath) {
     height: null,
     fps: null,
     duration: null,
+    videoDuration: null,
+    audioDuration: null,
     hasAudio: false,
     videoCodec: null,
     audioCodec: null
   };
   const { result, probe: parsed } = await probeMediaFile(filePath, {
-    entries: ['stream=codec_type,codec_name,width,height,avg_frame_rate,r_frame_rate', 'format=duration'],
+    entries: ['stream=codec_type,codec_name,width,height,avg_frame_rate,r_frame_rate,duration', 'format=duration'],
   });
   if (result.error || result.status !== 0 || !parsed) return info;
   const streams = Array.isArray(parsed.streams) ? parsed.streams : [];
   const video = streams.find((s) => s.codec_type === 'video');
   const audio = streams.find((s) => s.codec_type === 'audio');
   info.hasAudio = Boolean(audio);
+  const seconds = stream => {
+    const value = Number(stream?.duration);
+    return Number.isFinite(value) && value > 0 ? value : null;
+  };
+  info.videoDuration = seconds(video);
+  info.audioDuration = seconds(audio);
   if (video) {
     info.width = Number(video.width) || null;
     info.height = Number(video.height) || null;
@@ -14665,7 +14687,33 @@ async function trimVideoClip(inputPath, startSeconds, durationSeconds, outputPat
 // audio when a clip has no audio track. Here we probe each clip, normalize every
 // video stream to a common fps/size/sar/pixel-format, and synthesize silent
 // audio for clips that have none, so heterogeneous clips stitch cleanly.
-async function buildConcatVideoFromClips(outputPath, clips, { audioPath = null, audioStart = null, targetFps = null } = {}) {
+// A music bed alone never implies a target length. Only an explicit edit plan
+// can correct a small provider shortfall. Keep ordinary joins unchanged.
+function plannedConcatFrames(infos, durations, fps, audioPath) {
+  if (!durations) return null;
+  if (!audioPath || durations.length !== infos.length) {
+    throw Object.assign(new Error('--concat-durations requires --concat-audio and one duration per clip.'), { code: 'INVALID_ARGUMENT' });
+  }
+  let elapsed = 0;
+  let frames = 0;
+  return infos.map((info, index) => {
+    const target = durations[index];
+    const gap = target - info.videoDuration;
+    if (!(target > 0 && info.videoDuration && info.fps) ||
+        gap < -0.5 / info.fps || gap > Math.min(0.3, 7 / info.fps) + 1e-6) {
+      throw Object.assign(new Error(`Clip ${index + 1} needs a measured picture length close to its planned duration. Check the cut or omit --concat-durations.`), { code: 'INVALID_ARGUMENT' });
+    }
+    // Round boundaries, so fractional frame errors cannot accumulate.
+    elapsed += target;
+    const boundary = Math.round(elapsed * fps);
+    const count = boundary - frames;
+    frames = boundary;
+    if (count < 1) throw Object.assign(new Error('Each planned clip must cover at least one output frame.'), { code: 'INVALID_ARGUMENT' });
+    return count;
+  });
+}
+
+async function buildConcatVideoFromClips(outputPath, clips, { audioPath = null, audioStart = null, targetFps = null, durations = null } = {}) {
   sanitizePath(outputPath, '--output path');
   clips.forEach((c, i) => sanitizePath(c, `clip[${i}]`));
   if (audioPath) sanitizePath(audioPath, '--concat-audio');
@@ -14687,7 +14735,10 @@ async function buildConcatVideoFromClips(outputPath, clips, { audioPath = null, 
     ? targetFps
     : (fpsList.length ? Math.max(...fpsList) : 24);
   fps = Math.max(1, Math.round(fps));
-  const totalDuration = infos.reduce((sum, x) => sum + (x.duration || 0), 0);
+  const planned = plannedConcatFrames(infos, durations, fps, audioPath);
+  const totalDuration = planned
+    ? planned.reduce((sum, count) => sum + count, 0) / fps
+    : infos.reduce((sum, x) => sum + (x.duration || 0), 0);
   if (audioPath && !(totalDuration > 0)) {
     const err = new Error('Cannot replace concatenated audio without readable clip durations.');
     err.code = 'FFPROBE_VERIFY_FAILED';
@@ -14699,8 +14750,11 @@ async function buildConcatVideoFromClips(outputPath, clips, { audioPath = null, 
   const filterParts = [];
   const concatInputs = [];
   infos.forEach((info, idx) => {
+    const timing = planned
+      ? `settb=AVTB,setpts=(PTS-STARTPTS)*${(planned[idx] / fps / info.videoDuration).toFixed(12)},fps=${fps},tpad=stop_mode=clone:stop=1,trim=end_frame=${planned[idx]}`
+      : `fps=${fps}`;
     filterParts.push(
-      `[${idx}:v]fps=${fps},scale=${targetW}:${targetH}:force_original_aspect_ratio=decrease,` +
+      `[${idx}:v]${timing},scale=${targetW}:${targetH}:force_original_aspect_ratio=decrease,` +
       `pad=${targetW}:${targetH}:(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p[v${idx}]`
     );
     if (!audioPath) {
@@ -16882,7 +16936,7 @@ async function quoteVideoConfig(client, config) {
         fps,
         frames,
         // The clip's length, as a render's result reports it.
-        duration: options.frames ? options.frames / options.fps : options.duration,
+        duration: reportedVideoDuration(options.frames ? options.frames / options.fps : options.duration),
         ...(Number.isFinite(params.steps) ? { steps: params.steps } : {}),
         count: params.numberOfMedia,
         ...(params.keyframeCount ? { keyframeCount: params.keyframeCount } : {}),
@@ -17676,12 +17730,12 @@ async function main() {
         }));
       } else {
         const audio = verification.hasAudio
-          ? `audio=${verification.audioCodec || 'present'}`
+          ? `audio=${verification.audioCodec || 'present'}${verification.audioDuration ? ' ' + verification.audioDuration.toFixed(3) + 's' : ''}`
           : 'audio=none';
         console.log(
           `Verified video: ${videoPath} ` +
           `(${verification.width}x${verification.height}, ${verification.fps} fps, ` +
-          `${verification.duration.toFixed(3)}s, video=${verification.videoCodec}, ${audio})`
+          `${verification.duration.toFixed(3)}s, video=${verification.videoCodec}${verification.videoDuration ? ' ' + verification.videoDuration.toFixed(3) + 's' : ''}, ${audio})`
         );
       }
       return;
@@ -17706,7 +17760,8 @@ async function main() {
       await buildConcatVideoFromClips(outputPath, clips, {
         audioPath: concatAudio,
         audioStart: options.concatAudioStart,
-        targetFps: options.concatFps
+        targetFps: options.concatFps,
+        durations: options.concatDurations
       });
       if (options.json || JSON_ERROR_MODE) {
         console.log(JSON.stringify({
@@ -17943,7 +17998,7 @@ async function main() {
       });
       const estimate = await client.estimateVideoCost(estimateParams);
       if (options.json) {
-        const duration = options.frames ? Math.max(1, Math.round((options.frames - 1) / options.fps)) : options.duration;
+        const duration = reportedVideoDuration(options.frames ? Math.max(1, Math.round((options.frames - 1) / options.fps)) : options.duration);
         const delivered = isMiniMaxH3TwoStageModel(options.model)
           ? minimaxH3TwoStageDeliveredSize(options.width, options.height)
           : null;
@@ -19357,7 +19412,7 @@ async function main() {
       if (options.video) {
         renderInfo.workflow = options.videoWorkflow;
         renderInfo.fps = options.fps;
-        renderInfo.duration = options.frames ? options.frames / options.fps : options.duration;
+        renderInfo.duration = reportedVideoDuration(options.frames ? options.frames / options.fps : options.duration);
         if (options.frames) renderInfo.frames = options.frames;
         if (options.targetResolution) renderInfo.targetResolution = options.targetResolution;
         if (options.autoResizeVideoAssets !== null) {
@@ -19642,7 +19697,7 @@ async function main() {
         if (options.video) {
           output.workflow = options.videoWorkflow;
           output.fps = options.fps;
-          output.duration = options.frames ? options.frames / options.fps : options.duration;
+          output.duration = reportedVideoDuration(options.frames ? options.frames / options.fps : options.duration);
           if (options.frames) output.frames = options.frames;
           if (options.targetResolution) output.targetResolution = options.targetResolution;
           if (isMiniMaxH3TwoStageModel(options.model)) {
@@ -19798,7 +19853,7 @@ async function main() {
         count: Number.isFinite(options.count) ? options.count : null,
         tokenType: options.tokenType || 'spark',
         fps: options.video ? options.fps : null,
-        duration: options.video ? (options.frames ? options.frames / options.fps : options.duration) : null,
+        duration: options.video ? reportedVideoDuration(options.frames ? options.frames / options.fps : options.duration) : null,
         frames: options.video ? (options.frames ?? null) : null,
         autoResizeVideoAssets: options.video ? (options.autoResizeVideoAssets ?? null) : null,
         refImage: options.video ? (options.refImage ?? null) : null,

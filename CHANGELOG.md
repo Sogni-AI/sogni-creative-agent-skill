@@ -1,3 +1,9 @@
+## [3.82.1] - 2026-12-23
+
+- Seedance 2.5/2.6 and HappyWan video edits and extensions now match the submitted canvas dimensions to the source video's orientation (including rotated phone clips), so portrait edits no longer record 16:9 project dimensions or show pillarbox frames in history.
+- Updated MiniMax H3 Prism help and model guides to Singularity V3, and expanded microdrama guidance for Studio guest editing and handoffs.
+- Use Sogni SDK 5.112.0 and intelligence-client 4.49.2.
+
 ## [3.82.0] - 2026-12-22
 
 - Keep the last beat of a timed edit. When joining clips over one soundtrack, pass the planned length of each shot with `--concat-durations 15,15` to fit small timing differences. `--verify-video` now reports picture and sound lengths separately.

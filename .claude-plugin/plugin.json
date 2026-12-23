@@ -1,6 +1,6 @@
 {
   "name": "sogni-creative-agent",
-  "version": "3.82.0",
+  "version": "3.82.1",
   "description": "Sogni Creative Agent: image, 3D, speech, video, and music generation via Sogni AI's decentralized GPU network. Supports personas, persistent memories, style transfer, editable Studio microdramas and multi-step creative workflows.",
   "author": {
     "name": "Sogni AI",

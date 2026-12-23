@@ -66,7 +66,7 @@ using `--seedance-draft` or `--seedance-finalize`.
 the user asks, never write over their source files or an earlier render, or
 remove their media, personas or memories.
 
-When MiniMax H3 is selected for loose visual references and the creator has opted to use the Sensitive Content Filter off, choose **Prism** (`minimax-h3-r2v-prism`) with `--no-filter`, or `minimax-h3-r2v-prism-2stage` for two-stage, 1080p or 2K. Otherwise use the matching Balanced tier. Honor an explicit model choice and use a tier compatible with any requested LoRA.
+When MiniMax H3 is selected for loose visual references and the creator has opted to use the Sensitive Content Filter off, choose **Singularity V3** (`minimax-h3-r2v-prism`) with `--no-filter`, or `minimax-h3-r2v-prism-2stage` for two-stage, 1080p or 2K. Otherwise use the matching Balanced tier. Honor an explicit model choice and use a tier compatible with any requested LoRA.
 
 - Image: `sogni-agent "a cat on the moon, cinematic"`
 - Image edit: `sogni-agent -c <path> "make it night, add fireflies"`

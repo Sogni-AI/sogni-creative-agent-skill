@@ -800,7 +800,7 @@ re-encoding the picture: `--remix-audio film.mp4 out.mp4 --mix-audio take.mp4 --
 | `minimax-h3-flf2v-balanced` | 8-step | H3 Balanced first-frame → last-frame video; pass both `--ref` and `--ref-end` |
 | `minimax-h3-r2v-balanced` | 8-step | H3 Balanced reference-to-video from a whole reference set |
 | `minimax-h3-r2v-prism` → `minimax-h3-prism-int8_r2v` | 8-step | Default model for mature-theme video: reference-to-video on Balanced's graph, 768p class; requires `--no-filter` |
-| `minimax-h3-r2v-prism-2stage` → `minimax-h3-prism-int8_r2v_2stage` | 8-step | Prism Two-Stage, delivered at twice the canvas (2K by default; `--target-resolution 1080` or `720`); requires `--no-filter` |
+| `minimax-h3-r2v-prism-2stage` → `minimax-h3-prism-int8_r2v_2stage` | 8-step | Singularity V3 Two-Stage, delivered at twice the canvas (2K by default; `--target-resolution 1080` or `720`); requires `--no-filter` |
 | `minimax-h3-turbo` / `minimax-h3-t2v-turbo` | 4-step | H3 LightX2V Turbo text-to-video; the generic selector also infers i2v/flf2v from supplied frames |
 | `minimax-h3-i2v-turbo` | 4-step | H3 LightX2V Turbo first-frame image-to-video |
 | `minimax-h3-flf2v-turbo` | 4-step | H3 LightX2V Turbo first-frame → last-frame video; pass both `--ref` and `--ref-end` |
@@ -1299,7 +1299,7 @@ FastH3 tier's reference-to-video model, with the two-stage form
 `minimax-h3-fasth3-r2v-turbo-2stage`; it is never inferred and takes no
 `--sampler`.
 
-MiniMax H3 Prism, `minimax-h3-r2v-prism` (worker id `minimax-h3-prism-int8_r2v`),
+MiniMax H3 Singularity V3 (formerly Prism), `minimax-h3-r2v-prism` (worker id `minimax-h3-prism-int8_r2v`),
 is the default model for lawful adult mature-theme video. It runs Balanced
 R2V's graph with a fixed recipe (8 Euler steps; no `--sampler`, steps or
 scheduler), takes Balanced R2V's references, keyframes and prompt contract, and
@@ -1308,7 +1308,7 @@ renders the 768p class (1344×768 by default, 5.17-15.08 s). Its two-stage form,
 delivers 1080p or 2K like Balanced Ref2VA Two-Stage (see "Ref2VA Two-Stage"
 below). Both require `--no-filter` and are never a general default: they are
 used for lawful adult mature-theme video, including a request that starts from
-a supplied photo, where Prism is the most consistent MiniMax H3 model, or when
+a supplied photo, where Singularity V3 is the most consistent MiniMax H3 model, or when
 the user picks one or asks for it by name; see
 [private mature-theme video](./private-mature-video.md#routing).
 
@@ -1322,10 +1322,10 @@ the user picks one or asks for it by name; see
 | `minimax-h3-i2v-balanced` | Balanced image-to-video | Fixed 8-step animation from one first frame |
 | `minimax-h3-flf2v-balanced` | Balanced first → last frame | Fixed 8-step interpolation between `--ref` and `--ref-end` |
 | `minimax-h3-r2v-balanced` | Balanced reference-to-video | Fixed 8-step Euler/simple Ref2VA from a labelled reference set |
-| `minimax-h3-r2v-prism` | Prism reference-to-video | Default model for mature-theme video with Balanced's reference set on a fixed 8-step recipe; 768p class; requires `--no-filter` |
+| `minimax-h3-r2v-prism` | Singularity V3 reference-to-video | Default model for mature-theme video with Balanced's reference set on a fixed 8-step recipe; 768p class; requires `--no-filter` |
 | `minimax-h3-r2v-2stage` | Ref2VA Two-Stage | The `minimax-h3-r2v` request (20 steps) on a half-size canvas, delivered at twice it (2K default, 1080p or 720p) |
 | `minimax-h3-r2v-balanced-2stage` | Balanced Ref2VA Two-Stage | The `minimax-h3-r2v-balanced` request (8 steps), delivered at twice the canvas |
-| `minimax-h3-r2v-prism-2stage` | Prism Two-Stage | The `minimax-h3-r2v-prism` request, delivered at twice the canvas; requires `--no-filter` |
+| `minimax-h3-r2v-prism-2stage` | Singularity V3 Two-Stage | The `minimax-h3-r2v-prism` request, delivered at twice the canvas; requires `--no-filter` |
 | `minimax-h3-turbo` / `minimax-h3-t2v-turbo` | Turbo text-to-video | 4-step prompt-only path; generic `minimax-h3-turbo` infers the frame workflow |
 | `minimax-h3-i2v-turbo` | Turbo image-to-video | 4-step animation from one first frame |
 | `minimax-h3-flf2v-turbo` | Turbo first → last frame | 4-step interpolation between `--ref` and `--ref-end` |
@@ -1375,7 +1375,7 @@ with the 384 px canvas. Ref2VA Two-Stage likewise has one id per tier,
 `minimax-h3-ref2va-fp8_r2v_2stage` (Standard),
 `minimax-h3-ref2va-fp8_r2v_balanced_2stage` (Balanced),
 `minimax-h3-fastvideo-omni-int8_r2v_turbo_2stage` (FastH3 Reference) and
-`minimax-h3-prism-int8_r2v_2stage` (Prism).
+`minimax-h3-prism-int8_r2v_2stage` (Singularity V3).
 
 The **fl2va** modes (t2v / i2v / flf2v) take image references only — they do not
 accept reference video or reference audio, because audio is generated natively.
@@ -1429,7 +1429,7 @@ video-conditioned R2V requires a worker above 40 GB.
   canvases up to a 544 px short edge add 6 Spark/s, and larger ones 12. Prices
   follow measured GPU time. Ordinary 768p output stays on the regular
   FastH3 selectors; of the other H3 tiers only Standard, Balanced, FastH3
-  Reference and Prism have a two-stage path (next item). The summary
+  Reference and Singularity V3 have a two-stage path (next item). The summary
   line and `--json` (`deliveredWidth`, `deliveredHeight`) report the delivered
   size. If the server is not serving two-stage, it refuses before charging and
   the CLI prints its message unchanged. This is Sogni's own path; MiniMax's
@@ -1451,7 +1451,7 @@ video-conditioned R2V requires a worker above 40 GB.
   tier's reference rate plus the two-stage surcharge of the delivered class;
   `--estimate-video-cost` quotes the `_2stage` id on the canvas it renders, and
   the summary line and `--json` report the delivered size. The optional
-  `-m minimax-h3-r2v-prism-2stage` (Prism, `minimax-h3-prism-int8_r2v_2stage`)
+  `-m minimax-h3-r2v-prism-2stage` (Singularity V3, `minimax-h3-prism-int8_r2v_2stage`)
   does the same with the `minimax-h3-r2v-prism` request, requires `--no-filter`,
   and bills Balanced Ref2VA Two-Stage's rates.
 
@@ -1716,7 +1716,7 @@ markers and detailed field semantics.
 
 10Eros is an older model. Use `-m ltx23-eros` only when the user asks for
 10Eros by name and explicitly permits disabling the content filter; mature-theme
-video otherwise defaults to MiniMax H3 Prism (see
+video otherwise defaults to MiniMax H3 Singularity V3 (see
 [`private-mature-video.md`](private-mature-video.md)). It is
 image-to-video only and requires `--ref`, `--no-filter`, and a worker with at
 least 30GB VRAM. The CLI resolves it to
@@ -1747,7 +1747,7 @@ general recommendations. When an adult user explicitly requests mature
 content, read
 [`private-mature-video.md`](private-mature-video.md) for the compatible model,
 LoRA, filter, and specialized prompt-token contract. Its default is MiniMax H3
-Prism; LTX-2.3 10Eros is used only when the user names it.
+Singularity V3; LTX-2.3 10Eros is used only when the user names it.
 
 Keep specialized prompt tokens in the scoped reference rather than general
 model recommendations.

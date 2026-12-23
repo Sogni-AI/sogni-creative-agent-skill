@@ -6857,10 +6857,10 @@ state negatives in the structured prompt.):
   minimax-h3-flf2v-balanced         Balanced first-frame -> last-frame (--ref plus --ref-end)
   minimax-h3-r2v-balanced           Balanced Ref2VA with loose image/video/audio references; with the filter
                                      off, use minimax-h3-r2v-prism instead
-  minimax-h3-r2v-prism              Prism Ref2VA, the reference-to-video model whenever the filter is off (any
+  minimax-h3-r2v-prism              Singularity V3 Ref2VA, the reference-to-video model whenever the filter is off (any
                                      theme), on Balanced's graph: 768p class, Balanced's references, keyframes
                                      and LoRAs; requires --no-filter
-  minimax-h3-r2v-prism-2stage       Prism Two-Stage: the minimax-h3-r2v-prism request, delivered at twice the
+  minimax-h3-r2v-prism-2stage       Singularity V3 Two-Stage: the minimax-h3-r2v-prism request, delivered at twice the
                                      canvas like minimax-h3-r2v-balanced-2stage; requires --no-filter
   minimax-h3-r2v-2stage             Ref2VA Two-Stage: the minimax-h3-r2v request (20 steps), delivered at twice the
                                      canvas, 2K by default (1344x768 -> 2688x1536); --target-resolution 1080 or 720
@@ -7411,7 +7411,7 @@ if (options.video) {
   }
   if (isMiniMaxH3PrismSelectionLocal(options.model) && !options.noFilter) {
     fatalCliError(
-      'MiniMax H3 Prism is an opt-in mature-theme model and requires --no-filter.',
+      'MiniMax H3 Singularity V3 is an opt-in mature-theme model and requires --no-filter.',
       { code: 'INVALID_ARGUMENT' }
     );
   }
@@ -7928,7 +7928,7 @@ if (options.music) {
   // A configured default (OpenClaw videoModels) reaches here without the -m
   // check above, so Prism's --no-filter requirement is checked again.
   if (isMiniMaxH3PrismSelectionLocal(options.model) && !options.noFilter) {
-    fatalCliError('MiniMax H3 Prism requires explicit --no-filter acknowledgement.', {
+    fatalCliError('MiniMax H3 Singularity V3 requires explicit --no-filter acknowledgement.', {
       code: 'INVALID_ARGUMENT',
       details: { model: options.model, requiredFlag: '--no-filter' },
       hint: `Retry with --video -m ${isMiniMaxH3TwoStageModel(options.model)
@@ -8011,7 +8011,7 @@ if (options.music) {
       code: 'INVALID_ARGUMENT',
       details: { flag: '--target-resolution', value: '2K', model: options.model },
       hint: isMiniMaxH3PrismSelectionLocal(options.model)
-        ? `Use -m ${MINIMAX_H3_R2V_PRISM_TWO_STAGE_SELECTOR} --no-filter for 2K MiniMax H3 Prism, or pass the short side in pixels.`
+        ? `Use -m ${MINIMAX_H3_R2V_PRISM_TWO_STAGE_SELECTOR} --no-filter for 2K MiniMax H3 Singularity V3, or pass the short side in pixels.`
         : isMiniMaxH3R2vModel(options.model)
           ? 'Use -m minimax-h3-fasth3-r2v-turbo-2stage for 2K MiniMax H3 reference-to-video, or pass the short side in pixels.'
           : 'Use -m minimax-h3-fasth3-turbo-2stage for 2K MiniMax H3 video, or pass the short side in pixels.'

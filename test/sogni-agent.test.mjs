@@ -3960,6 +3960,42 @@ test('seedance 2.5 accepts an explicit extension task contract', () => {
   assert.equal(state.lastVideoProject.duration, 8);
 });
 
+test('seedance 2.6 edit submits portrait canvas dimensions matching local @Video1', async () => {
+  const tempDir = mkdtempSync(join(tmpdir(), 'sogni-agent-seedance26-edit-portrait-'));
+  const videoPath = join(tempDir, 'portrait.mp4');
+  const fakeFfprobe = join(tempDir, 'fake-ffprobe.mjs');
+  writeFileSync(videoPath, Buffer.from('fake mp4 bytes'));
+  writeFileSync(
+    fakeFfprobe,
+    `#!/usr/bin/env node\nconsole.log(JSON.stringify({ streams: [{ codec_type: 'video', codec_name: 'h264', width: 1080, height: 1920, sample_aspect_ratio: '1:1', avg_frame_rate: '24/1', r_frame_rate: '24/1', duration: '8' }], format: { format_name: 'mov,mp4,m4a,3gp,3g2,mj2', duration: '8' } }));\n`
+  );
+  chmodSync(fakeFfprobe, 0o755);
+
+  await withTestApiServer(async (apiBaseUrl) => {
+    const { exitCode, state, stderr } = await runCliAsync(
+      [
+        '--video',
+        '-m', 'seedance2-6-uncensored',
+        '--seedance-task-type', 'edit',
+        '--ref-video', videoPath,
+        '--duration', '8',
+        '--target-resolution', '1080',
+        '--api-base-url', apiBaseUrl,
+        'Edit @Video1 to replace the jacket with a red trench coat.'
+      ],
+      {
+        FFPROBE_PATH: fakeFfprobe,
+        SOGNI_ALLOW_UNSAFE_API_BASE_URL: '1',
+      }
+    );
+    assert.equal(exitCode, 0, stderr);
+    assert.equal(state.lastVideoProject.modelId, 'seedance-2-6-uncensored');
+    assert.equal(state.lastVideoProject.seedanceTaskType, 'edit');
+    assert.equal(state.lastVideoProject.width, 1080);
+    assert.equal(state.lastVideoProject.height, 1920);
+  });
+});
+
 test('seedance 2.5 first-frame generation keeps its frame anchor without an omni task type', () => {
   const { exitCode, state } = runCli([
     '--video',

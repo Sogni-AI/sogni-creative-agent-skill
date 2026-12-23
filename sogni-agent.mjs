@@ -3056,6 +3056,15 @@ function seedanceFrameCanvas(frameWidth, frameHeight, band) {
   return { width, height };
 }
 
+function resolveSeedanceCanvasBand() {
+  let band = options.seedanceDraft ? '480p' : seedanceResolutionBand(options.width, options.height);
+  if (isSeedance26ModelSelectionLocal(options.model)) {
+    if (band === '480p' && !isSeedance26FlashModelSelectionLocal(options.model)) band = '720p';
+    if (isSeedance26FlashModelSelectionLocal(options.model) && band === '4k') band = '1080p';
+  }
+  return band;
+}
+
 // The frames a Seedance 2.5 frame take sends: each at its own size (shrunk only
 // past a 4K render's), and the last frame cover-cropped to the first frame's
 // size as the wrapper does.
@@ -9891,12 +9900,7 @@ if (options.video) {
   // frame is measured once it is downloaded, at the render.
   const seedanceFrames = seedanceFramesAsGiven();
   if (seedanceFrames) {
-    let frameBand = options.seedanceDraft ? '480p' : seedanceResolutionBand(options.width, options.height);
-    if (isSeedance26ModelSelectionLocal(options.model)) {
-      if (frameBand === '480p') frameBand = '720p';
-      if (isSeedance26FlashModelSelectionLocal(options.model) && frameBand === '4k') frameBand = '1080p';
-    }
-    options._seedanceFrameBand = frameBand;
+    options._seedanceFrameBand = resolveSeedanceCanvasBand();
     const framePath = options.refImage || options.refImageEnd;
     if (!isHttpUrl(framePath) && existsSync(framePath)) {
       const dims = getImageDimensionsFromBuffer(readFileSync(framePath));
@@ -14605,6 +14609,38 @@ async function probeVideoStreamInfo(filePath) {
   return info;
 }
 
+// Probe a local video's upright display dimensions (accounting for non-square
+// pixels and display-matrix / tag rotation). Returns null when ffprobe is
+// unavailable or cannot read a video stream.
+async function probeVideoDisplayDimensions(filePath) {
+  const { result, probe: parsed } = await probeMediaFile(filePath, {
+    args: ['-select_streams', 'v:0'],
+    entries: ['stream=width,height,sample_aspect_ratio:stream_side_data=rotation:stream_tags=rotate'],
+  });
+  if (result.error || result.status !== 0 || !parsed) return null;
+  const video = Array.isArray(parsed.streams) ? parsed.streams[0] : null;
+  const codedWidth = Number(video?.width);
+  const codedHeight = Number(video?.height);
+  if (!Number.isFinite(codedWidth) || codedWidth <= 0 || !Number.isFinite(codedHeight) || codedHeight <= 0) {
+    return null;
+  }
+  const sar = video?.sample_aspect_ratio;
+  const square = ['1:1', 'N/A', '0:1', undefined].includes(sar);
+  const [sarW, sarH] = square ? [1, 1] : String(sar).split(':').map(Number);
+  const uprightWidth = !square && sarW > 0 && sarH > 0
+    ? Math.round((codedWidth * sarW) / sarH / 2) * 2
+    : codedWidth;
+  const sideRotation = Array.isArray(video?.side_data_list)
+    ? video.side_data_list.find((item) => item && 'rotation' in item)?.rotation
+    : undefined;
+  const rotation = Number(sideRotation ?? video?.tags?.rotate ?? 0);
+  const turned = Number.isFinite(rotation) && Math.abs(rotation) % 180 === 90;
+  return {
+    width: turned ? codedHeight : uprightWidth,
+    height: turned ? uprightWidth : codedHeight,
+  };
+}
+
 async function verifyVideoFile(videoPath) {
   sanitizePath(videoPath, 'video path');
   const info = await probeVideoStreamInfo(videoPath);
@@ -16611,6 +16647,45 @@ function seedanceFramesAsGiven() {
     && !cliSet.width && !cliSet.height && !exactPixelsFromPrompt;
 }
 
+// Seedance 2.5/2.6 edit/extend and HappyWan edit/extend inherit @Video1's
+// aspect ratio on the provider (ratio="adaptive"), so align the submitted
+// canvas width/height to @Video1's display geometry at the requested resolution
+// tier. Keeps quotes, summaries, and project history dimensions accurate.
+async function applyInheritedSourceVideoCanvas() {
+  if (!options.video || !options.refVideo) return;
+  if (cliSet.width || cliSet.height || exactPixelsFromPrompt) return;
+
+  const isSeedanceSourceTask =
+    isSeedance25Or26ModelSelectionLocal(options.model)
+    && options.seedanceFinalize === null
+    && (options.seedanceTaskType === 'edit' || options.seedanceTaskType === 'extend');
+  const isHappywanSourceTask =
+    isHappywanModelLocal(options.model)
+    && (options.referenceTaskType === 'edit' || options.referenceTaskType === 'extend');
+
+  if (!isSeedanceSourceTask && !isHappywanSourceTask) return;
+  if (isHttpUrl(options.refVideo) || !existsSync(options.refVideo)) return;
+
+  const dims = await probeVideoDisplayDimensions(options.refVideo);
+  if (!dims?.width || !dims?.height) return;
+
+  if (isSeedanceSourceTask) {
+    Object.assign(options, seedanceFrameCanvas(dims.width, dims.height, resolveSeedanceCanvasBand()));
+    return;
+  }
+
+  if (isHappywanSourceTask) {
+    const tier = options._happywanTier || happywanResolutionTier(
+      (cliSet.targetResolution || targetResolutionFromPrompt)
+        ? options.targetResolution
+        : HAPPYWAN_DEFAULT_RESOLUTION
+    );
+    const canvas = happywanFrameCanvas(dims.width, dims.height, tier);
+    options.width = canvas.width;
+    options.height = canvas.height;
+  }
+}
+
 // The keyframes a render pinned, for --json output and render info.
 function describeKeyframesForOutput() {
   return options.keyframes.map(({ image, seconds, frameIndex }) => ({
@@ -17384,6 +17459,7 @@ async function main() {
     } else if (options.video && isHappywanModelLocal(options.model)) {
       await prepareHappywanReferenceMediaPlan();
     }
+    await applyInheritedSourceVideoCanvas();
 
     if (options.showVersion) {
       if (options.json) {

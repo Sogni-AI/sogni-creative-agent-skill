@@ -4,15 +4,15 @@ Use this reference for lawful adult mature-theme video requests.
 
 ## Routing
 
-As of 2026-11, default to MiniMax H3 Prism for every lawful adult mature-theme
+As of 2026-12, default to MiniMax H3 Singularity V3 for every lawful adult mature-theme
 video request: `minimax-h3-r2v-prism`, or `minimax-h3-r2v-prism-2stage` for
 1080p or 2K, both with `--no-filter`. That includes a request that starts from
 a supplied photo or still: pass each image as a reference (`--ref`, then `-c`)
 and give it its job in the six-field Ref2VA prompt
 ([Ref2VA contract](./video-prompting.md#minimax-h3-reference-to-video-r2v)).
 
-Prism is reference-to-video, so it pins no first or last frame. Use Balanced,
-with `--no-filter`, only where Prism cannot do the job:
+Singularity V3 is reference-to-video, so it pins no first or last frame. Use Balanced,
+with `--no-filter`, only where Singularity V3 cannot do the job:
 
 - No image or video to reference: `minimax-h3-t2v-balanced`.
 - The creator says a photo must be the exact first frame, or the exact first
@@ -44,7 +44,7 @@ Seedance 2.5 Flash Uncensored uses `seedance2-5-flash-uncensored` (SDK ID `seeda
 
 Seedance 2.6 Uncensored (`seedance2-6-uncensored`, SDK ID `seedance-2-6-uncensored`) supports 4–30 seconds at 24 fps in 720p (default), 1080p, or 4K (no 480p) with MP4/MOV, last-frame export, and up to 30 images / 10 videos / 10 audios (50 total). Seedance 2.6 Flash Uncensored (`seedance2-6-flash-uncensored`, SDK ID `seedance-2-6-flash-uncensored`) supports 4–30 seconds at 24 fps in 480p, 720p (default), or 1080p (no 4K) with up to 10 images / 5 videos / 5 audios (20 total). Both use the shared likeness agreement and are selected only when explicitly requested.
 
-## MiniMax H3 Prism
+## MiniMax H3 Singularity V3
 
 `minimax-h3-r2v-prism` (worker id `minimax-h3-prism-int8_r2v`) is a community
 merge of two MiniMax H3 reference-to-video finetunes that renders adult scenes
@@ -179,7 +179,7 @@ write it like this:
 - Use the plain words a person would write, such as "the very tip of his penis"
   or "the small opening at the tip", never "the tip of the glans" or "a thick
   rope".
-- With a climax keyframe (on MiniMax H3 Prism, for example), place the squirt
+- With a climax keyframe (on MiniMax H3 Singularity V3, for example), place the squirt
   the climax keyframe shows at that keyframe's time, in the shot on screen then.
 
 ## LTX-2.3 10Eros (only when named)

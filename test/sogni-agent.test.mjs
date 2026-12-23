@@ -3177,7 +3177,7 @@ test('bare MiniMax H3 Balanced selector infers frame modes and accepts explicit 
   assert.equal(r2v.state.lastVideoProject.height, 768);
 });
 
-test('MiniMax H3 Prism resolves to its own reference-to-video id with --no-filter', () => {
+test('MiniMax H3 Singularity V3 resolves to its own reference-to-video id with --no-filter', () => {
   for (const model of ['minimax-h3-r2v-prism', 'minimax-h3-prism-int8_r2v', 'MINIMAX-H3-R2V-PRISM']) {
     const { exitCode, state, stderr } = runCli([
       '--video', '-m', model, '--no-filter', '--duration', '5', '-c', SCREENSHOT_FIXTURE,
@@ -3190,7 +3190,7 @@ test('MiniMax H3 Prism resolves to its own reference-to-video id with --no-filte
     assert.equal(project.height, 768, model);
     assert.equal(project.frames, 124, model);
     assert.equal(project.fps, 24, model);
-    // The worker fixes Prism's recipe, as for Balanced: the CLI sends no steps or sampler.
+    // The worker fixes Singularity V3's recipe, as for Balanced: the CLI sends no steps or sampler.
     assert.equal(project.steps, undefined, model);
     assert.equal(project.sampler, undefined, model);
     assert.equal(project.disableNSFWFilter, true, model);
@@ -3203,29 +3203,29 @@ test('MiniMax H3 Prism resolves to its own reference-to-video id with --no-filte
   assert.equal(longest.state.lastVideoProject.frames, 362);
 });
 
-test('MiniMax H3 Prism requires --no-filter, from -m and from a configured default', () => {
+test('MiniMax H3 Singularity V3 requires --no-filter, from -m and from a configured default', () => {
   for (const model of ['minimax-h3-r2v-prism', 'minimax-h3-prism-int8_r2v']) {
     const { exitCode, state, stderr } = runCli(['--video', '-m', model, '-c', SCREENSHOT_FIXTURE, 'Use <Picture 1>.']);
     assert.equal(exitCode, 1, model);
-    assert.match(stderr, /MiniMax H3 Prism is an opt-in mature-theme model and requires --no-filter/, model);
+    assert.match(stderr, /MiniMax H3 Singularity V3 is an opt-in mature-theme model and requires --no-filter/, model);
     assert.equal(state?.lastVideoProject ?? null, null, model);
   }
   const configured = runCli(['--video', 'A quiet room.'], {
     OPENCLAW_PLUGIN_CONFIG: JSON.stringify({ videoModels: { t2v: 'minimax-h3-prism-int8_r2v' } })
   });
   assert.equal(configured.exitCode, 1);
-  assert.match(configured.stderr, /MiniMax H3 Prism requires explicit --no-filter acknowledgement/);
+  assert.match(configured.stderr, /MiniMax H3 Singularity V3 requires explicit --no-filter acknowledgement/);
   assert.equal(configured.state?.lastVideoProject ?? null, null);
 });
 
-test('MiniMax H3 Prism is reference-to-video only: one-stage, no sampler, keyframes allowed', () => {
+test('MiniMax H3 Singularity V3 is reference-to-video only: one-stage, no sampler, keyframes allowed', () => {
   const twoK = runCli([
     '--video', '-m', 'minimax-h3-r2v-prism', '--no-filter', '--target-resolution', '2K',
     '-c', SCREENSHOT_FIXTURE, 'Use <Picture 1>.'
   ]);
   assert.equal(twoK.exitCode, 1);
   assert.match(twoK.stderr, /--target-resolution 2K is the MiniMax H3 Two-Stage delivered size/);
-  assert.match(twoK.stderr, /Use -m minimax-h3-r2v-prism-2stage --no-filter for 2K MiniMax H3 Prism/);
+  assert.match(twoK.stderr, /Use -m minimax-h3-r2v-prism-2stage --no-filter for 2K MiniMax H3 Singularity V3/);
   assert.equal(twoK.state?.lastVideoProject ?? null, null);
 
   const sampler = runCli([
@@ -3254,7 +3254,7 @@ test('MiniMax H3 Prism is reference-to-video only: one-stage, no sampler, keyfra
   assert.equal(keyframed.state.lastVideoProject.keyframes.length, 1);
 });
 
-test('no family selector or default resolves to MiniMax H3 Prism', () => {
+test('no family selector or default resolves to MiniMax H3 Singularity V3', () => {
   for (const [args, expected] of [
     [['-m', 'minimax-h3', '--workflow', 'r2v', '-c', SCREENSHOT_FIXTURE], 'minimax-h3-fastvideo-omni-int8_r2v_turbo'],
     [['-m', 'minimax-h3-balanced', '--workflow', 'r2v', '-c', SCREENSHOT_FIXTURE], 'minimax-h3-ref2va-fp8_r2v_balanced'],
@@ -3270,7 +3270,7 @@ test('no family selector or default resolves to MiniMax H3 Prism', () => {
   }
 });
 
-test('MiniMax H3 Prism Two-Stage sends the Prism request on its 2stage id with --no-filter', () => {
+test('MiniMax H3 Singularity V3 Two-Stage sends the Singularity V3 request on its 2stage id with --no-filter', () => {
   for (const model of ['minimax-h3-r2v-prism-2stage', 'minimax-h3-prism-int8_r2v_2stage', 'MINIMAX-H3-R2V-PRISM-2STAGE']) {
     const { exitCode, state, stderr } = runCli([
       '--video', '-m', model, '--no-filter', '--duration', '5', '--ref', SCREENSHOT_FIXTURE, '-c', SCREENSHOT_FIXTURE,
@@ -3285,7 +3285,7 @@ test('MiniMax H3 Prism Two-Stage sends the Prism request on its 2stage id with -
     assert.deepEqual([project.width, project.height], [1344, 768], model);
     assert.equal(project.frames, 124, model);
     assert.equal(project.fps, 24, model);
-    // Prism's recipe is fixed in the worker: no steps, guidance or sampler sent.
+    // Singularity V3's recipe is fixed in the worker: no steps, guidance or sampler sent.
     assert.equal(project.steps, undefined, model);
     assert.equal(project.guidance, undefined, model);
     assert.equal(project.sampler, undefined, model);
@@ -3295,7 +3295,7 @@ test('MiniMax H3 Prism Two-Stage sends the Prism request on its 2stage id with -
     assert.match(stderr, /MiniMax H3 Ref2VA Two-Stage: delivered at 2688x1536 \(twice the 1344x768 canvas\)/, model);
   }
 
-  // The same request as one-stage Prism: only the id differs (the prompt-hash
+  // The same request as one-stage Singularity V3: only the id differs (the prompt-hash
   // seed and per-run attribution vary with it).
   const oneStage = runCli(['--video', '-m', 'minimax-h3-r2v-prism', '--no-filter', '-c', SCREENSHOT_FIXTURE, 'Use <Picture 1>.']);
   const twoStage = runCli(['--video', '-m', 'minimax-h3-r2v-prism-2stage', '--no-filter', '-c', SCREENSHOT_FIXTURE, 'Use <Picture 1>.']);
@@ -3309,11 +3309,11 @@ test('MiniMax H3 Prism Two-Stage sends the Prism request on its 2stage id with -
   assert.doesNotMatch(oneStage.stderr, /Two-Stage/);
 });
 
-test('MiniMax H3 Prism Two-Stage requires --no-filter, from -m and from a configured default', () => {
+test('MiniMax H3 Singularity V3 Two-Stage requires --no-filter, from -m and from a configured default', () => {
   for (const model of ['minimax-h3-r2v-prism-2stage', 'minimax-h3-prism-int8_r2v_2stage']) {
     const { exitCode, state, stderr } = runCli(['--video', '-m', model, '-c', SCREENSHOT_FIXTURE, 'Use <Picture 1>.']);
     assert.equal(exitCode, 1, model);
-    assert.match(stderr, /MiniMax H3 Prism is an opt-in mature-theme model and requires --no-filter/, model);
+    assert.match(stderr, /MiniMax H3 Singularity V3 is an opt-in mature-theme model and requires --no-filter/, model);
     assert.equal(state?.lastVideoProject ?? null, null, model);
   }
   // A configured default is not resolved by the CLI's selector table, so both
@@ -3323,7 +3323,7 @@ test('MiniMax H3 Prism Two-Stage requires --no-filter, from -m and from a config
       OPENCLAW_PLUGIN_CONFIG: JSON.stringify({ videoModels: { t2v: configuredModel } })
     });
     assert.equal(configured.exitCode, 1, configuredModel);
-    assert.match(configured.stderr, /MiniMax H3 Prism requires explicit --no-filter acknowledgement/, configuredModel);
+    assert.match(configured.stderr, /MiniMax H3 Singularity V3 requires explicit --no-filter acknowledgement/, configuredModel);
     assert.match(
       configured.stderr,
       /Retry with --video -m minimax-h3-r2v-prism-2stage --ref <image> --no-filter/,
@@ -3333,7 +3333,7 @@ test('MiniMax H3 Prism Two-Stage requires --no-filter, from -m and from a config
   }
 });
 
-test('--target-resolution picks the Prism Two-Stage delivered class, and estimates quote its 2stage id', () => {
+test('--target-resolution picks the Singularity V3 Two-Stage delivered class, and estimates quote its 2stage id', () => {
   for (const [value, canvas, delivered] of [
     ['720', [672, 384], [1344, 768]],
     ['1080', [960, 544], [1920, 1088]],
@@ -3395,7 +3395,7 @@ test('--target-resolution picks the Prism Two-Stage delivered class, and estimat
   assert.deepEqual([report.deliveredWidth, report.deliveredHeight], [1920, 1088]);
 });
 
-test('MiniMax H3 Prism Two-Stage keeps every Prism rule: r2v only, no sampler, keyframes allowed', () => {
+test('MiniMax H3 Singularity V3 Two-Stage keeps every Singularity V3 rule: r2v only, no sampler, keyframes allowed', () => {
   expectCliError(
     ['--video', '-m', 'minimax-h3-r2v-prism-2stage', '--no-filter', '--sampler', 'euler', '-c', SCREENSHOT_FIXTURE, 'Use <Picture 1>.'],
     '--sampler is supported for video only with MiniMax H3 Turbo.'
@@ -9647,12 +9647,12 @@ test('new utility flags appear in --help output', () => {
   assert.ok(stdout.includes('minimax-h3-t2v-balanced'), 'Help should include the MiniMax H3 Balanced selectors');
   assert.ok(stdout.includes('minimax-h3-r2v-balanced'), 'Help should include the MiniMax H3 Ref2VA Balanced selector');
   assert.ok(
-    /minimax-h3-r2v-prism\s+Prism Ref2VA, the reference-to-video model whenever the filter is off[\s\S]{0,200}requires --no-filter/.test(stdout),
-    'Help should list MiniMax H3 Prism with its --no-filter requirement'
+    /minimax-h3-r2v-prism\s+Singularity V3 Ref2VA, the reference-to-video model whenever the filter is off[\s\S]{0,200}requires --no-filter/.test(stdout),
+    'Help should list MiniMax H3 Singularity V3 with its --no-filter requirement'
   );
   assert.ok(
-    /minimax-h3-r2v-prism-2stage\s+Prism Two-Stage[\s\S]{0,160}requires --no-filter/.test(stdout),
-    'Help should list MiniMax H3 Prism Two-Stage with its --no-filter requirement'
+    /minimax-h3-r2v-prism-2stage\s+Singularity V3 Two-Stage[\s\S]{0,160}requires --no-filter/.test(stdout),
+    'Help should list MiniMax H3 Singularity V3 Two-Stage with its --no-filter requirement'
   );
   assert.ok(stdout.includes('minimax-h3-r2v-2stage'), 'Help should include the MiniMax H3 Ref2VA Two-Stage selector');
   assert.ok(stdout.includes('minimax-h3-r2v-balanced-2stage'), 'Help should include the MiniMax H3 Balanced Ref2VA Two-Stage selector');

@@ -6,18 +6,30 @@ Use the requested stage. A premise request gets writing. A Studio project can be
 
 - For a returning film, open the latest project notes and verdicts first. Keep the original footage and approved choices. Change only what the revision needs. Record the latest cut ID, its source sheet or Studio export, and the exact requested change. When Studio has newer edits, reopen that ZIP. Keep the JSON sheet and originals beside the cut for future rebuilds. Give each revision a distinct ID.
 - Read `~/.config/sogni/lessons.md` once if available. Keep audience preferences and project details local. Record a new reusable lesson without names, private prompts or media. Share externally only with permission.
-- When exploring, vary the premise, rhythm, point of view and visual mechanism. For each contender write the exact opening, what the viewer assumes, the visible event that changes it and the final line or image. Compare the ideas side by side. If the same punchline works after swapping the props, change the underlying joke. Don't spoil the reveal in its screening title.
+- When exploring, vary the premise, rhythm, point of view and visual mechanism. For each contender write the exact opening, what the viewer assumes, the visible event that changes it and the final line or image. Compare the ideas side by side.
 - Time the dialogue aloud. Put each pause or reaction in the shot that earns it. For a loop, check the actual join in picture and sound over repeated playback. Label a narrative reset honestly.
 
+<!-- studio:storytelling:start -->
 ## Earn the ending
 
-Before committing to a premise, rendering or recommending a finished cut, answer these from the audience’s point of view.
+Preserve the creator’s premise, tone, exact lines, chosen ending and scope of revision. Stage a supplied script faithfully. Invent only what the creator leaves open.
+
+When writing a new story, work back from the last line or image. Consider two endings. Choose the one that could happen only to these characters in this situation. If the same punchline works after swapping the props, make the joke more specific. Keep the title spoiler-free.
 
 1. **Beginning.** What do I want to find out? Show a desire, expectation or rule and why the outcome matters.
 2. **Middle.** What choice, obstacle or discovery changes what I expect? A new angle or a bigger effect alone leaves the question where it started.
-3. **End.** What exact action, line or reaction answers that question? Why is it funny, moving, satisfying or worth seeing again? Leave time to feel it. A loop can turn the opening into the answer. A cliffhanger still owes us a consequence in this episode.
+3. **End.** What exact action, line or reaction answers that question? Leave time to feel it. A cliffhanger still owes us a consequence in this episode. For a seamless loop, match the opening picture and sound at the join.
 
-Try cutting the last beat. If the audience loses only a pretty picture, rewrite. If the opening gives away the whole joke, find a second surprise. In *Emergency Contact*, the goose is funny on sight. “He picked up” tells us what the husband failed to do. A second shot of the goose would miss the point.
+Try cutting the last beat. If the audience loses only a pretty picture, rewrite. If the opening gives away the whole joke, find a second surprise.
+
+## Stage the action
+
+Show a physical gag before contact, through contact and after. Keep the decisive action in frame. The audience should understand the cause and result without notes.
+
+Give each line one unmistakable speaker. Keep other mouths still. Budget roughly two English words per speaking second for new dialogue. Leave time for the action, pauses and a final reaction. Trim invented chatter before crowding the performance.
+<!-- studio:storytelling:end -->
+
+When reviewing, ask why the ending is funny, moving, satisfying or worth seeing again. A loop can turn the opening into the answer. In *Emergency Contact*, the goose is funny on sight. “He picked up” tells us what the husband failed to do. A second shot of the goose would miss the point.
 
 Screen the actual cut once without a pitch, explanatory title or notes. Where did your expectation change? What landed, and at what time? Check whether the viewer can see or hear the cause and result. Understanding the action and caring about the outcome are separate judgments. Reject an empty premise. Rework missing evidence or timing. Keep technique tests out of the finished lineup. Label a self-review honestly and never invent audience reactions.
 

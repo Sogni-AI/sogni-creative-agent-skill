@@ -466,12 +466,16 @@ Hosts that share storage across simultaneous writers can pass `--result-download
 
 ### Sogni Microdrama
 
-Write a skit, time a recurring episode, or assemble original clips and alternate takes as an editable [Sogni Video Studio](https://studio.sogni.ai/) project. The Studio editor is currently restricted to the Sogni team. Anyone can write and package a project offline. Use the plugin commands below in Codex and Claude Code respectively. In a single-skill install ask Sogni Creative Agent for the Microdrama workflow.
+Write a skit, time a recurring episode, or assemble original clips and alternate takes as an editable [Sogni Video Studio](https://studio.sogni.ai/) project. Ask Sogni Creative Agent for the Microdrama workflow. You can start with just an idea, review the shot plan and ask the agent to generate takes after you approve the cost.
+
+With the plugin, try the first prompt in Codex or the second in Claude Code.
 
 ```text
 $sogni-creative-agent:microdrama Plan an 11-second hospital comedy. Give me a Studio project. No renders.
 /sogni-creative-agent:microdrama Use episode-01.json and swap the final take. Keep the approved opening.
 ```
+
+Open the `.studio.zip` in [Studio](https://studio.sogni.ai/?editor=1) with **Projects** → **Open ZIP**. Guests can edit and export footage in the browser. Sign in to generate new takes in Studio. [See six short films and try the creator guide](https://www.sogni.ai/ai-micro-drama).
 
 [The workflow](./references/microdrama.md) includes an [example shot sheet](./references/microdrama-example.json) and [offline packaging instructions](./references/microdrama-handoff.md). The optional packer uses Python 3.9+ and FFprobe for media. Planning and packaging require no account or model jobs. A plan with empty shots still needs footage before video export.
 

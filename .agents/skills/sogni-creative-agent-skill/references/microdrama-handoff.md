@@ -85,6 +85,8 @@ Shot numbers here start at 1. Repeat `--allow` for each requested field, such as
 
 ## Open and verify
 
-In [Sogni Video Studio](https://studio.sogni.ai/?editor=1), use the projects button and **Open ZIP**. As of December 2026, editor access is restricted to the Sogni team. Local packaging works without editor access. For an empty shot, add a take in the editor or select the first empty shot and import in order with **Fill planned shots**. Verify names, directions, active takes, boundaries and the sound mix. Under **Sound** open the latest captions. Export the SRT separately. Edit, reload and export **Project ZIP**, then reopen the exported project. A video export needs a take on each shot. The initial archive omits an optional XML cut list. Studio generates it on project export when eligible.
+In [Sogni Video Studio](https://studio.sogni.ai/?editor=1), choose **Projects** → **Open ZIP** and select the `.studio.zip`. Guests can open, edit and export a film with their own footage. Sign in to generate new takes. Keep the archive private if it contains unpublished scripts or reference media.
+
+For an empty shot, add a take in the editor or select the first empty shot and import in order with **Fill planned shots**. Verify names, directions, active takes, boundaries and the sound mix. Under **Sound** open the latest captions. Export the SRT separately. Edit, reload and export **Project ZIP**, then reopen the exported project. A video export needs a take on each shot. The initial archive omits an optional XML cut list. Studio generates it on project export when eligible.
 
 This packer targets Studio project format v1, tested against the December 2026 editor. Recheck a small project before handing over a batch after an editor update.

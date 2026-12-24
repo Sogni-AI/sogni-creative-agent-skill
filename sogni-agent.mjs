@@ -16417,10 +16417,10 @@ async function runMultiAngleFlow(client, log) {
 
       // Pre-resize reference frames if needed
       if (needsResize && startDims?.width && startDims?.height) {
-        startBuffer = await resizeImageBufferForVideo(startBuffer, startDims.width, startDims.height, videoDimensionRules, videoFrameScale(options.model));
+        startBuffer = await resizeImageBufferForVideo(startBuffer, startDims.width, startDims.height, videoDimensionRules, videoFrameScale(videoModelId));
         const endDims = getImageDimensionsFromBuffer(endBuffer);
         if (endDims?.width && endDims?.height) {
-          endBuffer = await resizeImageBufferForVideo(endBuffer, endDims.width, endDims.height, videoDimensionRules, videoFrameScale(options.model));
+          endBuffer = await resizeImageBufferForVideo(endBuffer, endDims.width, endDims.height, videoDimensionRules, videoFrameScale(videoModelId));
         }
         const resizedDims = getImageDimensionsFromBuffer(startBuffer);
         if (i === 0 && !options.quiet) {

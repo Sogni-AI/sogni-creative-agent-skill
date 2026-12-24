@@ -10078,6 +10078,33 @@ test('MiniMax H3 Two-Stage frames keep the delivered size, not the half-size can
   }));
 });
 
+test('360 video frames are sized for the video model, not the picture model', async () => {
+  const require = createRequire(import.meta.url);
+  const sharp = require('sharp');
+  // No box on the /32 grid fits this shape, so the frames are pre-resized.
+  const angle = await sharp({ create: { width: 1400, height: 1840, channels: 3, background: { r: 200, g: 60, b: 40 } } }).png().toBuffer();
+  const longEdge = {};
+  await withMediaResult(angle, async url => {
+    await Promise.all(['minimax-h3-fastvideo-int8_i2v_turbo', 'minimax-h3-fastvideo-int8_i2v_turbo_2stage'].map(async model => {
+      const dir = mkdtempSync(join(tmpdir(), 'sogni-agent-360-frames-'));
+      const run = await runCliAsync(['--angles-360', '--angles-360-video', join(dir, 'orbit.mp4'), '--video-model', model,
+        '-c', SCREENSHOT_FIXTURE, '-o', join(dir, 'angle.png'), 'studio portrait'], {
+        SOGNI_AGENT_TEST_RESULT_URL: url,
+        SOGNI_AGENT_TEST_VIDEO_PROJECT_ERROR: 'stop after the first clip request'
+      });
+      assert.match(run.stderr, /stop after the first clip request/);
+      const { referenceImage, referenceImageEnd } = run.state.lastVideoProject;
+      const sizes = await Promise.all([referenceImage, referenceImageEnd].map(async frame => {
+        const { width, height } = await sharp(Buffer.from(frame.data)).metadata();
+        return `${width}x${height}`;
+      }));
+      assert.equal(sizes[0], sizes[1], model);
+      longEdge[model] = Number(sizes[0].split('x')[1]);
+    }));
+  });
+  assert.equal(longEdge['minimax-h3-fastvideo-int8_i2v_turbo_2stage'], 2 * longEdge['minimax-h3-fastvideo-int8_i2v_turbo'], JSON.stringify(longEdge));
+});
+
 test('MiniMax H3 FastH3 Two-Stage selectors and socket ids keep the FastH3 request shape', () => {
   const cases = [
     { model: 'minimax-h3-fasth3-t2v-turbo-2stage', expected: 'minimax-h3-fastvideo-int8_t2v_turbo_2stage', args: [] },

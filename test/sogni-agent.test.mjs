@@ -10027,6 +10027,84 @@ test('MiniMax H3 FastH3 Two-Stage family selector infers text and frame workflow
   assert.equal(r2v.state.lastVideoProject.modelId, 'minimax-h3-fastvideo-omni-int8_r2v_turbo_2stage');
 });
 
+// A 9:16 still misses the /32 grid, so the CLI pre-resizes it. Two-stage delivers
+// twice its canvas: a frame cut to the canvas would be enlarged back and look soft.
+test('MiniMax H3 Two-Stage frames keep the delivered size, not the half-size canvas', async () => {
+  const require = createRequire(import.meta.url);
+  const sharp = require('sharp');
+  const { SogniClientWrapper } = require('@sogni-ai/sogni-intelligence-client');
+  const dir = mkdtempSync(join(tmpdir(), 'sogni-agent-two-stage-frames-'));
+  const still = async (name, width, height) => {
+    const path = join(dir, name);
+    await sharp({ create: { width, height, channels: 3, background: { r: 200, g: 60, b: 40 } } }).png().toFile(path);
+    return path;
+  };
+  const first = await still('first.png', 1440, 2560);
+  const last = await still('last.png', 1440, 2560);
+  const small = await still('small.png', 720, 1280);
+  const audio = speechReferenceFixture(6);
+  const toBuffer = (value) => (value?.type === 'Buffer' ? Buffer.from(value.data) : value);
+  const size = async (buffer) => {
+    if (!buffer) return null;
+    const { width, height } = await sharp(buffer).metadata();
+    return `${width}x${height}`;
+  };
+  const cases = [
+    { model: 'minimax-h3-fasth3-i2v-turbo-2stage', res: '720', args: ['--ref', first], canvas: '384x672', first: '768x1344' },
+    { model: 'minimax-h3-fasth3-i2v-turbo-2stage', res: '1080', args: ['--ref', first], canvas: '544x960', first: '1088x1920' },
+    { model: 'minimax-h3-fasth3-i2v-turbo-2stage', res: '1440', args: ['--ref', first], canvas: '768x1344', first: '1536x2688' },
+    { model: 'minimax-h3-fasth3-i2v-turbo-2stage', res: '1080', args: ['--ref', small], canvas: '544x960', first: '1088x1920' },
+    { model: 'minimax-h3-fasth3-i2v-turbo-2stage', res: '1080', args: ['--ref-end', last], canvas: '544x960', last: '1088x1920' },
+    { model: 'minimax-h3-fasth3-flf2v-turbo-2stage', res: '1080', args: ['--ref', first, '--ref-end', last], canvas: '544x960', first: '1088x1920', last: '1088x1920' },
+    { model: 'minimax-h3-fasth3-ia2v-turbo-2stage', res: '1080', args: ['--ref', first, '--ref-audio', audio], canvas: '544x960', first: '1088x1920' },
+    { model: 'minimax-h3-fasth3-flfa2v-turbo-2stage', res: '1080', args: ['--ref', first, '--ref-end', last, '--ref-audio', audio], canvas: '544x960', first: '1088x1920', last: '1088x1920' },
+    { model: 'minimax-h3-fasth3-i2v-turbo', res: '768', args: ['--ref', first], canvas: '768x1344', first: '768x1344' }
+  ];
+  await Promise.all(cases.map(async ({ model, res, args, canvas, first: firstSize = null, last: lastSize = null }) => {
+    const label = `${model} ${res} ${args.join(' ')}`;
+    const run = await runCliAsync(['--video', '-m', model, '--target-resolution', res, '--frames', '124', ...args, 'The clerk speaks.']);
+    assert.equal(run.exitCode, 0, `${label}\n${run.stderr}`);
+    const project = run.state.lastVideoProject;
+    const sent = { referenceImage: toBuffer(project.referenceImage), referenceImageEnd: toBuffer(project.referenceImageEnd) };
+    assert.equal(`${project.width}x${project.height}`, canvas, label);
+    assert.equal(await size(sent.referenceImage), firstSize, label);
+    if (sent.referenceImage) assert.equal(await size(sent.referenceImageEnd), lastSize, label);
+
+    const uploaded = await new SogniClientWrapper({ apiKey: 'test-api-key', autoConnect: false })
+      .prepareProjectConfig({ ...project, ...sent, type: 'video' });
+    assert.equal(`${uploaded.width}x${uploaded.height}`, canvas, label);
+    assert.equal(await size(uploaded.referenceImage), firstSize, label);
+    assert.equal(await size(uploaded.referenceImageEnd), lastSize, label);
+  }));
+});
+
+test('360 video frames are sized for the video model, not the picture model', async () => {
+  const require = createRequire(import.meta.url);
+  const sharp = require('sharp');
+  // No box on the /32 grid fits this shape, so the frames are pre-resized.
+  const angle = await sharp({ create: { width: 1400, height: 1840, channels: 3, background: { r: 200, g: 60, b: 40 } } }).png().toBuffer();
+  const longEdge = {};
+  await withMediaResult(angle, async url => {
+    await Promise.all(['minimax-h3-fastvideo-int8_i2v_turbo', 'minimax-h3-fastvideo-int8_i2v_turbo_2stage'].map(async model => {
+      const dir = mkdtempSync(join(tmpdir(), 'sogni-agent-360-frames-'));
+      const run = await runCliAsync(['--angles-360', '--angles-360-video', join(dir, 'orbit.mp4'), '--video-model', model,
+        '-c', SCREENSHOT_FIXTURE, '-o', join(dir, 'angle.png'), 'studio portrait'], {
+        SOGNI_AGENT_TEST_RESULT_URL: url,
+        SOGNI_AGENT_TEST_VIDEO_PROJECT_ERROR: 'stop after the first clip request'
+      });
+      assert.match(run.stderr, /stop after the first clip request/);
+      const { referenceImage, referenceImageEnd } = run.state.lastVideoProject;
+      const sizes = await Promise.all([referenceImage, referenceImageEnd].map(async frame => {
+        const { width, height } = await sharp(Buffer.from(frame.data)).metadata();
+        return `${width}x${height}`;
+      }));
+      assert.equal(sizes[0], sizes[1], model);
+      longEdge[model] = Number(sizes[0].split('x')[1]);
+    }));
+  });
+  assert.equal(longEdge['minimax-h3-fastvideo-int8_i2v_turbo_2stage'], 2 * longEdge['minimax-h3-fastvideo-int8_i2v_turbo'], JSON.stringify(longEdge));
+});
+
 test('MiniMax H3 FastH3 Two-Stage selectors and socket ids keep the FastH3 request shape', () => {
   const cases = [
     { model: 'minimax-h3-fasth3-t2v-turbo-2stage', expected: 'minimax-h3-fastvideo-int8_t2v_turbo_2stage', args: [] },

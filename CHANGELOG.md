@@ -1,3 +1,8 @@
+## [3.82.2] - 2026-12-23
+
+- MiniMax H3 two-stage videos (720p, 1080p and 2K) made from your own first or last picture are now sharper. Ordinary 9:16 and 16:9 pictures were shrunk to half size before the render and enlarged again, which softened the opening frame and fine detail through the clip.
+- Use Sogni SDK 5.112.0 and intelligence-client 4.49.2.
+
 ## [3.82.1] - 2026-12-23
 
 - Seedance 2.5/2.6 and HappyWan video edits and extensions now match the submitted canvas dimensions to the source video's orientation (including rotated phone clips), so portrait edits no longer record 16:9 project dimensions or show pillarbox frames in history.

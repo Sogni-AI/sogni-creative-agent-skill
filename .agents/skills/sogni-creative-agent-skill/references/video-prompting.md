@@ -329,8 +329,12 @@ This guidance follows MiniMax's official H3 prompt-writing skill from
   preamble when frames are supplied. Write the words actually spoken in the
   upload, exactly, inside `<d>[Language] …</d>` with their `(Sx)` speaker so the
   mouth follows the right text, and describe the uploaded sound in the sound
-  fields rather than requesting different audio. `--audio-start` picks the
-  window; its length is the clip length. No LoRAs; see
+  fields rather than requesting different audio. With more than one face in
+  view, keep the speaker's mouth in view for the whole line, at a three-quarter
+  angle to the camera; a speaker who turns away loses the line to somebody
+  else. Don't ask the listener to keep their lips closed, which made that worse
+  in tests. `--audio-start` picks the window; its length is the clip length.
+  No LoRAs; see
   [models.md § FastH3 audio-to-video](./models.md#fasth3-audio-to-video).
 - **Intermediate keyframes pin extra images at chosen times.** Repeatable
   `--keyframe <image>@<seconds>` (up to 8) works on the image-to-video,

@@ -3509,14 +3509,22 @@ function predictVideoRefPreResizeDims(refWidth, refHeight, rules = DEFAULT_VIDEO
 /**
  * Resizes an image buffer to model-compatible dimensions while maintaining aspect ratio.
  * Uses sharp's fit:inside to preserve aspect, then rounds to the model divisor.
+ * `scale` is the frame size per canvas pixel (videoFrameScale).
  */
-async function resizeImageBufferForVideo(buffer, originalWidth, originalHeight, rules = DEFAULT_VIDEO_DIMENSION_RULES) {
+async function resizeImageBufferForVideo(buffer, originalWidth, originalHeight, rules = DEFAULT_VIDEO_DIMENSION_RULES, scale = 1) {
   const target = predictVideoRefPreResizeDims(originalWidth, originalHeight, rules);
   if (!target) return buffer;
 
   return await sharp(buffer)
-    .resize(target.width, target.height, { fit: 'cover', withoutEnlargement: false })
+    .resize(target.width * scale, target.height * scale, { fit: 'cover', withoutEnlargement: false })
     .toBuffer();
+}
+
+// Two-stage models render a canvas and deliver twice it, and the Intelligence
+// Client fits their first and last frames to the delivered size. A frame
+// pre-resized to the canvas would lose half its detail and be enlarged back.
+function videoFrameScale(modelId) {
+  return isMiniMaxH3TwoStageModel(modelId) ? 2 : 1;
 }
 
 function normalizeVideoDimensionsLikeWrapper(width, height, rules = DEFAULT_VIDEO_DIMENSION_RULES) {
@@ -16409,10 +16417,10 @@ async function runMultiAngleFlow(client, log) {
 
       // Pre-resize reference frames if needed
       if (needsResize && startDims?.width && startDims?.height) {
-        startBuffer = await resizeImageBufferForVideo(startBuffer, startDims.width, startDims.height, videoDimensionRules);
+        startBuffer = await resizeImageBufferForVideo(startBuffer, startDims.width, startDims.height, videoDimensionRules, videoFrameScale(options.model));
         const endDims = getImageDimensionsFromBuffer(endBuffer);
         if (endDims?.width && endDims?.height) {
-          endBuffer = await resizeImageBufferForVideo(endBuffer, endDims.width, endDims.height, videoDimensionRules);
+          endBuffer = await resizeImageBufferForVideo(endBuffer, endDims.width, endDims.height, videoDimensionRules, videoFrameScale(options.model));
         }
         const resizedDims = getImageDimensionsFromBuffer(startBuffer);
         if (i === 0 && !options.quiet) {
@@ -18628,6 +18636,7 @@ async function main() {
         }
       }
 
+      const frameScale = videoFrameScale(options.model);
       // Pre-resize reference images to model-compatible dimensions if needed for i2v workflow.
       // The earlier preflight can inspect local files, but HTTPS references are downloaded only
       // here. Re-check the actual buffer so remote and local inputs follow the same grid rules.
@@ -18637,8 +18646,9 @@ async function main() {
           const predicted = predictSharpInsideResizeDims(dims.width, dims.height, options.width, options.height);
           if (options._needsRefResize || videoDimensionsAreIncompatible(predicted, videoDimensionRules)) {
             const requested = { width: options.width, height: options.height };
-            const resizedBuffer = await resizeImageBufferForVideo(imageBuffer, dims.width, dims.height, videoDimensionRules);
-            const resizedDims = await getVideoImageDimensionsFromBuffer(resizedBuffer);
+            const resizedBuffer = await resizeImageBufferForVideo(imageBuffer, dims.width, dims.height, videoDimensionRules, frameScale);
+            const frameDims = await getVideoImageDimensionsFromBuffer(resizedBuffer);
+            const resizedDims = frameDims && { width: frameDims.width / frameScale, height: frameDims.height / frameScale };
             if (resizedDims?.width && resizedDims?.height) {
               options.width = resizedDims.width;
               options.height = resizedDims.height;
@@ -18663,7 +18673,7 @@ async function main() {
             }
             if (!options.quiet && resizedDims?.width && resizedDims?.height) {
               console.error(
-                `Pre-resized reference image from ${dims.width}x${dims.height} to ${resizedDims.width}x${resizedDims.height} ` +
+                `Pre-resized reference image from ${dims.width}x${dims.height} to ${frameDims.width}x${frameDims.height} ` +
                 `(divisible by ${videoDimensionRules.dimensionMultiple}) to ensure i2v compatibility.`
               );
             }
@@ -18674,7 +18684,7 @@ async function main() {
       if (!sendSeedanceFramesAsGiven && videoWorkflowHasFrameAnchors() && endImageBuffer && options._needsRefEndResize) {
         const dims = getImageDimensionsFromBuffer(endImageBuffer);
         if (dims?.width && dims?.height) {
-          const resizedBuffer = await resizeImageBufferForVideo(endImageBuffer, dims.width, dims.height, videoDimensionRules);
+          const resizedBuffer = await resizeImageBufferForVideo(endImageBuffer, dims.width, dims.height, videoDimensionRules, frameScale);
           const resizedDims = getImageDimensionsFromBuffer(resizedBuffer);
           if (!options.quiet) {
             console.error(

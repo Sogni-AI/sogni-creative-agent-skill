@@ -1,6 +1,6 @@
 ## [3.82.2] - 2026-12-23
 
-- MiniMax H3 two-stage videos (720p, 1080p and 2K) made from your own first or last picture are now sharper. Ordinary 9:16 and 16:9 pictures were shrunk to half size before the render and enlarged again, which softened the opening frame and fine detail through the clip.
+- MiniMax H3 two-stage videos (720p, 1080p and 2K) made from your own first or last picture are sharper with better fine detail.
 - Use Sogni SDK 5.112.0 and intelligence-client 4.49.2.
 
 ## [3.82.1] - 2026-12-23

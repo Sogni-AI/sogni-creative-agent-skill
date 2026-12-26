@@ -1,3 +1,8 @@
+## [3.82.3] - 2026-12-26
+
+- Choose DeepSeek V4.1 Flash 1214 for hosted chat or durable runs with `--llm-model deepseek-v4.1-flash-1214-exl3-2.9bpw-1m`. Existing V4 requests use the same upgraded workers and keep their model ID.
+- Update the Sogni SDK to 5.112.1 and intelligence-client to 4.49.4.
+
 ## [3.82.2] - 2026-12-23
 
 - MiniMax H3 two-stage videos (720p, 1080p and 2K) made from your own first or last picture are sharper with better fine detail.

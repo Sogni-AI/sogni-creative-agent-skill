@@ -653,6 +653,10 @@ sogni-agent --video --reference-audio-identity voice.webm \
 sogni-agent --api-chat \
   "Create a 4-shot product video concept for a red sneaker"
 
+# Ask DeepSeek V4.1 Flash for text only. The current model list shows availability.
+sogni-agent --api-chat --llm-model deepseek-v4.1-flash-1214-exl3-2.9bpw-1m \
+  --api-tools none "Write a three-shot plan for a watch ad. Keep the dial at 10:08."
+
 # Hosted chat with image vision plus media-reference metadata
 sogni-agent --api-chat --ref product.jpg \
   "Turn this into a launch poster and describe the edit plan"

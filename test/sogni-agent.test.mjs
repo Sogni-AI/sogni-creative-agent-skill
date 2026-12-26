@@ -6121,6 +6121,27 @@ test('--api-chat injects saved personas, memories, and personality into the syst
   });
 });
 
+test('hosted chat and durable runs keep the selected DeepSeek ID on the wire', async () => {
+  for (const model of ['deepseek-v4.1-flash-1214-exl3-2.9bpw-1m', 'deepseek-v4-flash-vision-exp-dspark-1m']) {
+    for (const durable of [false, true]) {
+      await withTestApiServer(async (apiBaseUrl, requests) => {
+        const { exitCode } = await runCliAsync([
+          durable ? '--durable-chat' : '--api-chat', '--llm-model', model,
+          '--api-base-url', apiBaseUrl, '--json', 'Write a shot list.'
+        ], {
+          SOGNI_API_KEY: 'test-api-key',
+          SOGNI_ALLOW_UNSAFE_API_BASE_URL: '1',
+          SOGNI_SKILL_USE_SDK_TRANSPORT: durable ? '1' : '0',
+          SOGNI_AGENT_TEST_HOSTED_API_BASE: apiBaseUrl,
+        });
+        assert.equal(exitCode, 0);
+        const url = durable ? '/v1/chat/runs' : '/v1/chat/completions';
+        assert.deepEqual(requests.filter(r => r.url === url).map(r => r.body.model), [model]);
+      }, { durableEvents: [{ type: 'run_completed', payload: { status: 'completed' } }] });
+    }
+  }
+});
+
 test('--api-chat propagates --no-filter as safeContentFilter=false in the chat body', async () => {
   await withTestApiServer(async (apiBaseUrl, requests) => {
     const { exitCode } = await runCliAsync([
@@ -6156,6 +6177,7 @@ test('--api-chat omits safeContentFilter when --no-filter is absent', async () =
     assert.equal(exitCode, 0);
     const request = requests.find(item => item.url === '/v1/chat/completions');
     assert.ok(request);
+    assert.equal(request.body.model, 'qwen3.6-35b-a3b-gguf-iq4xs');
     assert.equal(Object.hasOwn(request.body, 'safeContentFilter'), false);
   });
 });

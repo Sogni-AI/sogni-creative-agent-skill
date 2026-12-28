@@ -1,7 +1,8 @@
-## [3.82.3] - 2026-12-26
+## [3.82.3] - 2026-12-28
 
+- Fetch built-in prompt guides for Seed TTS 3.0 (`sogni-agent prompt-guide seed-tts-3-0`) and Seed Audio 1.5 (`sogni-agent prompt-guide seed-audio-1-5`), and use full Seed TTS/Audio CLI controls including `--speech-bitrate`, `--speech-silence-ms`, `--speech-private-voice`, `--speech-similarity-boost`, `--speech-session-id`, `--seed-audio-dialogue-enhancement`, `--seed-audio-glossary`, `--seed-audio-subtitle-url`, `--seed-audio-max-seconds` (up to 2,160 s for stem separation), and `ogg`/`pcm` output formats.
 - Choose DeepSeek V4.1 Flash 1214 for hosted chat or durable runs with `--llm-model deepseek-v4.1-flash-1214-exl3-2.9bpw-1m`. Existing V4 requests use the same upgraded workers and keep their model ID.
-- Update the Sogni SDK to 5.112.1 and intelligence-client to 4.49.4.
+- Update the Sogni SDK to 5.114.0 and intelligence-client to 4.50.0.
 
 ## [3.82.2] - 2026-12-23
 

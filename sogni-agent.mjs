@@ -10387,6 +10387,10 @@ async function dispatchWorkflowActionViaSdk(action, apiKey, params) {
  * to `fetchApiJson`.
  */
 async function dispatchChatHostedViaSdk(apiKey, body, workloadAttribution) {
+  // The pinned SDK's chat.hosted.create does not yet serialize sogni_contracts;
+  // fall back to fetchApiJson when opting out of hosted contracts so the field
+  // is never silently dropped.
+  if (body && Object.hasOwn(body, 'sogni_contracts')) return null;
   let helpers;
   try {
     helpers = await import('./sogni-hosted-client.mjs');
@@ -10396,6 +10400,7 @@ async function dispatchChatHostedViaSdk(apiKey, body, workloadAttribution) {
   if (!helpers.shouldUseSdkTransport()) return null;
   const restEndpoint = await buildSafeApiUrl('/');
   const restBase = new URL(restEndpoint).origin;
+  const { billing_mode: billingMode, ...restBody } = body || {};
   return helpers.withHostedClient(
     {
       apiKey,
@@ -10406,7 +10411,8 @@ async function dispatchChatHostedViaSdk(apiKey, body, workloadAttribution) {
       attribution: clientAttribution(AGENT_ATTRIBUTION),
     },
     async (client) => helpers.sdkChatHostedCreate(client, {
-      ...body,
+      ...restBody,
+      ...(billingMode ? { billingMode } : {}),
       ...(workloadAttribution ? { attribution: workloadAttribution } : {}),
     }),
   );
@@ -10990,6 +10996,12 @@ function mimeTypeForPath(pathOrUrl, fallback = 'application/octet-stream') {
   const clean = String(pathOrUrl || '').split('?')[0].toLowerCase();
   if (clean.endsWith('.jpg') || clean.endsWith('.jpeg')) return 'image/jpeg';
   if (clean.endsWith('.png')) return 'image/png';
+  if (clean.endsWith('.webp')) return 'image/webp';
+  if (clean.endsWith('.gif')) return 'image/gif';
+  if (clean.endsWith('.avif')) return 'image/avif';
+  if (clean.endsWith('.heic') || clean.endsWith('.heif')) return 'image/heic';
+  if (clean.endsWith('.tif') || clean.endsWith('.tiff')) return 'image/tiff';
+  if (clean.endsWith('.bmp')) return 'image/bmp';
   if (clean.endsWith('.mp3')) return 'audio/mpeg';
   if (clean.endsWith('.wav')) return 'audio/wav';
   if (clean.endsWith('.m4a')) return 'audio/mp4';
@@ -11001,15 +11013,122 @@ function mimeTypeForPath(pathOrUrl, fallback = 'application/octet-stream') {
   return fallback;
 }
 
+const API_CHAT_VISION_MAX_SIDE = 1024;
+const API_CHAT_VISION_MAX_BYTES = 10 * 1024 * 1024;
+const CONVERTIBLE_VISION_IMAGE_MIMES = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+  'image/avif',
+  'image/heic',
+  'image/tiff',
+  'image/bmp',
+]);
+
+async function resizeVisionImageWithFfmpeg(rawBuffer, mimeType) {
+  let ffmpegPath;
+  try {
+    ffmpegPath = await ensureFfmpegAvailable();
+  } catch {
+    return null;
+  }
+  const workDir = mkdtempSync(join(tmpdir(), 'sogni-agent-vision-'));
+  const ext = extensionForApiMediaReference(mimeType, 'image') || 'img';
+  const inputPath = join(workDir, `input.${ext}`);
+  const outputPath = join(workDir, 'output.jpg');
+  try {
+    writeFileSync(inputPath, rawBuffer);
+    const scaleFilter = `scale='min(${API_CHAT_VISION_MAX_SIDE},iw)':'min(${API_CHAT_VISION_MAX_SIDE},ih)':force_original_aspect_ratio=decrease`;
+    const result = await runCommand(ffmpegPath, [
+      '-y',
+      '-v', 'error',
+      '-i', inputPath,
+      '-frames:v', '1',
+      '-vf', scaleFilter,
+      '-q:v', '3',
+      outputPath,
+    ], { captureOutput: true });
+    if (result.exitCode !== 0 || !existsSync(outputPath)) return null;
+    const outBuffer = readFileSync(outputPath);
+    if (outBuffer.length === 0) return null;
+    return { buffer: outBuffer, mimeType: 'image/jpeg' };
+  } catch {
+    return null;
+  } finally {
+    try {
+      rmSync(workDir, { recursive: true, force: true });
+    } catch {
+      // best-effort temp cleanup
+    }
+  }
+}
+
 async function imageDataUriFromPathOrUrl(pathOrUrl) {
   const mimeType = mimeTypeForPath(pathOrUrl);
-  if (mimeType !== 'image/jpeg' && mimeType !== 'image/png') {
+  const isNativeVisionMime = mimeType === 'image/jpeg' || mimeType === 'image/png';
+  if (!CONVERTIBLE_VISION_IMAGE_MIMES.has(mimeType)) {
     const err = new Error(`API chat vision supports PNG or JPEG image references, got ${pathOrUrl}.`);
     err.code = 'UNSUPPORTED_MEDIA_TYPE';
     throw err;
   }
   const buffer = await fetchMediaBuffer(pathOrUrl);
-  return `data:${mimeType};base64,${buffer.toString('base64')}`;
+  // /v1/chat/completions vision accepts inline PNG or JPEG data URIs up to
+  // 1,024px on the longest side and 10 MB. Resize oversized images and convert
+  // non-PNG/JPEG formats (e.g. .webp) before base64-encoding so phone photos
+  // and screenshots do not fail with HTTP 400.
+  try {
+    const meta = await sharp(buffer).metadata();
+    const width = meta.autoOrient?.width || meta.width || 0;
+    const height = meta.autoOrient?.height || meta.height || 0;
+    const needsResize = width > API_CHAT_VISION_MAX_SIDE || height > API_CHAT_VISION_MAX_SIDE;
+    const needsShrinkBytes = buffer.length > API_CHAT_VISION_MAX_BYTES;
+    if (isNativeVisionMime && !needsResize && !needsShrinkBytes) {
+      return `data:${mimeType};base64,${buffer.toString('base64')}`;
+    }
+    let pipeline = sharp(buffer).rotate();
+    if (needsResize) {
+      pipeline = pipeline.resize({
+        width: API_CHAT_VISION_MAX_SIDE,
+        height: API_CHAT_VISION_MAX_SIDE,
+        fit: 'inside',
+        withoutEnlargement: true,
+      });
+    }
+    const preferPng = mimeType === 'image/png' || (Boolean(meta.hasAlpha) && mimeType !== 'image/jpeg');
+    let outMime = preferPng ? 'image/png' : 'image/jpeg';
+    let outBuffer = preferPng
+      ? await pipeline.png().toBuffer()
+      : await pipeline.jpeg({ quality: 90 }).toBuffer();
+    if (outBuffer.length > API_CHAT_VISION_MAX_BYTES) {
+      outMime = 'image/jpeg';
+      outBuffer = await sharp(buffer)
+        .rotate()
+        .resize({
+          width: API_CHAT_VISION_MAX_SIDE,
+          height: API_CHAT_VISION_MAX_SIDE,
+          fit: 'inside',
+          withoutEnlargement: true,
+        })
+        .jpeg({ quality: 82 })
+        .toBuffer();
+    }
+    return `data:${outMime};base64,${outBuffer.toString('base64')}`;
+  } catch {
+    // Fall through to ffmpeg fallback (for codecs sharp/libvips lacks, or
+    // synthetic buffers in unit tests).
+  }
+
+  const converted = await resizeVisionImageWithFfmpeg(buffer, mimeType);
+  if (converted) {
+    return `data:${converted.mimeType};base64,${converted.buffer.toString('base64')}`;
+  }
+  if (isNativeVisionMime) {
+    return `data:${mimeType};base64,${buffer.toString('base64')}`;
+  }
+  const err = new Error(`API chat vision supports PNG or JPEG image references and could not convert ${pathOrUrl}.`);
+  err.code = 'UNSUPPORTED_MEDIA_TYPE';
+  throw err;
 }
 
 const DEFAULT_API_CHAT_SYSTEM_PROMPT = `ROLE: You are Sogni Agent, a practical creative production assistant for Sogni's media tools. Be direct, specific, inventive, and warm. Avoid generic text-only LLM framing and describe Sogni's real media capabilities when they are relevant.
@@ -11112,29 +11231,55 @@ async function buildApiChatMessages(apiMediaRefs, apiMediaReferences) {
   // tokens, Wan numeric tokens). Wiring it through here keeps the public
   // skill's --api-chat behavior aligned with sogni-chat and the
   // /v1/chat/completions endpoint when references are present.
-  const baseSystem = options.apiSystemPrompt || DEFAULT_API_CHAT_SYSTEM_PROMPT;
+  //
+  // When --no-filter is set without an explicit --system prompt (and Sogni
+  // tools are enabled), omit the client-side system message so sogni-api's
+  // ensureHostedApiSystemPrompt() injects HOSTED_API_UNRESTRICTED_SYSTEM_PROMPT
+  // cleanly instead of skipping injection due to a pre-existing system turn.
+  const apiToolsDisabled = options.apiTools === false || options.apiTools === 'none';
+  const deferUnrestrictedSystemPrompt =
+    options.noFilter === true && !options.apiSystemPrompt && !apiToolsDisabled;
   const dynamicSuffix = buildSkillDynamicSystemPrompt();
-  const systemWithDynamic = dynamicSuffix ? `${baseSystem}${dynamicSuffix}` : baseSystem;
-  const system = apiMediaRefs.length > 0
-    ? `${systemWithDynamic}\n\n${composeAdapterPromptGuidance()}`
-    : systemWithDynamic;
-  const imageRefs = apiMediaRefs.filter(ref => ref.kind === 'image');
+  const imageRefEntries = apiMediaRefs
+    .map((ref, index) => ({ ref, uploaded: apiMediaReferences[index] }))
+    .filter(entry => entry.ref.kind === 'image');
+  const imageRefs = imageRefEntries.map(entry => entry.ref);
   const nonImageRefs = apiMediaReferences.filter(ref => ref.kind !== 'image');
   const promptText = [
     options.prompt || 'Describe the attached media.',
+    deferUnrestrictedSystemPrompt && dynamicSuffix ? dynamicSuffix.trim() : '',
     formatApiMediaReferencesForPrompt(nonImageRefs),
     formatApiKeyframePlanForPrompt(imageRefs)
   ].filter(Boolean).join('\n\n');
 
-  const messages = [{ role: 'system', content: system }];
-  if (imageRefs.length === 0) {
+  const messages = [];
+  if (!deferUnrestrictedSystemPrompt) {
+    const baseSystem = options.apiSystemPrompt || DEFAULT_API_CHAT_SYSTEM_PROMPT;
+    const systemWithDynamic = dynamicSuffix ? `${baseSystem}${dynamicSuffix}` : baseSystem;
+    const system = apiMediaRefs.length > 0
+      ? `${systemWithDynamic}\n\n${composeAdapterPromptGuidance()}`
+      : systemWithDynamic;
+    messages.push({ role: 'system', content: system });
+  }
+  if (imageRefEntries.length === 0) {
     messages.push({ role: 'user', content: promptText });
     return messages;
   }
 
   const content = [{ type: 'text', text: promptText }];
-  for (const ref of imageRefs) {
-    content.push({ type: 'image_url', image_url: { url: await imageDataUriFromPathOrUrl(ref.value) } });
+  for (const { ref, uploaded } of imageRefEntries) {
+    // Durable chat runs reject inline data: URIs via assertChatRunUsesExternalMedia();
+    // pass the already-uploaded HTTPS URL from media_references instead.
+    const url = options.durableChat
+      ? uploaded?.url
+      : await imageDataUriFromPathOrUrl(ref.value);
+    if (!url) {
+      const err = new Error(`Durable chat image reference ${ref.flag} did not produce an uploaded HTTP(S) URL.`);
+      err.code = 'MEDIA_UPLOAD_FAILED';
+      err.details = { flag: ref.flag, ref: ref.value, uploaded };
+      throw err;
+    }
+    content.push({ type: 'image_url', image_url: { url } });
   }
   messages.push({ role: 'user', content });
   return messages;
@@ -11193,18 +11338,25 @@ async function runApiChat(log) {
   const creds = loadCredentials();
   const apiKey = requireApiKeyCredentials(creds, '--api-chat');
   const apiMediaRefs = getApiModeMediaReferences();
-  const apiMediaReferences = await buildApiMediaReferencesPayload(apiMediaRefs, { apiKey });
+  const apiMediaReferences = await buildApiMediaReferencesPayload(apiMediaRefs, {
+    apiKey,
+    requireUploadedMedia: Boolean(options.durableChat),
+  });
   const messages = sanitizeMessagesForLlm(await buildApiChatMessages(apiMediaRefs, apiMediaReferences));
   const chatTemplateKwargs = apiChatTemplateKwargs();
+  const isPurePassThrough =
+    (options.apiTools === false || options.apiTools === 'none') && options.apiToolExecution === false;
   const body = {
     model: options.llmModel || DEFAULT_LLM_MODEL,
     messages,
     temperature: 0.4,
     max_tokens: options.apiMaxTokens || 4096,
     token_type: options.tokenType || 'spark',
+    ...(options.billingMode ? { billing_mode: options.billingMode } : {}),
     app_source: SOGNI_APP_SOURCE,
     sogni_tools: options.apiTools,
     sogni_tool_execution: options.apiToolExecution,
+    ...(isPurePassThrough ? { sogni_contracts: false } : {}),
     ...(options.apiTaskProfile ? { task_profile: options.apiTaskProfile } : {}),
     ...(chatTemplateKwargs ? { chat_template_kwargs: chatTemplateKwargs } : {}),
     // Propagate the NSFW-filter preference into the chat request body so
@@ -11310,6 +11462,7 @@ async function runApiChatDurable(log, { apiKey, body, workloadAttribution }) {
     messages: body.messages,
     ...(Object.keys(sampling).length > 0 ? { sampling } : {}),
     ...(body.token_type ? { tokenType: body.token_type } : {}),
+    ...(body.billing_mode ? { billingMode: body.billing_mode } : {}),
     appSource: body.app_source || SOGNI_APP_SOURCE,
     ...(body.media_references ? { mediaReferences: body.media_references } : {}),
     ...(typeof body.safeContentFilter === 'boolean'
@@ -11327,6 +11480,7 @@ async function runApiChatDurable(log, { apiKey, body, workloadAttribution }) {
   const workflows = [];
   let runId = null;
   let finalStatus = null;
+  let terminalFailure = null;
 
   await helpers.withHostedClient(
     {
@@ -11443,13 +11597,32 @@ async function runApiChatDurable(log, { apiKey, body, workloadAttribution }) {
         const terminalStatus = chatRunTerminalStatus(type, payload);
         if (terminalStatus) {
           finalStatus = terminalStatus;
+          if (type === 'run_partial_failure' || terminalStatus === 'partial_failure') {
+            terminalFailure = {
+              message: payload?.error?.message || payload?.message || payload?.reason || 'Durable chat run finished with partial failures.',
+              code: payload?.error?.code || payload?.errorCode || payload?.code || 'DURABLE_CHAT_PARTIAL_FAILURE',
+              status: terminalStatus,
+              payload,
+            };
+          } else if (type === 'run_cancelled' || type === 'cancelled' || terminalStatus === 'cancelled') {
+            terminalFailure = {
+              message: payload?.error?.message || payload?.message || payload?.reason || 'Durable chat run was cancelled.',
+              code: payload?.error?.code || payload?.errorCode || payload?.code || 'DURABLE_CHAT_RUN_CANCELLED',
+              status: terminalStatus,
+              payload,
+            };
+          }
           break;
         }
         if (chatRunFailureStatus(type)) {
-          const error = new Error(payload?.error?.message || 'Durable chat run failed.');
-          error.code = payload?.error?.code || 'DURABLE_CHAT_RUN_FAILED';
-          error.details = { runId, payload };
-          throw error;
+          finalStatus = payload?.status || 'failed';
+          terminalFailure = {
+            message: payload?.error?.message || payload?.message || payload?.reason || 'Durable chat run failed.',
+            code: payload?.error?.code || payload?.errorCode || payload?.code || 'DURABLE_CHAT_RUN_FAILED',
+            status: finalStatus,
+            payload,
+          };
+          break;
         }
         if (chatRunWaitingStatus(type)) {
           finalStatus = payload?.status || 'waiting_for_user';
@@ -11465,6 +11638,31 @@ async function runApiChatDurable(log, { apiKey, body, workloadAttribution }) {
 
   if (currentAssistantText) assistantParts.push(currentAssistantText);
   const content = assistantParts.join('');
+  if (terminalFailure) {
+    const error = new Error(terminalFailure.message);
+    error.code = terminalFailure.code;
+    error.details = {
+      runId,
+      status: terminalFailure.status,
+      content,
+      toolCalls,
+      workflows,
+      payload: terminalFailure.payload,
+    };
+    throw error;
+  }
+  if (!finalStatus) {
+    const error = new Error('Durable chat event stream ended before reaching a terminal status.');
+    error.code = 'DURABLE_CHAT_STREAM_INCOMPLETE';
+    error.details = {
+      runId,
+      status: null,
+      content,
+      toolCalls,
+      workflows,
+    };
+    throw error;
+  }
   if (options.json) {
     console.log(JSON.stringify({
       success: true,

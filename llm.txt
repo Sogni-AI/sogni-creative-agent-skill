@@ -171,7 +171,14 @@ retrying.
 ## Hosted API modes (require SOGNI_API_KEY)
 
 - `sogni-agent --api-chat "prompt"` — `/v1/chat/completions` with hosted
-  creative-agent tools and sanitized message forwarding.
+  creative-agent tools and sanitized message forwarding. Hosted LLMs include
+  Sogni-hosted open-weight `deepseek-v4.1-flash-1214-exl3-2.9bpw-1m` (Unlimited,
+  Premium Spark, or SOGNI) and `qwen4-35b-a3b-gguf-iq4xs` (Unlimited, Spark, or
+  SOGNI), plus Premium Spark partner frontier LLMs `gpt-6.3-astra`,
+  `claude-opus-5.6`, and `gemini-4-neon` (5% off Unlimited, 10% off Pro). See
+  https://docs.sogni.ai/sogni-intelligence/agent-llm-setup/ for Hermes Agent,
+  OpenClaw, and pure pass-through (`sogni_tools: false`,
+  `sogni_contracts: false`, `sogni_tool_execution: false`) setup.
 - `sogni-agent --api-workflow --video-prompt "motion" "image prompt"` —
   durable `/v1/creative-agent/workflows` execution.
 - `SOGNI_SKILL_USE_SDK_TRANSPORT=1 sogni-agent --durable-chat "prompt"` —

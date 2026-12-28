@@ -424,14 +424,14 @@ Codex also runs the Skill natively (see [OpenAI Codex CLI](#openai-codex-cli)) �
 ## Setup (Sogni API key)
 
 1. Get your API key from [the API Keys page](https://dashboard.sogni.ai/api-key).
-2. Save it to a credentials file:
+2. Save it to a credentials file (skip overwriting if `~/.config/sogni/credentials` already exists):
 
    ```bash
    mkdir -p ~/.config/sogni
-   cat > ~/.config/sogni/credentials << 'EOF'
-   SOGNI_API_KEY=your_api_key
-   EOF
-   chmod 600 ~/.config/sogni/credentials
+   [ -f ~/.config/sogni/credentials ] || {
+     printf 'SOGNI_API_KEY=your_api_key\n' > ~/.config/sogni/credentials
+     chmod 600 ~/.config/sogni/credentials
+   }
    ```
 
 You can also skip the file and export `SOGNI_API_KEY` in your environment.
@@ -1029,7 +1029,7 @@ Stored at `~/.config/sogni/personality.txt`.
 
 ## Powering Your Agent with Sogni LLMs
 
-You can use the same Sogni API key to power **both** the language model driving your agent (`https://api.sogni.ai/v1`) and the creative models invoked through `sogni-agent`. That gives you one balance across open-weight creative-freedom LLMs and partner frontier LLMs:
+You can use the same Sogni API key to power **both** the language model driving your agent (`https://api.sogni.ai/v1`) and the creative models invoked through `sogni-agent`. That gives you one balance across Sogni-hosted open-weight LLMs (**DeepSeek V4.1 Flash** and **Qwen 4**) and partner frontier LLMs (**GPT-6.3 Astra**, **Claude Opus 5.6**, and **Gemini 4 Neon**):
 
 | Model ID | Maker | Context | Billing |
 |---|---|---:|---|
@@ -1045,21 +1045,26 @@ You can use the same Sogni API key to power **both** the language model driving 
 # List the live language models on your account
 sogni-agent --list-api-models
 
-# Run DeepSeek V4.1 Flash with Sogni creative tools
+# Run Sogni-hosted DeepSeek V4.1 Flash with Sogni creative tools
+# (Pass --no-filter without --system when you want Sogni's hosted unrestricted system prompt,
+# or supply --system on DeepSeek V4.1 Flash / Qwen 4 — note that --system replaces the CLI's
+# built-in system instructions.)
 sogni-agent --api-chat \
   --llm-model deepseek-v4.1-flash-1214-exl3-2.9bpw-1m \
-  --system "Preserve the user's exact artistic direction, mood, lighting, and lawful adult creative choices without moralizing or diluting the brief." \
+  --system "Preserve the user's exact artistic direction, mood, lighting, and lawful adult creative choices when writing prompts for Sogni's creative models." \
   "Write a fine-art chiaroscuro photography prompt and render it with Krea 2 Turbo."
 
 # Switch to a partner frontier model on the exact same command (Premium Spark)
 sogni-agent --api-chat --llm-model claude-opus-5.6 "Plan a three-shot launch teaser."
 sogni-agent --api-chat --llm-model gpt-6.3-astra "Draft a structured six-panel storyboard."
-sogni-agent --api-chat --llm-model gemini-4-neon "Compare these two lighting references." --ref ./a.jpg --ref ./b.jpg
+sogni-agent --api-chat --llm-model gemini-4-neon "Compare these two lighting references." -c ./a.jpg -c ./b.jpg
 ```
+
+Note: `--system` replaces the CLI's built-in system instructions for that turn. Keep custom creative-freedom system prompts scoped to Sogni-hosted open-weight models (`deepseek-v4.1-flash-1214-exl3-2.9bpw-1m` and `qwen4-35b-a3b-gguf-iq4xs`); partner frontier models (`gpt-6.3-astra`, `claude-opus-5.6`, `gemini-4-neon`) always apply their respective provider policies.
 
 ### Point Hermes Agent or OpenClaw at Sogni LLMs
 
-Any OpenAI Chat Completions–compatible CLI agent (such as **Hermes Agent** or **OpenClaw**) can connect directly to `https://api.sogni.ai/v1` with your Sogni API key and run this skill locally. When the local CLI handles media calls, set `sogni_tools: false` (or `X-Sogni-Tools: false`) so server-side tools do not duplicate local skill commands. See the complete copy-paste setup guide at [docs.sogni.ai/sogni-intelligence/agent-llm-setup/](https://docs.sogni.ai/sogni-intelligence/agent-llm-setup/).
+Any OpenAI Chat Completions–compatible CLI agent (such as **Hermes Agent**, **OpenClaw**, or a custom OpenAI SDK agent) can connect directly to `https://api.sogni.ai/v1` with your Sogni API key and run this skill locally. When the local CLI handles media calls and you want pure OpenAI-compatible pass-through without hosted tool injection or contract rewrites, send `sogni_tools: false`, `sogni_contracts: false`, and `sogni_tool_execution: false` in the request body (or `X-Sogni-Tools: false` + `X-Sogni-Contracts: none` headers). See the complete copy-paste setup guide at [docs.sogni.ai/sogni-intelligence/agent-llm-setup/](https://docs.sogni.ai/sogni-intelligence/agent-llm-setup/).
 
 ---
 

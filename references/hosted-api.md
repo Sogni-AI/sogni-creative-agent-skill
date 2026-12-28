@@ -109,10 +109,30 @@ hosted Sogni tools can execute server-side.
 
 Tune with `--api-tools creative-agent|creative-tools|none`,
 `--no-api-tool-execution`, `--llm-model <id>`, `--system <text>`,
+`--billing-mode auto|subscription|tokens`,
 `--task-profile general|coding|reasoning`, `--max-tokens <n>`, and
 `--thinking` / `--no-thinking` (forwarded as
 `chat_template_kwargs.enable_thinking`; hosted Qwen may normalize thinking
 server-side, so do not rely on `--no-thinking` as a hard suppression switch).
+`--system` replaces the CLI's built-in system instructions for that turn. When
+`--no-filter` is passed without `--system` and Sogni tools are enabled, the CLI
+omits its default system prompt so the server injects its unrestricted prompt.
+Combining `--api-tools none --no-api-tool-execution` also sends
+`sogni_contracts: false` for pure OpenAI-compatible pass-through.
+
+### Hosted LLM models (`--llm-model`)
+
+One Sogni API key powers both Sogni-hosted open-weight LLMs and opt-in partner
+frontier LLMs (see the [Agent LLM Setup guide](https://docs.sogni.ai/sogni-intelligence/agent-llm-setup/)):
+
+- **Sogni-hosted open-weight:** `deepseek-v4.1-flash-1214-exl3-2.9bpw-1m` (1M
+  context, up to 8 vision images; Unlimited, Premium Spark, or SOGNI) and
+  `qwen4-35b-a3b-gguf-iq4xs` (65k context; Unlimited, Spark, or SOGNI).
+- **Partner frontier (Premium Spark only; 5% off Unlimited, 10% off Pro):**
+  `gpt-6.3-astra` (OpenAI, 1.05M context), `claude-opus-5.6` (Anthropic, 1M
+  context), and `gemini-4-neon` (Google, 1M context). Partner requests are
+  processed by external providers under their own model policies.
+
 The default output budget is 4,096 tokens for hosted chat (including durable
 chat) and storyboard planning. Keep enough room for every requested scene and
 complete tool arguments; `--max-tokens` overrides that budget.
@@ -147,7 +167,9 @@ timeouts.
   templates, or maintain stable asset references across a multi-step turn.
 - `none` — disables Sogni tool injection, leaving only caller-supplied OpenAI
   tools on raw API/SDK requests. In the CLI, combine with
-  `--no-api-tool-execution` for text-only planning.
+  `--no-api-tool-execution` for pure OpenAI-compatible pass-through (also sends
+  `sogni_contracts: false` so hosted contracts do not rewrite caller messages or
+  tools).
 
 For a pure resolution increase, call `upscale_image` with one source image and
 either `scale: 2|3|4` or `targetLongestEdge`. Use `7680` for 8K or `15360` for

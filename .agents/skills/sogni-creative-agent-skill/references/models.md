@@ -683,37 +683,46 @@ and a matching filename extension. `-n` saves each requested audio result.
 | `qwen3_tts_1.7b_custom_voice_bf16` | `voice` | Exact script, studio `voice`, optional `voiceDescription` |
 | `qwen3_tts_1.7b_voice_clone_bf16` | `clone` | Exact script and `voiceSourceIndex`; include known `voiceTranscript` |
 | `qwen3_tts_1.7b_voice_design_bf16` | `design` | Exact script and required `voiceDescription` |
-| `seed-tts-3-0` | _(direct CLI/SDK)_ | ByteDance Seed TTS 3.0: catalog speaker or private voice ID, performance direction (`--voice-description`), delivery (`--speech-speed`/`--speech-volume`/`--speech-pitch`), 68 languages, SSML (`--speech-ssml`), and timed captions (`--speech-captions`) |
+| `seed-tts-3-0` | _(direct CLI/SDK)_ | ByteDance Seed TTS 3.0: catalog speaker or private voice ID (`--speech-private-voice`), performance direction (`--voice-description`), 82 lowercase inline Audio Tags (`[whispering]`, `[sighs]`, `[chuckles]`), delivery (`--speech-speed`/`--speech-volume`/`--speech-pitch`), 119 languages/dialects (68 with timed captions via `--speech-captions`), and SSML (`--speech-ssml`) |
 
 ### Seed TTS 3.0 (`seed-tts-3-0`)
 
 ByteDance's **Seed TTS 3.0** (`seed-tts-3-0`, alias `seed-tts`) is available through
 direct `--speech -m seed-tts-3-0` and Sogni SDK audio projects (Premium Spark only;
-there is one model ID `seed-tts-3-0` with no `-uncensored` SKU). Quote billable
-characters per take with `--quote` (Han characters count twice).
+there is one model ID `seed-tts-3-0` with no `-uncensored` SKU). Run
+`sogni-agent prompt-guide seed-tts-3-0` (and `--mode ssml`) for the exact 82 supported
+lowercase Audio Tags and SSML rules. Quote billable characters per take with `--quote`
+(Han characters count twice). Supports `mp3`, `wav`, and `ogg` (48 kHz Opus) outputs,
+plus `--speech-bitrate`, `--speech-silence-ms`, `--no-speech-normalize`, `--speech-markdown`,
+`--speech-private-voice`, `--speech-similarity-boost`, and `--speech-session-id`.
 
 ```bash
 sogni-agent --speech -m seed-tts-3-0 --speech-voice multi_male_michael_v3_uranus_bigtts \
   --language en --voice-description "Watch the rough cut with a friend. Say the last line like the decision is made." \
-  --speech-speed 1.0 --speech-captions -o narration.wav "Wait. Is the cat flying this thing? [chuckles] Keep that shot."
+  --speech-speed 1.0 --speech-captions -o narration.wav "[whispering] Wait. Is the cat flying this thing? [chuckles] Keep that shot."
 ```
 
 ### Seed Audio 1.5 (`seed-audio-1-5`, `seed-audio-1-5-uncensored`)
 
 ByteDance's **Seed Audio 1.5** provides script-to-scene audio, video-to-audio/Foley,
-video dubbing across 30 languages (`translate`), and stem separation (`separate`)
+video dubbing across 30 languages (`translate`), and up to 6-track stem separation
+(`separate`, up to 2,160 combined seconds via `--seed-audio-max-seconds`)
 in standard (`seed-audio-1-5`) and uncensored (`seed-audio-1-5-uncensored`) editions
-via `--seed-audio <generate|translate|separate>` (Premium Spark).
+via `--seed-audio <generate|translate|separate>` (Premium Spark; outputs `wav`, `mp3`,
+`ogg`, or `pcm`). Run `sogni-agent prompt-guide seed-audio-1-5` (`--mode scene|video|separate`)
+before authoring prompts: bind voice clips with `@Audio 1`–`@Audio 6` (with a space; never
+write `@Video`), quote spoken lines verbatim, specify `"purely instrumental score with no singing or lyrics"`
+when pairing music with speech, and use positive audio-only `Track 1: ...` descriptions for separation.
 
 ```bash
-# Script-to-scene or video-to-audio / Foley
-sogni-agent --seed-audio generate -m seed-audio-1-5 --ref-video https://example.com/scene.mp4 -o foley.mp3 "Rain on glass, distant harbor foghorn, soft wooden floorboards."
+# Script-to-scene or video-to-audio / Foley (bind optional --ref-audio clips as @Audio 1..@Audio 6)
+sogni-agent --seed-audio generate -m seed-audio-1-5 --ref-video https://example.com/scene.mp4 -o foley.wav "[0s:6s] Rain taps the windshield, distant harbor foghorn, soft floorboards creak. [BGM] Low cello, purely instrumental score with no singing or lyrics."
 
 # Video dubbing (quote first with --quote, then submit with --seed-audio-quote-id)
-sogni-agent --seed-audio translate -m seed-audio-1-5 --ref-video https://example.com/scene.mp4 --seed-audio-target-language es-MX --seed-audio-include video_url,subtitles.srt --quote
+sogni-agent --seed-audio translate -m seed-audio-1-5 --ref-video https://example.com/scene.mp4 --seed-audio-target-language es-MX --seed-audio-dialogue-enhancement medium --seed-audio-include video_url,subtitles.srt --quote
 
-# Stem separation
-sogni-agent --seed-audio separate -m seed-audio-1-5 --ref-audio https://example.com/mix.mp3 -o stems.mp3
+# Stem separation (single --ref-audio clip; positive numbered tracks, audio cues only)
+sogni-agent --seed-audio separate -m seed-audio-1-5 --ref-audio https://example.com/mix.mp3 --seed-audio-max-seconds 180 -o stems.wav "Track 1: spoken dialogue. Track 2: footsteps and room ambience. Track 3: background music."
 ```
 
 `prompt` contains only the words to speak (up to 4096 characters); put delivery

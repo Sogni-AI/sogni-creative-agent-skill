@@ -119,6 +119,31 @@ export function buildSeedTtsConfig(options) {
   if (options.speechSampleRate !== null && options.speechSampleRate !== undefined) {
     speechOptions.sampleRate = options.speechSampleRate;
   }
+  if (options.speechBitRate !== null && options.speechBitRate !== undefined) {
+    speechOptions.bitRate = options.speechBitRate;
+  }
+  if (options.speechSilenceMs !== null && options.speechSilenceMs !== undefined) {
+    speechOptions.trailingSilenceMs = options.speechSilenceMs;
+  }
+  if (options.speechNormalizeText === false) {
+    speechOptions.normalizeText = false;
+  }
+  if (options.speechParseMarkdown === true) {
+    speechOptions.parseMarkdown = true;
+  }
+  if (options.speechPrivateVoice) {
+    speechOptions.privateVoiceId = options.speechPrivateVoice;
+    if (options.speechActivateVoice === true) speechOptions.activateVoice = true;
+    if (options.speechSimilarityBoost === true) speechOptions.similarityBoost = true;
+  } else if (options.speechActivateVoice === true || options.speechSimilarityBoost === true) {
+    throw new Error('--speech-activate-voice and --speech-similarity-boost require --speech-private-voice <uuid>.');
+  }
+  if (options.speechSessionId) {
+    speechOptions.sessionId = options.speechSessionId;
+  }
+  if (options.speechDictionaryRevision !== null && options.speechDictionaryRevision !== undefined) {
+    speechOptions.dictionaryRevision = options.speechDictionaryRevision;
+  }
   if (options.speechSsml === true) {
     speechOptions.inputFormat = 'ssml';
   }
@@ -129,7 +154,7 @@ export function buildSeedTtsConfig(options) {
     tokenType: options.tokenType || 'spark',
     waitForCompletion: false,
     outputFormat: options.outputFormat || 'wav',
-    ...(options.speechVoice ? { speaker: options.speechVoice } : {}),
+    ...(options.speechVoice && !options.speechPrivateVoice ? { speaker: options.speechVoice } : {}),
     ...(options.musicLanguage && options.musicLanguage !== 'auto' ? { language: options.musicLanguage } : {}),
     ...(options.voiceDescription ? { instruct: options.voiceDescription } : {}),
     ...(Object.keys(delivery).length ? { speechDelivery: delivery } : {}),
@@ -173,12 +198,29 @@ export function validateSeedAudioOptions(options) {
     if (!options.refVideo && !options.refVideos?.length) {
       throw new Error('Seed Audio translate requires a source video URL via --ref-video <url>.');
     }
+    if (options.seedAudioSubtitleUrl && options.seedAudioGlossaries?.length) {
+      throw new Error('Seed Audio translate cannot combine --seed-audio-subtitle-url with --seed-audio-glossary.');
+    }
+    if (options.seedAudioGlossaries && options.seedAudioGlossaries.length > 20) {
+      throw new Error('Seed Audio translate supports up to 20 --seed-audio-glossary entries.');
+    }
   }
-  if (op === 'separate' && !options.refAudio && !options.refAudios?.length && !options.refVideo && !options.refVideos?.length) {
-    throw new Error('Seed Audio separate requires a source audio or video URL via --ref-audio <url> or --ref-video <url>.');
+  if (op === 'separate') {
+    if (!options.refAudio && !options.refAudios?.length) {
+      throw new Error('Seed Audio separate requires one source audio URL via --ref-audio <url>.');
+    }
+    if (options.refVideo || options.refVideos?.length) {
+      throw new Error('Seed Audio separate accepts audio input (--ref-audio), not --ref-video.');
+    }
   }
   if (op === 'generate' && !options.prompt && !options.refVideo && !options.refVideos?.length && !options.refAudio && !options.refAudios?.length) {
     throw new Error('Seed Audio generate requires a prompt or source media URL (--ref-video / --ref-audio).');
+  }
+  if (options.seedAudioMaxBilledSeconds !== null && options.seedAudioMaxBilledSeconds !== undefined) {
+    const cap = op === 'separate' ? 2160 : 360;
+    if (!Number.isInteger(options.seedAudioMaxBilledSeconds) || options.seedAudioMaxBilledSeconds < 1 || options.seedAudioMaxBilledSeconds > cap) {
+      throw new Error(`--seed-audio-max-seconds must be an integer between 1 and ${cap} for ${op}.`);
+    }
   }
   return op;
 }
@@ -189,6 +231,14 @@ export function buildSeedAudioConfig(options) {
   const referenceVideoUrls = [options.refVideo, ...(options.refVideos || [])].filter(Boolean);
   const referenceAudioUrls = [options.refAudio, ...(options.refAudios || [])].filter(Boolean);
   const referenceImageUrls = [options.refImage, ...(options.contextImages || [])].filter(Boolean);
+  const dubbing = options.seedAudioTargetLanguage
+    ? {
+        targetLanguage: options.seedAudioTargetLanguage,
+        ...(options.seedAudioDialogueEnhancement ? { dialogueEnhancement: options.seedAudioDialogueEnhancement } : {}),
+        ...(options.seedAudioGlossaries?.length ? { glossaries: options.seedAudioGlossaries } : {}),
+        ...(options.seedAudioSubtitleUrl ? { customSubtitleUrl: options.seedAudioSubtitleUrl } : {})
+      }
+    : undefined;
   return {
     modelId,
     positivePrompt: options.prompt || '',
@@ -197,7 +247,7 @@ export function buildSeedAudioConfig(options) {
     waitForCompletion: false,
     outputFormat: options.outputFormat || 'mp3',
     seedAudioOperation: op,
-    ...(options.seedAudioTargetLanguage ? { seedAudioDubbing: { targetLanguage: options.seedAudioTargetLanguage } } : {}),
+    ...(dubbing ? { seedAudioDubbing: dubbing } : {}),
     ...(options.seedAudioInclude?.length ? { seedAudioInclude: options.seedAudioInclude } : {}),
     ...(options.seedAudioQuoteId ? { seedAudioQuoteId: options.seedAudioQuoteId } : {}),
     ...(referenceVideoUrls.length ? { referenceVideoUrls } : {}),

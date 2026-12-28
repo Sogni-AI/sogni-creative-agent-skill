@@ -218,6 +218,64 @@ test('Seed Audio 1.5 supports generate, translate, separate and /api/v1/job-audi
   assert.notEqual(badTranslate.status, 0);
   assert.match(badTranslate.stderr + badTranslate.stdout, /--seed-audio-target-language/);
   assert.equal(SEED_AUDIO_MODEL_ID, 'seed-audio-1-5');
+
+  // Extended Seed TTS options (ogg, private voice, similarityBoost, sessionId, bitrate, silence, markdown, no-normalize)
+  const ttsExt = runCli([
+    '--speech', '-m', 'seed-tts-3-0',
+    '--output-format', 'ogg',
+    '--speech-sample-rate', '48000',
+    '--speech-bitrate', '160000',
+    '--speech-silence-ms', '500',
+    '--no-speech-normalize',
+    '--speech-markdown',
+    '--speech-private-voice', '11111111-2222-3333-4444-555555555555',
+    '--speech-similarity-boost',
+    '--speech-session-id', 'episode-1',
+    '--json',
+    '[whispering] Quiet on set.'
+  ]);
+  assert.equal(ttsExt.status, 0, ttsExt.stderr);
+  assert.equal(ttsExt.state?.lastAudioProject?.outputFormat, 'ogg');
+  assert.deepEqual(ttsExt.state?.lastAudioProject?.speechOptions, {
+    sampleRate: 48000,
+    bitRate: 160000,
+    trailingSilenceMs: 500,
+    normalizeText: false,
+    parseMarkdown: true,
+    privateVoiceId: '11111111-2222-3333-4444-555555555555',
+    similarityBoost: true,
+    sessionId: 'episode-1'
+  });
+
+  // Extended Seed Audio dubbing flags + separation max-seconds up to 2160 + pcm/ogg output format
+  const sepQuote = runCli([
+    '--seed-audio', 'separate',
+    '--ref-audio', 'https://example.com/mix.wav',
+    '--seed-audio-max-seconds', '900',
+    '--output-format', 'pcm',
+    '--quote', '--json',
+    'Track 1: dialogue. Track 2: piano.'
+  ]);
+  assert.equal(sepQuote.status, 0, sepQuote.stderr);
+  assert.equal(sepQuote.state?.socketPosts?.at(-1)?.body?.maxBilledSeconds, 900);
+
+  const dubExt = runCli([
+    '--seed-audio', 'translate',
+    '--ref-video', 'https://example.com/scene.mp4',
+    '--seed-audio-target-language', 'es-MX',
+    '--seed-audio-dialogue-enhancement', 'high',
+    '--seed-audio-glossary', 'Sogni=Sogni',
+    '--seed-audio-quote-id', 'q-dub',
+    '--output-format', 'ogg',
+    '--json'
+  ]);
+  assert.equal(dubExt.status, 0, dubExt.stderr);
+  assert.equal(dubExt.state?.lastAudioProject?.outputFormat, 'ogg');
+  assert.deepEqual(dubExt.state?.lastAudioProject?.seedAudioDubbing, {
+    targetLanguage: 'es-MX',
+    dialogueEnhancement: 'high',
+    glossaries: [{ source: 'Sogni', target: 'Sogni' }]
+  });
 });
 
 test('MiniMax H3 Video Control supports all 5 advertised guides (incl. pose) and rejects invalid combos', () => {

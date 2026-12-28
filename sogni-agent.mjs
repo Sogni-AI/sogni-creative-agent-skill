@@ -4650,7 +4650,13 @@ function resolvePromptGuide(model, mode) {
     workflow
   );
   const image = normalizeSeedreamModelAlias(normalizeGptImageModelAlias(model));
-  const candidates = isSeedreamImageModel(image) ? [image] : [video, image];
+  const seedTts = isSeedTtsModel(model) ? SEED_TTS_MODEL_ID : null;
+  const seedAudio = resolveSeedAudioModel(model);
+  const candidates = seedTts
+    ? [seedTts]
+    : seedAudio
+      ? [seedAudio]
+      : isSeedreamImageModel(image) ? [image] : [video, image];
   if (isHappywanUncensoredModelLocal(video)) {
     candidates.push(HAPPYWAN_MODEL_ID);
   }
@@ -4718,7 +4724,7 @@ function runPromptGuideAction(argv) {
 
   // Modes differ per selector (krea2-identity-edit only edits; wan22 s2v stays
   // on WAN 2.2 while its t2v renders on LTX 2.5), so list this -m value's own.
-  const modes = PROMPT_GUIDE_MODES.filter((entry) => resolvePromptGuide(model, entry));
+  const modes = PROMPT_GUIDE_MODES.filter((entry) => resolvePromptGuide(model, entry)?.guide.mode === entry);
   const resolved = resolvePromptGuide(model, mode);
   if (!resolved) {
     if (mode && modes.length > 0) {
@@ -4911,10 +4917,23 @@ const options = {
   speechPitch: null,
   speechCaptions: false,
   speechSampleRate: null,
+  speechBitRate: null,
+  speechSilenceMs: null,
+  speechNormalizeText: null,
+  speechParseMarkdown: false,
+  speechPrivateVoice: null,
+  speechActivateVoice: false,
+  speechSimilarityBoost: false,
+  speechSessionId: null,
+  speechDictionaryRevision: null,
   speechSsml: false,
   seedAudio: false,
   seedAudioOperation: null,
   seedAudioTargetLanguage: null,
+  seedAudioDialogueEnhancement: null,
+  seedAudioGlossaries: [],
+  seedAudioSubtitleUrl: null,
+  seedAudioMaxBilledSeconds: null,
   seedAudioInclude: [],
   seedAudioQuoteId: null,
   seedAudioSampleRate: null,
@@ -5614,6 +5633,32 @@ for (let i = 0; i < args.length; i++) {
     options.speechCaptions = true;
   } else if (arg === '--speech-sample-rate') {
     options.speechSampleRate = parsePositiveIntegerValue(requireFlagValue(args, i++, arg), arg, 8000, 96000);
+  } else if (arg === '--speech-bitrate') {
+    const parsedBitRate = parsePositiveIntegerValue(requireFlagValue(args, i++, arg), arg, 64000, 160000);
+    if (parsedBitRate !== 64000 && parsedBitRate !== 160000) {
+      fatalCliError('--speech-bitrate must be 64000 or 160000.', { code: 'INVALID_ARGUMENT' });
+    }
+    options.speechBitRate = parsedBitRate;
+  } else if (arg === '--speech-silence-ms') {
+    const parsedSilence = parseIntegerValue(requireFlagValue(args, i++, arg), arg);
+    if (parsedSilence < 0 || parsedSilence > 30000) {
+      fatalCliError('--speech-silence-ms must be an integer between 0 and 30000.', { code: 'INVALID_ARGUMENT' });
+    }
+    options.speechSilenceMs = parsedSilence;
+  } else if (arg === '--no-speech-normalize') {
+    options.speechNormalizeText = false;
+  } else if (arg === '--speech-markdown') {
+    options.speechParseMarkdown = true;
+  } else if (arg === '--speech-private-voice') {
+    options.speechPrivateVoice = requireFlagValue(args, i++, arg).trim();
+  } else if (arg === '--speech-activate-voice') {
+    options.speechActivateVoice = true;
+  } else if (arg === '--speech-similarity-boost') {
+    options.speechSimilarityBoost = true;
+  } else if (arg === '--speech-session-id') {
+    options.speechSessionId = requireFlagValue(args, i++, arg).trim();
+  } else if (arg === '--speech-dictionary-revision') {
+    options.speechDictionaryRevision = parsePositiveIntegerValue(requireFlagValue(args, i++, arg), arg, 1, 1000000);
   } else if (arg === '--speech-ssml') {
     options.speechSsml = true;
   } else if (arg === '--seed-audio' || arg === '--seed-audio-operation') {
@@ -5622,6 +5667,26 @@ for (let i = 0; i < args.length; i++) {
   } else if (arg === '--seed-audio-target-language') {
     options.seedAudio = true;
     options.seedAudioTargetLanguage = requireFlagValue(args, i++, arg).trim();
+  } else if (arg === '--seed-audio-dialogue-enhancement') {
+    options.seedAudio = true;
+    const enhancement = requireFlagValue(args, i++, arg).trim().toLowerCase();
+    if (!['off', 'low', 'medium', 'high'].includes(enhancement)) {
+      fatalCliError('--seed-audio-dialogue-enhancement must be one of: off, low, medium, high.', { code: 'INVALID_ARGUMENT' });
+    }
+    options.seedAudioDialogueEnhancement = enhancement;
+  } else if (arg === '--seed-audio-glossary') {
+    options.seedAudio = true;
+    const rawTerm = requireFlagValue(args, i++, arg).trim();
+    const eqIndex = rawTerm.indexOf('=');
+    const source = (eqIndex >= 0 ? rawTerm.slice(0, eqIndex) : rawTerm).trim();
+    const target = eqIndex >= 0 ? rawTerm.slice(eqIndex + 1).trim() : '';
+    if (source) options.seedAudioGlossaries.push(target ? { source, target } : { source });
+  } else if (arg === '--seed-audio-subtitle-url') {
+    options.seedAudio = true;
+    options.seedAudioSubtitleUrl = requireFlagValue(args, i++, arg).trim();
+  } else if (arg === '--seed-audio-max-seconds') {
+    options.seedAudio = true;
+    options.seedAudioMaxBilledSeconds = parsePositiveIntegerValue(requireFlagValue(args, i++, arg), arg, 1, 2160);
   } else if (arg === '--seed-audio-include') {
     options.seedAudio = true;
     options.seedAudioInclude.push(
@@ -6477,11 +6542,24 @@ Speech Options:
   --speech-pitch <n>          Seed TTS 3.0 pitch shift (-m seed-tts-3-0)
   --speech-captions           Seed TTS 3.0 timed SRT/JSON captions (-m seed-tts-3-0)
   --speech-sample-rate <hz>   Seed TTS 3.0 sample rate (-m seed-tts-3-0)
+  --speech-bitrate <bps>      Seed TTS 3.0 compressed bitrate: 64000 or 160000 (-m seed-tts-3-0)
+  --speech-silence-ms <ms>    Seed TTS 3.0 trailing silence 0–30000 ms (-m seed-tts-3-0)
+  --no-speech-normalize       Disable Seed TTS 3.0 automatic number/date normalization
+  --speech-markdown           Enable Seed TTS 3.0 Markdown parsing
+  --speech-private-voice <id> Seed TTS 3.0 private cloned voice UUID (omits preset voice)
+  --speech-activate-voice     Activate a private voice on first use
+  --speech-similarity-boost   Boost timbre similarity for a private cloned voice
+  --speech-session-id <id>    Session ID for multi-turn / chapter continuity (-m seed-tts-3-0)
+  --speech-dictionary-revision <n>  Apply saved pronunciation dictionary revision (-m seed-tts-3-0)
   --speech-ssml               Seed TTS 3.0 SSML input mode (-m seed-tts-3-0)
 
 Seed Audio 1.5 Options:
   --seed-audio <op>           Seed Audio 1.5 operation: generate|translate|separate (-m seed-audio-1-5 | seed-audio-1-5-uncensored)
   --seed-audio-target-language <lang>  Target dubbing language for translate (e.g. es-MX)
+  --seed-audio-dialogue-enhancement <off|low|medium|high>  Dubbing dialogue clarity (translate)
+  --seed-audio-glossary <term[=translation]>  Repeatable dubbing glossary entry (up to 20)
+  --seed-audio-subtitle-url <url>  Signed custom SRT URL for translate (mutually exclusive with glossary)
+  --seed-audio-max-seconds <n>  Billing cap in seconds (1–360 generate, 1–2160 separate)
   --seed-audio-include <csv>  Optional artifact IDs (e.g. video_url,subtitles.srt)
   --seed-audio-quote-id <id>  Optional pinned quote ID from /api/v1/job-audio/quote
 
@@ -7355,9 +7433,23 @@ if (options.outputFormat) {
   options.outputFormat = normalized === 'jpeg' ? 'jpg' : normalized;
   if (options.imageTo3d) {
     // GLB is a model artifact, not an SDK image outputFormat.
-  } else if (options.music || options.speech || options.seedAudio) {
+  } else if (options.seedAudio) {
+    if (!['mp3', 'wav', 'ogg', 'pcm'].includes(options.outputFormat)) {
+      fatalCliError('Seed Audio output format must be "mp3", "wav", "ogg", or "pcm".', {
+        code: 'INVALID_ARGUMENT',
+        details: { outputFormat: options.outputFormat }
+      });
+    }
+  } else if (options.speech && (isSeedTtsModel(options.model) || options.speechMode === 'seed-tts')) {
+    if (!['mp3', 'wav', 'ogg'].includes(options.outputFormat)) {
+      fatalCliError('Seed TTS 3.0 output format must be "mp3", "wav", or "ogg".', {
+        code: 'INVALID_ARGUMENT',
+        details: { outputFormat: options.outputFormat }
+      });
+    }
+  } else if (options.music || options.speech) {
     if (!MUSIC_OUTPUT_FORMATS.has(options.outputFormat)) {
-      fatalCliError(`${options.speech ? 'Speech' : options.seedAudio ? 'Seed Audio' : 'Music'} output format must be "mp3", "flac", or "wav".`, {
+      fatalCliError(`${options.speech ? 'Speech' : 'Music'} output format must be "mp3", "flac", or "wav".`, {
         code: 'INVALID_ARGUMENT',
         details: { outputFormat: options.outputFormat }
       });
@@ -17049,6 +17141,8 @@ async function quoteAudioConfig(client, config) {
     const response = await socket.post('/api/v1/job-audio/quote', {
       model: config.modelId,
       seedAudioOperation: config.seedAudioOperation,
+      ...(config.seedAudioOperation !== 'translate' && options.seedAudioMaxBilledSeconds !== null && options.seedAudioMaxBilledSeconds !== undefined
+        ? { maxBilledSeconds: options.seedAudioMaxBilledSeconds } : {}),
       ...(config.referenceVideoUrls?.length ? { referenceVideoUrls: config.referenceVideoUrls } : {}),
       ...(config.referenceAudioUrls?.length ? { referenceAudioUrls: config.referenceAudioUrls } : {}),
       ...(config.referenceImageUrls?.length ? { referenceImageUrls: config.referenceImageUrls } : {}),

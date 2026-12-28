@@ -185,3 +185,23 @@ test('prompt-guide fails on a mode the model has with that model\'s modes', () =
   assert.equal(noModel.exitCode, 1);
   assert.match(noModel.stderr, /prompt-guide --mode needs a model\./);
 });
+
+test('prompt-guide resolves Seed TTS 3.0 and Seed Audio 1.5 models and modes', () => {
+  const tts = JSON.parse(runPromptGuide(['seed-tts', '--json']).stdout);
+  assert.equal(tts.success, true);
+  assert.equal(tts.resolvedModel, 'seed-tts-3-0');
+  assert.equal(tts.family, 'seed-tts-3');
+  assert.equal(tts.mode, 'text');
+  assert.deepEqual(tts.modes, ['text', 'ssml']);
+
+  const ttsSsml = JSON.parse(runPromptGuide(['seed-tts-3-0', '--mode', 'ssml', '--json']).stdout);
+  assert.equal(ttsSsml.success, true);
+  assert.equal(ttsSsml.mode, 'ssml');
+
+  const audio = JSON.parse(runPromptGuide(['seed-audio-1-5-uncensored', '--mode', 'separate', '--json']).stdout);
+  assert.equal(audio.success, true);
+  assert.equal(audio.resolvedModel, 'seed-audio-1-5-uncensored');
+  assert.equal(audio.family, 'seed-audio-1.5');
+  assert.equal(audio.mode, 'separate');
+  assert.deepEqual(audio.modes, ['scene', 'video', 'separate']);
+});

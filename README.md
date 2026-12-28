@@ -77,6 +77,7 @@ With this skill, an agent can:
 - [LTX-2.x Prompting Guide](#ltx-2x-prompting-guide)
 - [Photobooth (Face Transfer)](#photobooth-face-transfer)
 - [Personas, Memory, and Personality](#personas-memory-and-personality)
+- [Powering Your Agent with Sogni LLMs](#powering-your-agent-with-sogni-llms)
 - [Hosted API Modes](#hosted-api-modes)
 - [Dynamic Prompt Variations](#dynamic-prompt-variations)
 - [Token Auto-Fallback](#token-auto-fallback)
@@ -1023,6 +1024,42 @@ sogni-agent --personality-clear
 ```
 
 Stored at `~/.config/sogni/personality.txt`.
+
+---
+
+## Powering Your Agent with Sogni LLMs
+
+You can use the same Sogni API key to power **both** the language model driving your agent (`https://api.sogni.ai/v1`) and the creative models invoked through `sogni-agent`. That gives you one balance across open-weight creative-freedom LLMs and partner frontier LLMs:
+
+| Model ID | Maker | Context | Billing |
+|---|---|---:|---|
+| `deepseek-v4.1-flash-1214-exl3-2.9bpw-1m` | DeepSeek (open-weight) | 1,048,576 | Unlimited, Premium Spark, or SOGNI (no Free Spark) |
+| `qwen4-35b-a3b-gguf-iq4xs` | Qwen (open-weight) | 65,536 | Unlimited, Spark, or SOGNI |
+| `gpt-6.3-astra` | OpenAI (partner) | 1,050,000 | Premium Spark only (5% off Unlimited · 10% off Pro) |
+| `claude-opus-5.6` | Anthropic (partner) | 1,000,000 | Premium Spark only (5% off Unlimited · 10% off Pro) |
+| `gemini-4-neon` | Google (partner) | 1,048,576 | Premium Spark only (5% off Unlimited · 10% off Pro) |
+
+### Run straight from `sogni-agent` (no extra agent framework)
+
+```bash
+# List the live language models on your account
+sogni-agent --list-api-models
+
+# Run DeepSeek V4.1 Flash with Sogni creative tools
+sogni-agent --api-chat \
+  --llm-model deepseek-v4.1-flash-1214-exl3-2.9bpw-1m \
+  --system "Preserve the user's exact artistic direction, mood, lighting, and lawful adult creative choices without moralizing or diluting the brief." \
+  "Write a fine-art chiaroscuro photography prompt and render it with Krea 2 Turbo."
+
+# Switch to a partner frontier model on the exact same command (Premium Spark)
+sogni-agent --api-chat --llm-model claude-opus-5.6 "Plan a three-shot launch teaser."
+sogni-agent --api-chat --llm-model gpt-6.3-astra "Draft a structured six-panel storyboard."
+sogni-agent --api-chat --llm-model gemini-4-neon "Compare these two lighting references." --ref ./a.jpg --ref ./b.jpg
+```
+
+### Point Hermes Agent or OpenClaw at Sogni LLMs
+
+Any OpenAI Chat Completions–compatible CLI agent (such as **Hermes Agent** or **OpenClaw**) can connect directly to `https://api.sogni.ai/v1` with your Sogni API key and run this skill locally. When the local CLI handles media calls, set `sogni_tools: false` (or `X-Sogni-Tools: false`) so server-side tools do not duplicate local skill commands. See the complete copy-paste setup guide at [docs.sogni.ai/sogni-intelligence/agent-llm-setup/](https://docs.sogni.ai/sogni-intelligence/agent-llm-setup/).
 
 ---
 

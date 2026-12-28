@@ -86,6 +86,30 @@ sogni-agent --video -m minimax-h3-r2v-prism-2stage --no-filter \
   -o ./scene-1080p.mp4 "<six-field Ref2VA prompt>"
 ```
 
+### MiniMax H3 audio direction (MiniMax H3 only)
+
+Applies only to MiniMax H3 (Singularity V3/Prism, Balanced, FastH3, Standard) on
+scenes depicting oral sex or close-up genital penetration that generate their own
+audio — do not apply to Seedance, Wan 3, HappyWan, LTX, ordinary scenes, or
+copied source audio.
+
+- Omit wet, mouth, and liquid contact foley from both the shot description and
+  `overall_soundscape` (avoid words such as `wet sounds`, `slurping`, `sucking`,
+  `suction`, `saliva sounds`, `gulping`, `wet pop`, `squelch`, `licking sounds`,
+  or `sloppy`). Describe oral and penetration motion in concrete visual terms
+  (`lips wrapped around the shaft, bobbing steadily up and down`, `hips pressing
+  deeper`, `glistening sheen on skin`) rather than sound-loaded adjectives.
+- Never set `overall_soundscape: N/A` on these MiniMax H3 scenes (unless native
+  audio is turned off): an empty soundscape lets H3 hallucinate loud crunching
+  or glugging noises. Fill `overall_soundscape` with clean bedroom ambience,
+  steady heavy breathing, nasal exhales, and natural moans or low resonant
+  groans; for quiet/wordless takes, write quiet room tone and faint hushed nasal
+  breathing in positive terms (avoid negative bans like `no speaking`, which can
+  trigger unwanted speech).
+- Do not stack high-strength motion/speed LoRAs (`h3-action-speed-slider`,
+  `h3-better-motion`) on MiniMax H3 oral scenes; excessive bobbing cadence
+  re-introduces crinkling audio artifacts even on clean prompts.
+
 ## Seedance 2.5 Uncensored
 
 For explicit scenes at film quality, `seedance-2-5-uncensored` is a premium

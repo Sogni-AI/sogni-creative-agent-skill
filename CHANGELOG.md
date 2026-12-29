@@ -1,3 +1,10 @@
+## [3.83.0] - 2026-12-28
+
+- Power your CLI, Hermes Agent, and OpenClaw creative workflows with DeepSeek V4.1 Flash, Qwen 4, GPT-6.3 Astra, Claude Opus 5.6, and Gemini 4 Neon through one Sogni API key — with step-by-step setup examples in the README, [Agent LLM Setup guide](https://docs.sogni.ai/sogni-intelligence/agent-llm-setup/), and [launch article](https://blog.sogni.ai/blogs/creative-agent-llms/).
+- Hosted chat (`--api-chat` and `--durable-chat`) now forwards `--billing-mode`, uploads local vision images to HTTPS URLs for durable runs (resizing oversized or non-JPEG/PNG inputs to 1,024 px or less), surfaces clear Premium Spark guidance on partner LLM billing errors, preserves `--no-filter` without overriding custom `--system` prompts, and fails cleanly on partial or cancelled streams.
+- Updated video and image model guidance to prioritize Wan 3 Uncensored for mature video generation, note I2V/FLF/edit best practices for HappyWan Uncensored, and mark Wan 2.2 Animate and Qwen Image Edit as legacy in favor of MiniMax H3 R2V, HappyWan, Seedance 2.6, Wan 3, Krea 2 Edit, FLUX 3 Image Klein, and GPT Image 2.5 Sunburst.
+- Use Sogni SDK 5.114.0 and intelligence-client 4.50.0.
+
 ## [3.82.3] - 2026-12-28
 
 - Fetch built-in prompt guides for Seed TTS 3.0 (`sogni-agent prompt-guide seed-tts-3-0`) and Seed Audio 1.5 (`sogni-agent prompt-guide seed-audio-1-5`), and use full Seed TTS/Audio CLI controls including `--speech-bitrate`, `--speech-silence-ms`, `--speech-private-voice`, `--speech-similarity-boost`, `--speech-session-id`, `--seed-audio-dialogue-enhancement`, `--seed-audio-glossary`, `--seed-audio-subtitle-url`, `--seed-audio-max-seconds` (up to 2,160 s for stem separation), and `ogg`/`pcm` output formats.

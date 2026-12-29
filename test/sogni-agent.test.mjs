@@ -13764,3 +13764,69 @@ test('-c unsupported-model error hint includes seedream-5-5 / seedream-5-5-uncen
   assert.match(stderr, /does not support context images/);
   assert.match(stderr, /seedream-5-5 \/ seedream-5-5-uncensored/);
 });
+
+test('--api-chat preserves structured REST 4078 and 4063 partner-LLM billing errors with Premium Spark guidance', async () => {
+  let mode = '4078';
+  const server = createServer((req, res) => {
+    req.resume();
+    req.on('end', () => {
+      res.statusCode = 402;
+      res.setHeader('Content-Type', 'application/json');
+      if (mode === '4078') {
+        res.end(JSON.stringify({
+          error: {
+            message: 'Unlimited billing is not available for Claude Opus 5.6. Use Premium Spark Points.',
+            type: 'insufficient_quota',
+            code: 'insufficient_quota',
+            details: { code: '4078', type: 'subscription_billing_unavailable' }
+          }
+        }));
+      } else {
+        res.end(JSON.stringify({
+          error: {
+            message: 'Gemini 4 Neon requires Premium Spark Points',
+            type: 'insufficient_quota',
+            code: 'insufficient_quota',
+            details: { code: '4063', type: 'premium_payment_required' }
+          }
+        }));
+      }
+    });
+  });
+
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  const apiBaseUrl = `http://127.0.0.1:${port}`;
+  try {
+    const res4078 = await runCliAsync([
+      '--api-chat', '--api-base-url', apiBaseUrl,
+      '--llm-model', 'claude-opus-5.6', '--billing-mode', 'subscription', '--json',
+      'hello'
+    ], { SOGNI_ALLOW_UNSAFE_API_BASE_URL: '1' });
+    assert.equal(res4078.exitCode, 1);
+    const p4078 = JSON.parse(res4078.stdout.trim());
+    assert.equal(p4078.errorCode, '4078');
+    assert.equal(p4078.errorCategory, 'subscription_billing');
+    assert.equal(p4078.purchaseAction, true);
+    assert.equal(p4078.purchaseLabel, 'Get Premium Spark');
+    assert.match(p4078.hint, /Claude Opus 5\.6/);
+
+    mode = '4063';
+    const res4063 = await runCliAsync([
+      '--api-chat', '--api-base-url', apiBaseUrl,
+      '--llm-model', 'gemini-4-neon', '--token-type', 'sogni', '--json',
+      'hello'
+    ], { SOGNI_ALLOW_UNSAFE_API_BASE_URL: '1' });
+    assert.equal(res4063.exitCode, 1);
+    const p4063 = JSON.parse(res4063.stdout.trim());
+    assert.equal(p4063.errorCode, '4063');
+    assert.equal(p4063.errorType, 'COST_LIMIT_EXCEEDED');
+    assert.equal(p4063.errorCategory, 'insufficient_credits');
+    assert.equal(p4063.retryable, false);
+    assert.equal(p4063.purchaseAction, true);
+    assert.equal(p4063.purchaseLabel, 'Get Premium Spark');
+    assert.match(p4063.hint, /Premium Spark Points/i);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});

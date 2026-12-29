@@ -209,6 +209,9 @@ const KNOWN_MODEL_CATALOG_TAGS = new Set([
 // covered job that cannot bill. Codes are the source of truth in
 // sogni-socket/constants/errorCodes.js (4078-4081, 4087, 4089).
 const SUBSCRIPTION_BILLING_ERROR_CODES = new Set(['4078', '4079', '4080', '4081', '4087', '4089']);
+const PREMIUM_SPARK_REQUIRED_ERROR_CODE = '4063';
+const PREMIUM_SPARK_REQUIRED_HINT =
+  'This partner or vendor model requires Premium Spark Points (Free Spark, SOGNI tokens, and Sogni Unlimited cannot be used). ' + SPARK_PACKS_PURCHASE_HINT;
 // The socket's refusal for a model with no place on Relaxed. Its wording is the
 // only marker: the jobError carries just 4004, which also covers disabled models
 // and a catalog that is still updating, where retrying is right.
@@ -229,10 +232,10 @@ function subscriptionBillingFallback(code) {
         retryable: false,
         hint: 'The server could not admit this Priority Fast generation. Submit again without --priority for standard Fast, or choose --network relaxed.',
       };
-      // Vendor model the subscription never covers, or no verified entitlement.
+      // Partner or vendor model the subscription never covers, or no verified entitlement.
       return {
         retryable: false,
-        hint: 'This generation is not covered by Sogni Unlimited. Vendor models (GPT Image 2, Seedance and Seedream) always require Premium Spark; otherwise reconnect and try again. ' + SPARK_PACKS_PURCHASE_HINT,
+        hint: 'This generation is not covered by Sogni Unlimited. Partner and vendor models (GPT-6.3 Astra, Claude Opus 5.6, Gemini 4 Neon, GPT Image 2, Seedance, and Seedream) always require Premium Spark; otherwise reconnect and try again. ' + SPARK_PACKS_PURCHASE_HINT,
         purchaseLabel: 'Get Premium Spark',
         purchaseUrl: SPARK_PACKS_PURCHASE_URL,
       };
@@ -290,14 +293,44 @@ function applySubscriptionBillingEnrichment(payload, code) {
   return true;
 }
 
-function subscriptionBillingCodeFromError(error) {
-  if (!error || typeof error !== 'object') return undefined;
+function candidateErrorCodes(error) {
+  if (!error || typeof error !== 'object') return [];
   const record = error;
-  return record.code
-    ?? record.errorCode
-    ?? record.error_code
-    ?? record.payload?.errorCode
-    ?? record.payload?.error_code;
+  return [
+    record.code,
+    record.errorCode,
+    record.error_code,
+    record.payload?.errorCode,
+    record.payload?.error_code,
+    record.payload?.error?.details?.code,
+    record.payload?.error?.code,
+    record.details?.payload?.error?.details?.code,
+    record.details?.payload?.error?.code,
+    record.details?.payload?.errorCode,
+    record.details?.payload?.error_code,
+    record.errorDetails?.payload?.error?.details?.code,
+    record.errorDetails?.payload?.errorCode,
+  ]
+    .filter((value) => value !== undefined && value !== null && String(value).trim() !== '')
+    .map((value) => String(value).trim());
+}
+
+function subscriptionBillingCodeFromError(error) {
+  return candidateErrorCodes(error).find((code) => SUBSCRIPTION_BILLING_ERROR_CODES.has(code));
+}
+
+function applyPremiumSparkRequiredEnrichment(payload, error) {
+  if (!candidateErrorCodes(error).includes(PREMIUM_SPARK_REQUIRED_ERROR_CODE)) return false;
+  payload.errorCode = PREMIUM_SPARK_REQUIRED_ERROR_CODE;
+  payload.errorType = 'COST_LIMIT_EXCEEDED';
+  payload.errorCategory = 'insufficient_credits';
+  payload.retryable = false;
+  if (!payload.hint) payload.hint = PREMIUM_SPARK_REQUIRED_HINT;
+  payload.purchaseAction = true;
+  payload.purchaseLabel = 'Get Premium Spark';
+  payload.purchaseUrl = SPARK_PACKS_PURCHASE_URL;
+  payload.purchaseReason = payload.hint;
+  return true;
 }
 
 function isAppIdLimitError(error) {
@@ -918,9 +951,12 @@ function buildCliErrorPayload({ message, code, details, hint, prompt }) {
   if (code) payload.errorCode = code;
   if (details) payload.errorDetails = details;
   if (hint) payload.hint = hint;
-  if (applySubscriptionBillingEnrichment(payload, code)) {
+  const subscriptionCode = subscriptionBillingCodeFromError({ code, details });
+  if (applySubscriptionBillingEnrichment(payload, subscriptionCode)) {
     // Subscription-billing code (4078-4081, 4087, 4089) — handled with subscription-specific
     // guidance; skip the generic "Buy Spark Packs" credits branch.
+  } else if (applyPremiumSparkRequiredEnrichment(payload, { code, details })) {
+    // Structured 4063 Premium Spark requirement from partner/vendor models.
   } else if (classified.category === 'insufficient_credits') {
     payload.purchaseAction = true;
     payload.purchaseLabel = 'Buy Spark Packs';
@@ -1246,6 +1282,19 @@ function classifyCliError(error, context = {}) {
     };
   }
 
+  // Canonical socket/API code 4063: partner LLMs (GPT-6.3 Astra, Claude Opus 5.6,
+  // Gemini 4 Neon) and vendor media models require Premium Spark Points. Keyed on
+  // structured code only, never English string matching.
+  if (candidateErrorCodes(error).includes(PREMIUM_SPARK_REQUIRED_ERROR_CODE)) {
+    return {
+      error_type: 'COST_LIMIT_EXCEEDED',
+      category: 'insufficient_credits',
+      message: rawMessage,
+      retryable: false,
+      hint: PREMIUM_SPARK_REQUIRED_HINT
+    };
+  }
+
   // Client-side CLI rejections are the plain `{ message, code }` shape built by
   // buildCliErrorPayload (never an Error instance and never a vendor poll body).
   // They are argument-validation failures, so skip vendor terminal matchers —
@@ -1371,6 +1420,8 @@ function addCanonicalErrorFields(payload, error, context = {}) {
   if (applySubscriptionBillingEnrichment(payload, subscriptionCode)) {
     // Subscription-billing code (4078-4081, 4087, 4089) — handled with subscription-specific
     // guidance; skip the generic "Buy Spark Packs" credits branch.
+  } else if (applyPremiumSparkRequiredEnrichment(payload, error)) {
+    // Structured 4063 Premium Spark requirement from partner/vendor models.
   } else if (classified.category === 'insufficient_credits') {
     payload.purchaseAction = true;
     payload.purchaseLabel = 'Buy Spark Packs';
@@ -20118,7 +20169,7 @@ async function main() {
         error: error.message,
         prompt: options.prompt ?? null
       }, error, errorContext);
-      if (error.code) payload.errorCode = error.code;
+      if (error.code && !payload.errorCode) payload.errorCode = error.code;
       if (error.details) payload.errorDetails = error.details;
       // Don't let a stale per-error hint overwrite the canonical
       // "Buy Spark Packs" hint that addCanonicalErrorFields already

@@ -131,13 +131,14 @@ export const TOOLS = [
     name: 'generate_video',
     description:
       'Generate a video from a text prompt, optionally driven by reference media. ' +
-      'ref = start frame image (alone defaults to wan_v2.2-14b-fp8_i2v_lightx2v), ' +
-      'ref_end = end frame (with ref, defaults to ltx25-22b-int8_i2v_distilled and the standard first/last-frame template; no transition LoRA), ' +
+      'Defaults to MiniMax H3 FastH3 Turbo (minimax-h3-fastvideo-int8_t2v_turbo for text, ' +
+      'minimax-h3-fastvideo-int8_i2v_turbo for ref start frame, minimax-h3-fastvideo-int8_flf2v_turbo for ref + ref_end, ' +
+      'and minimax-h3-fastvideo-int8_ia2v_turbo / _flfa2v_turbo / _a2v_turbo when ref_audio is supplied). ' +
       'MiniMax H3 supports t2v, i2v, first/last-frame, and r2v; H3 r2v accepts up to 9 images, 3 videos, ' +
-      'and 3 audios (12 files total) through the repeatable reference arrays and uses <Picture 1>/<Video 1>/<Audio 1> prompt tags. ' +
+      'and 3 audios (12 files total) through the repeatable reference arrays and uses <Subject 1>/<Picture 1>/<Video 1>/<Audio 1> prompt tags. ' +
       'MiniMax H3 FastH3 audio-to-video (model minimax-h3-fasth3-ia2v-turbo with ref + ref_audio, ' +
       'minimax-h3-fasth3-flfa2v-turbo with ref + ref_end + ref_audio, minimax-h3-fasth3-a2v-turbo with ref_audio only) ' +
-      'drives the clip with the uploaded audio and keeps it as the soundtrack; no LoRAs. ' +
+      'drives the clip with the uploaded audio and keeps it as the soundtrack. ' +
       'MiniMax H3 i2v, first/last-frame, FastH3 audio-to-video and r2v also take keyframes: extra images pinned at chosen times inside the clip. ' +
       'ref_audio = soundtrack/lip-sync audio, ref_video = motion reference. ' +
       'Seedance 2.5 draft mode: seedance_draft renders a 480p draft at the 480p price, and the result carries its jobId and seedanceDraftExpiresAt; ' +
@@ -309,8 +310,8 @@ export const TOOLS = [
   {
     name: 'photobooth',
     description:
-      'Face-transfer portrait generation: renders the person in the ref photo into a new scene ' +
-      '(e.g. "LinkedIn professional headshot", "80s fashion portrait"). ' +
+      'Legacy SDXL InstantID face-transfer portrait generation — use only when the user explicitly asks for photobooth / InstantID ' +
+      '(for ordinary portraits or headshots, use generate_image with context_images and model="krea2_identity_edit_v2" instead). ' +
       'Image results are attached inline in the tool result. ' + CHAT_ATTACHMENT_NOTE,
     inputSchema: {
       type: 'object',

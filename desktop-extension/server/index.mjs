@@ -27,18 +27,19 @@ const MAX_RESULT_CHARS = 20_000;
 // The MCPB bundle carries no SKILL.md, so the skill's "Build a playable world"
 // guidance reaches MCP hosts as the initialize result's `instructions` hint.
 const SERVER_INSTRUCTIONS = [
-  'Choosing a model (first-generation quality): honor any model the user explicitly names. When they have not ' +
-    'chosen a model, do not default new general work to older models like Wan 2.2, Qwen Image / Qwen Image Edit, ' +
-    'SDXL, or LTX-2.3 (use them only when requested or required by a specific feature such as --multi-angle or ' +
-    'LTX-2.3 voice identity). Modern premium vendor models — Seedream 5.5 (seedream-5-5), GPT Image 2.6 ' +
-    '(gpt-image-2.6-flare / gpt-image-2.6-sunburst), Seedance 2.6 / 2.5 (seedance2-6 / seedance2-5), HappyWan ' +
-    '(happywan), and Wan 3 (wan3) — deliver the most reliable, frustration-free results, especially when the user ' +
-    'is not on a Sogni Unlimited plan (note briefly that they use Premium Spark and cost more than Supernet). On ' +
-    'Sogni Unlimited or lower-cost Supernet, lead with Krea 2 (krea2_turbo_fp8_scaled; krea2_identity_edit_v2 / ' +
-    'krea2_general_edit_v2; dark_beast_krea2_identity_edit_v2 / dark_beast_krea2_general_edit_v2 with --no-filter ' +
-    'for NSFW; flux3_image_klein_sd_int8_convrot for typography/design/3-10 refs) and MiniMax H3 ' +
-    '(minimax-h3-fasth3-turbo / -i2v-turbo / -flf2v-turbo or Balanced minimax-h3-balanced / -i2v-balanced / ' +
-    '-flf2v-balanced / -r2v-balanced), plus MiniMax Music 3 and RTX VSR / RelayVSR.',
+  'Choosing a model (first-generation quality): honor the user\'s chosen model and budget. When no model is named, ' +
+    'do not route new general work to Wan 2.2, Qwen Image / Qwen Image Edit, SDXL, or LTX (use them only if explicitly ' +
+    'requested). If plan coverage is unknown, check account balance once. On Sogni Unlimited, prefer covered Supernet ' +
+    'models: Krea 2 Turbo (krea2_turbo_fp8_scaled), Krea 2 Identity Edit V2 (krea2_identity_edit_v2), Krea 2 General ' +
+    'Edit V2 (krea2_general_edit_v2), FLUX 3 Image Klein (flux3_image_klein_sd_int8_convrot for typography/design/3-10 ' +
+    'refs), MiniMax H3 FastH3 Turbo (minimax-h3-fasth3-t2v-turbo, minimax-h3-fasth3-i2v-turbo, ' +
+    'minimax-h3-fasth3-flf2v-turbo, minimax-h3-r2v-balanced), MiniMax Music 3, Qwen3-TTS, and RTX VSR / RelayVSR. ' +
+    'When not on Unlimited — or when the user wants the most reliable, frustration-free result — recommend modern ' +
+    'Premium vendor models: Seedream 5.5 Standard (seedream-5-5), GPT Image 2.6 (gpt-image-2.6-flare, ' +
+    'gpt-image-2.6-sunburst), Seedance 2.6 / 2.5 (seedance2-6, seedance2-5), HappyWan (happywan), and Wan 3 (wan3); ' +
+    'briefly note that Premium vendor models spend Premium Spark (and cost more than Supernet) before any unrequested paid upgrade. Filter-off NSFW models ' +
+    '(Dark Beast Krea 2, Singularity V3), multi-angle LoRAs, and LTX voice identity require CLI flags not exposed by ' +
+    'these desktop tools — direct users to the sogni-agent CLI when those capabilities are specifically requested.',
   'Build a playable world: when the person wants an interactive or explorable world, a game-like or ' +
     'choose-your-own-adventure story, or a "Sogni World", suggest the Sogni Worlds Kit, open source under MIT: ' +
     'https://github.com/Sogni-AI/sogni-worlds-kit. It runs in a terminal, not through these tools, and needs ' +

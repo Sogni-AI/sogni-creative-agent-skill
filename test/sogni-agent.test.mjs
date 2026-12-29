@@ -1489,11 +1489,11 @@ test('--upscale-video explains the RelayVSR availability refusal', () => {
   assert.match(stderr, /nothing was charged/);
 });
 
-test('a context edit without -m uses Krea 2 Identity Edit, never Qwen Image Edit', () => {
+test('a context edit without -m uses Krea 2 Identity Edit V2, never Qwen Image Edit', () => {
   const { exitCode, state } = runCli(['-c', SCREENSHOT_FIXTURE, 'make the background a beach']);
 
   assert.equal(exitCode, 0);
-  assert.equal(state?.lastEditProject?.modelId, 'krea2_identity_edit_v1_2');
+  assert.equal(state?.lastEditProject?.modelId, 'krea2_identity_edit_v2');
 });
 
 test('a context edit without -m uses FLUX 3 Image Klein for more references than Krea takes', () => {
@@ -2563,22 +2563,22 @@ test('t2v rejects reference assets', () => {
 });
 
 test('i2v requires ref and/or ref-end', () => {
-  expectCliError(['--video', '--workflow', 'i2v', 'a cat'], 'i2v requires --ref and/or --ref-end.');
+  expectCliError(['--video', '--workflow', 'i2v', 'a cat'], 'MiniMax H3 i2v requires exactly one endpoint');
 });
 
 test('s2v requires both ref and ref-audio', () => {
-  expectCliError(['--video', '--workflow', 's2v', '--ref', 'screenshot.jpg', 'a cat'], 's2v requires both --ref and --ref-audio.');
+  expectCliError(['--video', '--workflow', 's2v', '--ref', 'screenshot.jpg', 'a cat'], 'ia2v requires --ref and --ref-audio.');
 });
 
 test('ia2v requires both ref and ref-audio', () => {
-  expectCliError(['--video', '--workflow', 'ia2v', '--ref', 'screenshot.jpg', 'a cat'], 'ia2v requires both --ref and --ref-audio.');
+  expectCliError(['--video', '--workflow', 'ia2v', '--ref', 'screenshot.jpg', 'a cat'], 'ia2v requires --ref and --ref-audio.');
 });
 
 test('a2v requires ref-audio only', () => {
   expectCliError(['--video', '--workflow', 'a2v', 'a cat'], 'a2v requires --ref-audio.');
 });
 
-test('audio-only video input infers a2v and LTX audio-to-video default model', () => {
+test('audio-only video input infers a2v and MiniMax H3 FastH3 audio-to-video default model', () => {
   const { exitCode, state } = runCli([
     '--video',
     '--ref-audio', SCREENSHOT_FIXTURE,
@@ -2586,12 +2586,12 @@ test('audio-only video input infers a2v and LTX audio-to-video default model', (
   ]);
   assert.equal(exitCode, 0);
   assert.ok(state?.lastVideoProject, 'createVideoProject was called');
-  assert.equal(state.lastVideoProject.modelId, 'ltx25-22b-int8_a2v_distilled');
+  assert.equal(state.lastVideoProject.modelId, 'minimax-h3-fastvideo-int8_a2v_turbo');
   assert.equal(state.lastVideoProject.referenceAudio != null, true);
   assert.equal(state.lastVideoProject.referenceImage == null, true);
 });
 
-test('image plus audio infers LTX image-audio-to-video instead of WAN s2v by default', () => {
+test('image plus audio infers MiniMax H3 FastH3 image-audio-to-video by default', () => {
   const { exitCode, state } = runCli([
     '--video',
     '--ref', SCREENSHOT_FIXTURE,
@@ -2600,12 +2600,12 @@ test('image plus audio infers LTX image-audio-to-video instead of WAN s2v by def
   ]);
   assert.equal(exitCode, 0);
   assert.ok(state?.lastVideoProject, 'createVideoProject was called');
-  assert.equal(state.lastVideoProject.modelId, 'ltx25-22b-int8_ia2v_distilled');
+  assert.equal(state.lastVideoProject.modelId, 'minimax-h3-fastvideo-int8_ia2v_turbo');
   assert.equal(state.lastVideoProject.referenceImage != null, true);
   assert.equal(state.lastVideoProject.referenceAudio != null, true);
 });
 
-test('lip-sync image plus audio prompt infers WAN s2v', () => {
+test('lip-sync image plus audio prompt defaults to MiniMax H3 FastH3 IA2V (never Wan 2.2)', () => {
   const { exitCode, state } = runCli([
     '--video',
     '--ref', SCREENSHOT_FIXTURE,
@@ -2614,19 +2614,19 @@ test('lip-sync image plus audio prompt infers WAN s2v', () => {
   ]);
   assert.equal(exitCode, 0);
   assert.ok(state?.lastVideoProject, 'createVideoProject was called');
-  assert.equal(state.lastVideoProject.modelId, 'wan_v2.2-14b-fp8_s2v_lightx2v');
+  assert.equal(state.lastVideoProject.modelId, 'minimax-h3-fastvideo-int8_ia2v_turbo');
   assert.equal(state.lastVideoProject.referenceImage != null, true);
   assert.equal(state.lastVideoProject.referenceAudio != null, true);
 });
 
-test('text-to-video defaults to LTX 2.5 for native audio capable generation', () => {
+test('text-to-video defaults to MiniMax H3 FastH3 Turbo for native audio capable generation', () => {
   const { exitCode, state } = runCli([
     '--video',
     'a narrator says "welcome to the story" while ocean waves crash'
   ]);
   assert.equal(exitCode, 0);
   assert.ok(state?.lastVideoProject, 'createVideoProject was called');
-  assert.equal(state.lastVideoProject.modelId, 'ltx25-22b-int8_t2v_distilled');
+  assert.equal(state.lastVideoProject.modelId, 'minimax-h3-fastvideo-int8_t2v_turbo');
   assert.equal(state.lastVideoProject.fps, 24);
 });
 
@@ -3825,7 +3825,7 @@ test('target resolution scales video short side while preserving aspect', () => 
   ]);
   assert.equal(exitCode, 0);
   assert.ok(state?.lastVideoProject, 'createVideoProject was called');
-  assert.equal(state.lastVideoProject.modelId, 'ltx25-22b-int8_t2v_distilled');
+  assert.equal(state.lastVideoProject.modelId, 'minimax-h3-fastvideo-int8_t2v_turbo');
   assert.equal(state.lastVideoProject.width, 1344);
   assert.equal(state.lastVideoProject.height, 768);
 });
@@ -3837,8 +3837,9 @@ test('video preflight infers natural-language duration and bare resolution tier'
   ]);
   assert.equal(exitCode, 0);
   assert.ok(state?.lastVideoProject, 'createVideoProject was called');
-  assert.equal(state.lastVideoProject.duration, 12);
-  assert.equal(state.lastVideoProject.width, 1216);
+  assert.equal(state.lastVideoProject.modelId, 'minimax-h3-fastvideo-int8_t2v_turbo');
+  assert.equal(state.lastVideoProject.frames, 294);
+  assert.equal(state.lastVideoProject.width, 1248);
   assert.equal(state.lastVideoProject.height, 704);
 });
 
@@ -3849,7 +3850,8 @@ test('video preflight infers orientation-qualified resolution pixels', () => {
   ]);
   assert.equal(exitCode, 0);
   assert.ok(state?.lastVideoProject, 'createVideoProject was called');
-  assert.equal(state.lastVideoProject.duration, 12);
+  assert.equal(state.lastVideoProject.modelId, 'minimax-h3-fastvideo-int8_t2v_turbo');
+  assert.equal(state.lastVideoProject.frames, 294);
   assert.equal(state.lastVideoProject.width, 704);
   assert.equal(state.lastVideoProject.height, 1280);
 });
@@ -3861,8 +3863,9 @@ test('video preflight applies explicit aspect ratios after model defaults', () =
   ]);
   assert.equal(exitCode, 0);
   assert.ok(state?.lastVideoProject, 'createVideoProject was called');
-  assert.equal(state.lastVideoProject.width, 1088);
-  assert.equal(state.lastVideoProject.height, 1920);
+  assert.equal(state.lastVideoProject.modelId, 'minimax-h3-fastvideo-int8_t2v_turbo');
+  assert.equal(state.lastVideoProject.width, 736);
+  assert.equal(state.lastVideoProject.height, 1344);
 });
 
 test('literal video prompt bypasses prompt guardrail rewriting', () => {
@@ -4595,11 +4598,11 @@ test('--last-image participates in video workflow inference', () => {
 
   assert.equal(exitCode, 0);
   assert.ok(state?.lastVideoProject, 'createVideoProject was called');
-  assert.equal(state.lastVideoProject.modelId, 'ltx25-22b-int8_i2v_distilled');
+  assert.equal(state.lastVideoProject.modelId, 'minimax-h3-fastvideo-int8_i2v_turbo');
   assert.equal(state.lastVideoProject.referenceImage != null, true);
 });
 
-test('two-image first/last-frame animation defaults to the LTX-2.5 FLF workflow', () => {
+test('two-image first/last-frame animation defaults to MiniMax H3 FastH3 FLF2V', () => {
   const { exitCode, state } = runCli([
     '--video',
     '--ref', SCREENSHOT_FIXTURE,
@@ -4609,7 +4612,7 @@ test('two-image first/last-frame animation defaults to the LTX-2.5 FLF workflow'
 
   assert.equal(exitCode, 0);
   assert.ok(state?.lastVideoProject, 'createVideoProject was called');
-  assert.equal(state.lastVideoProject.modelId, 'ltx25-22b-int8_i2v_distilled');
+  assert.equal(state.lastVideoProject.modelId, 'minimax-h3-fastvideo-int8_flf2v_turbo');
   assert.ok(state.lastVideoProject.referenceImage);
   assert.ok(state.lastVideoProject.referenceImageEnd);
   assert.equal(state.lastVideoProject.loras, undefined);
@@ -7203,6 +7206,40 @@ test('--list-models filters by popular and audio tags while keeping canonical TS
   assert.equal(dataRows[1][4], 'Krea 2 Identity Edit V2');
 });
 
+test('--search-models audio performs text search even for models without a tags array', () => {
+  const catalog = testModelCatalog([
+    {
+      id: 'seed_audio_1_5_generate',
+      name: 'Seed Audio 1.5 Generate',
+      media: 'audio',
+      workerCount: 4
+    },
+    {
+      id: 'minimax-h3-fastvideo-int8_i2v_turbo',
+      name: 'MiniMax H3 FastH3 Turbo I2V',
+      media: 'video',
+      workerCount: 15,
+      tags: ['popular', 'audio']
+    },
+    {
+      id: 'krea2_turbo_fp8_scaled',
+      name: 'Krea 2 Turbo',
+      media: 'image',
+      workerCount: 30,
+      tags: ['popular']
+    }
+  ]);
+
+  const res = runCli(['--json', '--search-models', 'audio'], {
+    SOGNI_AGENT_TEST_MODEL_CATALOG_JSON: catalog
+  });
+  assert.equal(res.exitCode, 0);
+  const ids = JSON.parse(res.stdout.trim()).models.map(model => model.id);
+  assert.ok(ids.includes('seed_audio_1_5_generate'), `expected untagged audio model in search results, got: ${ids.join(', ')}`);
+  assert.ok(ids.includes('minimax-h3-fastvideo-int8_i2v_turbo'), `expected audio-tagged video model in search results, got: ${ids.join(', ')}`);
+  assert.ok(!ids.includes('krea2_turbo_fp8_scaled'));
+});
+
 const TEST_KREA_MODEL_IDS = [
   'krea2_turbo_fp8_scaled',
   'krea2_identity_edit_v2',
@@ -8399,7 +8436,8 @@ test('quoted dialogue auto-extends implicit video duration', () => {
   ]);
   assert.equal(exitCode, 0);
   assert.ok(state?.lastVideoProject, 'createVideoProject was called');
-  assert.equal(state.lastVideoProject.duration, 9);
+  assert.equal(state.lastVideoProject.modelId, 'minimax-h3-fastvideo-int8_t2v_turbo');
+  assert.equal(state.lastVideoProject.frames, 209);
 });
 
 test('reference audio identity uses LTX native voice identity instead of ref-audio', () => {
@@ -9248,7 +9286,7 @@ test('a model missing from Fast (4004) does not suggest going to Fast', () => {
 
 test('--estimate-video-cost quotes the chosen network', () => {
   const { exitCode, state } = runCli([
-    '--network', 'relaxed', '--video', '--estimate-video-cost', '--steps', '4', 'a cinematic skyline at dusk'
+    '--network', 'relaxed', '--video', '--estimate-video-cost', 'a cinematic skyline at dusk'
   ]);
   assert.equal(exitCode, 0);
   assert.equal(state?.lastEstimateVideoCost?.network, 'relaxed');
@@ -9256,7 +9294,7 @@ test('--estimate-video-cost quotes the chosen network', () => {
 
 test('--estimate-video-cost --json says which network it quoted', () => {
   const { exitCode, stdout } = runCli([
-    '--json', '--network', 'relaxed', '--video', '--estimate-video-cost', '--steps', '4', 'a cinematic skyline at dusk'
+    '--json', '--network', 'relaxed', '--video', '--estimate-video-cost', 'a cinematic skyline at dusk'
   ]);
   assert.equal(exitCode, 0);
   assert.equal(JSON.parse(stdout.trim()).network, 'relaxed');
@@ -9417,13 +9455,17 @@ test('WAN 2.2 keeps explicit 1280x720 and fits a size it chooses inside 1,048,57
 test('v2v requires --ref-video', () => {
   expectCliError(
     ['--video', '--workflow', 'v2v', '--controlnet-name', 'canny', 'a cat'],
+    'MiniMax H3 Video Control requires --ref-video or a prepared --control-video.'
+  );
+  expectCliError(
+    ['--video', '--workflow', 'v2v', '-m', 'ltx25-v2v', '--controlnet-name', 'canny', 'a cat'],
     'v2v requires --ref-video.'
   );
 });
 
-test('v2v requires --controlnet-name', () => {
+test('LTX v2v requires --controlnet-name', () => {
   expectCliError(
-    ['--video', '--workflow', 'v2v', '--ref-video', 'video.mp4', 'a cat'],
+    ['--video', '--workflow', 'v2v', '-m', 'ltx25-v2v', '--ref-video', 'video.mp4', 'a cat'],
     'v2v requires --controlnet-name'
   );
 });
@@ -9440,12 +9482,16 @@ test('v2v is recognized as a valid workflow', () => {
   const { exitCode, stderr } = runCli(['--video', '--workflow', 'v2v', '--controlnet-name', 'canny', 'a cat']);
   assert.equal(exitCode, 1);
   assert.ok(!stderr.includes('Unknown workflow'), `Should not report unknown workflow, got: ${stderr}`);
-  assert.ok(stderr.includes('v2v requires --ref-video'), `Expected v2v validation error, got: ${stderr}`);
+  assert.ok(stderr.includes('--ref-video'), `Expected v2v validation error, got: ${stderr}`);
 });
 
 test('invalid --controlnet-name returns a validation error', () => {
   expectCliError(
     ['--video', '--workflow', 'v2v', '--ref-video', 'video.mp4', '--controlnet-name', 'invalid', 'a cat'],
+    'supports --control-type'
+  );
+  expectCliError(
+    ['--video', '--workflow', 'v2v', '-m', 'ltx25-v2v', '--ref-video', 'video.mp4', '--controlnet-name', 'invalid', 'a cat'],
     'Unknown --controlnet-name "invalid"'
   );
 });
@@ -9456,7 +9502,7 @@ test('valid --controlnet-name values are accepted (canny)', () => {
   assert.ok(!stderr.includes('Unknown --controlnet-name'), `Should accept canny, got: ${stderr}`);
 });
 
-test('v2v ControlNet applies chat-derived defaults', () => {
+test('v2v ControlNet defaults to MiniMax H3 Video Control (LTX 2.5 remains explicit opt-in)', () => {
   const { exitCode, state } = runCli([
     '--video',
     '--workflow', 'v2v',
@@ -9465,10 +9511,22 @@ test('v2v ControlNet applies chat-derived defaults', () => {
     'stylized edges'
   ]);
   assert.equal(exitCode, 0);
-  assert.equal(state.lastVideoProject.modelId, 'ltx25-22b-int8_v2v_distilled');
+  assert.equal(state.lastVideoProject.modelId, 'minimax-h3-ref2va-fp8_v2v_controlnet');
   assert.equal(state.lastVideoProject.controlNet.name, 'canny');
-  assert.equal(state.lastVideoProject.controlNet.strength, 0.85);
-  assert.equal(state.lastVideoProject.detailerStrength, 0.6);
+
+  const ltxRun = runCli([
+    '--video',
+    '--workflow', 'v2v',
+    '-m', 'ltx25-v2v',
+    '--ref-video', SCREENSHOT_FIXTURE,
+    '--controlnet-name', 'canny',
+    'stylized edges'
+  ]);
+  assert.equal(ltxRun.exitCode, 0);
+  assert.equal(ltxRun.state.lastVideoProject.modelId, 'ltx25-22b-int8_v2v_distilled');
+  assert.equal(ltxRun.state.lastVideoProject.controlNet.name, 'canny');
+  assert.equal(ltxRun.state.lastVideoProject.controlNet.strength, 0.85);
+  assert.equal(ltxRun.state.lastVideoProject.detailerStrength, 0.6);
 });
 
 test('LTX 2.5 pose requires and forwards a subject reference image', () => {
@@ -9599,20 +9657,32 @@ test('LTX v2v inpaint requires a direct CLI mask image', () => {
 });
 
 test('audio and video start offsets are passed to video projects', () => {
-  const audioRun = runCli([
+  const h3AudioRun = runCli([
     '--video',
+    '--ref-audio', SCREENSHOT_FIXTURE,
+    '--audio-start', '3.5',
+    'abstract visualizer'
+  ]);
+  assert.equal(h3AudioRun.exitCode, 0);
+  assert.equal(h3AudioRun.state.lastVideoProject.modelId, 'minimax-h3-fastvideo-int8_a2v_turbo');
+  assert.equal(h3AudioRun.state.lastVideoProject.audioStart, 3.5);
+
+  const ltxAudioRun = runCli([
+    '--video',
+    '-m', 'ltx25-a2v',
     '--ref-audio', SCREENSHOT_FIXTURE,
     '--audio-start', '3.5',
     '--audio-duration', '8',
     'abstract visualizer'
   ]);
-  assert.equal(audioRun.exitCode, 0);
-  assert.equal(audioRun.state.lastVideoProject.audioStart, 3.5);
-  assert.equal(audioRun.state.lastVideoProject.audioDuration, 8);
+  assert.equal(ltxAudioRun.exitCode, 0);
+  assert.equal(ltxAudioRun.state.lastVideoProject.audioStart, 3.5);
+  assert.equal(ltxAudioRun.state.lastVideoProject.audioDuration, 8);
 
   const videoRun = runCli([
     '--video',
     '--workflow', 'v2v',
+    '-m', 'ltx25-v2v',
     '--ref-video', SCREENSHOT_FIXTURE,
     '--ref', SCREENSHOT_FIXTURE,
     '--video-start', '12.25',

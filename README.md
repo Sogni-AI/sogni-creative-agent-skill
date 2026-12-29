@@ -31,7 +31,7 @@ With this skill, an agent can:
 - generate images from prompts and edit/restyle existing images
 - select an object in an original image and return its SAM 3 mask (`--segment`; see the [object selection guide](references/object-selection.md))
 - track an object across a video and return a frame-aligned mask (`--segment-video`; see the [object selection guide](references/object-selection.md))
-- create videos from text, images, first/last frames, audio, or source video (LTX-2.5), with LTX-2.3 retained for voice ID, transition, and 10Eros workflows
+- create videos from text, images, first/last frames, audio, or source video (MiniMax H3 FastH3 Turbo by default on Supernet, plus Seedance 2.6 / 2.5, HappyWan, and Wan 3 on Premium Spark; LTX-2.5 and LTX-2.3 voice ID remain available on explicit request)
 - turn an image folder into a visually deduplicated, music-backed seamless loop with one plugin skill invocation
 - generate instrumental music or full songs with lyrics
 - run hosted creative workflows including storyboard-driven video
@@ -795,39 +795,38 @@ Run `sogni-agent --help` for the full CLI. Below are the options and tables most
 
 ### Quality presets
 
-Skip remembering model IDs — `--quality` / `-Q` selects the right model, steps, and dimensions for image generation:
+Skip remembering model IDs — `--quality` / `-Q` sets canvas size and step count on Krea 2 Turbo for image generation:
 
 | Preset | Model | Steps | Size | Speed |
 |--------|-------|-------|------|-------|
-| `fast` | `z_image_turbo_bf16` | 8 | 512×512 | ~5–10s |
-| `hq` | `z_image_turbo_bf16` | default | 768×768 | ~10–15s |
-| `pro` | `qwen_image_2512_fp8` | 20 | 1024×1024 | ~30 sec |
+| `fast` | `krea2_turbo_fp8_scaled` | 8 | 512×512 | ~5–10s |
+| `hq` | `krea2_turbo_fp8_scaled` | default | 768×768 | ~8–12s |
+| `pro` | `krea2_turbo_fp8_scaled` | 10 | 1024×1024 | ~10–15s |
 
-Explicit `--model` overrides the preset's model. Explicit `-w`/`-h` overrides dimensions.
+Explicit `--model` overrides the preset's model. Explicit `-w`/`-h` overrides dimensions. (Legacy explicit selectors `z_image_turbo_bf16` and `qwen_image_2512_fp8` remain selectable with `-m` when requested.)
 
 ### Recommended models
 
-Prefer `-Q fast|hq|pro` for images and automatic workflow routing for video. Pass `-m` only when you need a specific model family.
+Bare CLI commands default to current Supernet models (**Krea 2 Turbo** for images, **Krea 2 Identity Edit V2** / **FLUX 3 Image Klein** for edits, **MiniMax H3 FastH3 Turbo** for video, and **MiniMax Music 3** for music). Pass `-m` for General Edit V2, Balanced/R2V/Two-Stage H3, or modern Premium vendor models (Seedream 5.5 Standard, GPT Image 2.6, Seedance 2.6/2.5, HappyWan, Wan 3 — Premium Spark). Run `sogni-agent --list-models --model-tag popular` to inspect live picks.
 
 | Need | Recommended selector |
 |------|----------------------|
-| Default images | `z_image_turbo_bf16` |
-| OpenAI GPT Image generation, editing, or strong text rendering | `gpt-image-2` |
-| Highest-quality images | `qwen_image_2512_fp8` (or `-Q pro`) |
-| Image editing, chosen by what the request means (never Qwen Image Edit unless the user names it) | a person's likeness / restaging: `krea2_identity_edit_v2` (V2, refBoost 2) or active v1.2 `krea2_identity_edit_v1_2` (10 steps, refBoost 4; current `-c` default for 1-2 references; often stronger for directional relighting and tighter framing); general instruction edits (removals, recolors, relight, swaps, restyle, product shots): `krea2_general_edit_v2` (V2, refBoost 4); type, logos and graphic design: `flux3_image_klein_sd_int8_convrot` (the default for 3-10); NSFW: `dark_beast_krea2_identity_edit_v2` / `dark_beast_krea2_general_edit_v2` (or active v1.2 `dark_beast_krea2_identity_edit_v1_2` for object-in-hand / removals); the best result with Premium Spark: `gpt-image-2.5-sunburst` |
+| Default Supernet images | `krea2_turbo_fp8_scaled` |
+| Premium vendor images & edits ("just works", Premium Spark) | Seedream 5.5 Standard (`seedream-5-5`), `gpt-image-2.6-flare`, `gpt-image-2.6-sunburst`, `gpt-image-2.5-sunburst` (legacy `gpt-image-2` only when named) |
+| Image editing, chosen by what the request means (never Qwen Image Edit unless the user names it) | a person's likeness / restaging / ordinary headshots: `krea2_identity_edit_v2` (V2, refBoost 2; default `-c` for 1–2 refs) or active v1.2 `krea2_identity_edit_v1_2` (10 steps, refBoost 4; often stronger for directional relighting and tighter framing); general instruction edits (removals, recolors, relight, swaps, restyle, product shots): `krea2_general_edit_v2` (V2, refBoost 4); type, logos and graphic design: `flux3_image_klein_sd_int8_convrot` (default for 3–10 refs); NSFW (`--no-filter`): `dark_beast_krea2_identity_edit_v2` / `dark_beast_krea2_general_edit_v2` (or active v1.2 `dark_beast_krea2_identity_edit_v1_2` for object-in-hand / removals); approved Premium Spark upgrades: `seedream-5-5`, `gpt-image-2.6-flare`, `gpt-image-2.6-sunburst`, `gpt-image-2.5-sunburst` |
 | Deterministic image upscaling through 16K | `rtx_vsr_pro` via `--upscale` |
 | Promptless video upscaling to 1080p/1440p | `flashvsr_v1.1_tiny_long_bf16` via `--upscale-video` |
 | Promptless video upscaling up to 2160p | `relayvsr_x2_lightx2v_int8_convrot`, `relayvsr_x4_int8_convrot` via `--upscale-video --upscale-model relayvsr` |
 | Object masks from points, boxes, or a description | `sam3_image_segment_bf16` via `--segment` |
-| Dark Beast Krea 2 images | `dark_beast_krea2_fp8` |
-| Identity-preserving Krea image edits (V2 / v1.2) | `krea2_identity_edit_v2` (refBoost 2) or v1.2 `krea2_identity_edit_v1_2` (refBoost 4, 10 steps) |
+| Dark Beast Krea 2 images (`--no-filter`) | `dark_beast_krea2_fp8` |
+| Identity-preserving Krea image edits & headshots (V2 / v1.2) | `krea2_identity_edit_v2` (refBoost 2) or v1.2 `krea2_identity_edit_v1_2` (refBoost 4, 10 steps) |
 | Instruction-based general Krea image edits (V2) | `krea2_general_edit_v2` (refBoost 4) |
 | Text-to-image, image-to-image, or edits from up to ten references in one model (FLUX 3 Image Klein) | `flux3_image_klein_sd_int8_convrot` |
-| Uncensored Krea image edits (V2 Identity / General, v1.2) | `dark_beast_krea2_identity_edit_v2` (refBoost 2), `dark_beast_krea2_general_edit_v2` (refBoost 4), or v1.2 `dark_beast_krea2_identity_edit_v1_2` (refBoost 4, 10 steps) |
+| Uncensored Krea image edits (`--no-filter`; V2 Identity / General, v1.2) | `dark_beast_krea2_identity_edit_v2` (refBoost 2), `dark_beast_krea2_general_edit_v2` (refBoost 4), or v1.2 `dark_beast_krea2_identity_edit_v1_2` (refBoost 4, 10 steps) |
 | Seedream Standard generation or reference edits (5.5 supports 4K) | `seedream-5-5`, `seedream-5-0-pro` |
 | Seedream 5.0 Pro Uncensored images or edits from up to ten references, only when the user asks for it ("Seedream Uncensored") | `seedream-5-0-pro-uncensored` |
-| Seedream 5.5 Uncensored images or edits from up to ten references at up to 8,294,400 pixels, only when the user names Seedream 5.5 | `seedream-5-5-uncensored` |
-| Photobooth face transfer | `coreml-sogniXLturbo_alpha1_ad` |
+| Seedream 5.5 Uncensored images or edits from up to ten references at up to 8,294,400 pixels, only when the user names Seedream 5.5 Uncensored | `seedream-5-5-uncensored` |
+| Legacy Photobooth InstantID face transfer (only when explicitly requested; use `krea2_identity_edit_v2` for ordinary headshots) | `coreml-sogniXLturbo_alpha1_ad` |
 | Songs and instrumentals (default) | `minimax_music3` (`--music`) |
 | Quick, cheap music draft, exact BPM/key, or over 300s | `ace_step_1.5_xl_turbo` (`--music-model turbo`) |
 | ACE-Step with stronger lyric handling | `ace_step_1.5_xl_sft` (`--music-model sft`) |
@@ -844,21 +843,21 @@ Prefer `-Q fast|hq|pro` for images and automatic workflow routing for video. Pas
 | MiniMax H3 LightX2V Turbo image-to-video | `minimax-h3-i2v-turbo` with `--ref` |
 | MiniMax H3 LightX2V Turbo first-frame → last-frame video | `minimax-h3-flf2v-turbo` with `--ref A --ref-end B` |
 | MiniMax H3 Ref2VA Turbo reference-to-video | `minimax-h3-r2v-turbo` with up to 9 images, 3 videos, 3 audios / 12 files total |
-| MiniMax H3 FastH3 Turbo text-to-video | `minimax-h3-fasth3-turbo` or `minimax-h3-fasth3-t2v-turbo` |
-| MiniMax H3 FastH3 Turbo image-to-video | `minimax-h3-fasth3-i2v-turbo` with `--ref` |
-| MiniMax H3 FastH3 Turbo first-frame → last-frame video | `minimax-h3-fasth3-flf2v-turbo` with `--ref A --ref-end B` |
+| MiniMax H3 FastH3 Turbo text-to-video **(default)** | `minimax-h3-fasth3-turbo` or `minimax-h3-fasth3-t2v-turbo` |
+| MiniMax H3 FastH3 Turbo image-to-video **(default)** | `minimax-h3-fasth3-i2v-turbo` with `--ref` |
+| MiniMax H3 FastH3 Turbo first-frame → last-frame video **(default)** | `minimax-h3-fasth3-flf2v-turbo` with `--ref A --ref-end B` |
 | MiniMax H3 reference-to-video (filter-on default: Balanced R2V) | `minimax-h3-r2v-balanced` with up to 9 images, 3 videos, 3 audios / 12 files total; catalog and Personal LoRAs |
 | MiniMax H3 1080p or 2K video (FastH3 Two-Stage, delivered at twice the canvas) | `minimax-h3-fasth3-turbo-2stage` (infers the frame mode; 2K default, `--target-resolution 1080` or `720`), or `minimax-h3-fasth3-t2v-turbo-2stage` / `-i2v-turbo-2stage` / `-flf2v-turbo-2stage` |
 | MiniMax H3 1080p or 2K reference-to-video (Ref2VA Two-Stage, delivered at twice the canvas) | `minimax-h3-r2v-balanced-2stage` (Balanced with the filter on; use `minimax-h3-r2v-prism-2stage` with `--no-filter` when the filter is off): the same references, durations and LoRAs as `minimax-h3-r2v` / `minimax-h3-r2v-balanced` / `minimax-h3-fasth3-r2v-turbo`; 2K default, `--target-resolution 1080` or `720` |
-| MiniMax H3 video driven by your own voice or song (FastH3 audio-to-video) | `minimax-h3-fasth3-ia2v-turbo` (`--ref` + `--ref-audio`), `minimax-h3-fasth3-flfa2v-turbo` (`--ref` + `--ref-end` + `--ref-audio`), or `minimax-h3-fasth3-a2v-turbo` (`--ref-audio`); `minimax-h3-fasth3-turbo` with `--ref-audio` picks the mode; add `-2stage` for Two-Stage; `--lora` works as on the frame modes |
-| Text-to-video with native dialogue/audio | `ltx25` (Distilled) or `ltx25-22b-int8_t2v_dev` (Dev/HQ) |
-| LTX-2.3 10Eros, only when you name it (older uncensored image-to-video on 30GB+ GPUs) | `ltx23-eros` with `--no-filter` |
+| MiniMax H3 video driven by your own voice or song (FastH3 audio-to-video, **default** for `--ref-audio`) | `minimax-h3-fasth3-ia2v-turbo` (`--ref` + `--ref-audio`), `minimax-h3-fasth3-flfa2v-turbo` (`--ref` + `--ref-end` + `--ref-audio`), or `minimax-h3-fasth3-a2v-turbo` (`--ref-audio`); `minimax-h3-fasth3-turbo` with `--ref-audio` picks the mode; add `-2stage` for Two-Stage; `--lora` works as on the frame modes |
+| LTX-2.5 text-to-video (legacy explicit opt-in) | `ltx25` (Distilled) or `ltx25-22b-int8_t2v_dev` (Dev/HQ) |
+| LTX-2.3 10Eros (**retired / unavailable** — only when you name it; use `minimax-h3-r2v-prism --no-filter`) | `ltx23-eros` (retired) |
 | Mature-theme video (default: MiniMax H3 Singularity V3, formerly Prism) | `minimax-h3-r2v-prism` with `--no-filter` |
 | Mature-theme 1080p or 2K video (MiniMax H3 Singularity V3 Two-Stage) | `minimax-h3-r2v-prism-2stage` with `--no-filter`; 2K default, `--target-resolution 1080` or `720` |
-| Image or first/last frames to video | `ltx25-i2v` (FLF shares the I2V model ID) |
-| Image+audio-to-video | `ltx25-ia2v` |
-| Audio-to-video | `ltx25-a2v` |
-| Video-to-video with ControlNet/edit templates | `ltx25-v2v` |
+| LTX-2.5 image or first/last frames to video (legacy explicit opt-in) | `ltx25-i2v` (FLF shares the I2V model ID) |
+| LTX-2.5 image+audio-to-video (legacy explicit opt-in) | `ltx25-ia2v` |
+| LTX-2.5 audio-to-video (legacy explicit opt-in) | `ltx25-a2v` |
+| LTX-2.5 video-to-video for `outpaint` / `detailer` (explicit opt-in; standard `canny`/`depth`/`pose` default to MiniMax H3 ControlNet) | `ltx25-v2v` |
 | Seedance text-to-video | `seedance2` for up to native 4K; `seedance2-mini` for the lower-cost 720p path; `seedance2-fast` for the legacy 720p fast path |
 | Seedance video-to-video without ControlNet | `seedance2-v2v` |
 | Seedance 2.5 single clip up to 30s (480p/720p/1080p/4K, MP4/MOV and last-frame export) | `seedance2-5` (`seedance2-5-ia2v` / `seedance2-5-v2v` for image+audio and v2v/editing) |

@@ -191,7 +191,6 @@ const UNLIMITED_PLAN_URL = 'https://docs.sogni.ai/pricing/unlimited-plan-details
 const SOGNI_MODEL_CATALOG_MAX_BYTES = 5 * 1024 * 1024;
 const SOGNI_MODEL_CATALOG_TIMEOUT_MS = 10000;
 const KNOWN_MODEL_CATALOG_TAGS = new Set([
-  'audio',
   'spicy',
   'uncensored',
   'community',
@@ -2568,6 +2567,37 @@ function getJpegDimensions(buffer) {
 
 const FLUX3_IMAGE_KLEIN_MODEL_ID = 'flux3_image_klein_sd_int8_convrot';
 const KREA2_IDENTITY_EDIT_MODEL_ID = 'krea2_identity_edit_v1_2';
+const CLI_DEFAULT_IMAGE_MODEL_ID = 'krea2_turbo_fp8_scaled';
+const CLI_DEFAULT_EDIT_MODEL_ID = 'krea2_identity_edit_v2';
+const CLI_QUALITY_TIERS = Object.freeze({
+  fast: {
+    model: CLI_DEFAULT_IMAGE_MODEL_ID,
+    steps: 8,
+    shortSide: null,
+    video: { steps: null, shortSide: null }
+  },
+  hq: {
+    model: CLI_DEFAULT_IMAGE_MODEL_ID,
+    steps: null,
+    shortSide: 768,
+    video: { steps: null, shortSide: 1088 }
+  },
+  pro: {
+    model: CLI_DEFAULT_IMAGE_MODEL_ID,
+    steps: 10,
+    shortSide: 1024,
+    video: { steps: null, shortSide: 1088 }
+  }
+});
+const CLI_DEFAULT_VIDEO_MODELS = Object.freeze({
+  t2v: 'minimax-h3-fastvideo-int8_t2v_turbo',
+  i2v: 'minimax-h3-fastvideo-int8_i2v_turbo',
+  flf2v: 'minimax-h3-fastvideo-int8_flf2v_turbo',
+  ia2v: 'minimax-h3-fastvideo-int8_ia2v_turbo',
+  flfa2v: 'minimax-h3-fastvideo-int8_flfa2v_turbo',
+  a2v: 'minimax-h3-fastvideo-int8_a2v_turbo',
+  v2v: 'minimax-h3-ref2va-fp8_v2v_controlnet'
+});
 const KREA2_IDENTITY_EDIT_MAX_CONTEXT_IMAGES = 2;
 const KREA2_EDIT_V2_MODEL_IDS = new Set([
   'krea2_identity_edit_v2',
@@ -2630,7 +2660,7 @@ function isKrea2EditV2PromptGuideSelector(modelId) {
 function defaultEditModelFor(contextImageCount) {
   return contextImageCount > KREA2_IDENTITY_EDIT_MAX_CONTEXT_IMAGES
     ? FLUX3_IMAGE_KLEIN_MODEL_ID
-    : KREA2_IDENTITY_EDIT_MODEL_ID;
+    : CLI_DEFAULT_EDIT_MODEL_ID;
 }
 
 const FLUX3_IMAGE_KLEIN_SINGLE_REFERENCE_MAX_PIXELS = 4 * 1024 * 1024;
@@ -5994,10 +6024,12 @@ for (let i = 0; i < args.length; i++) {
     const raw = requireFlagValue(args, i, arg);
     i++;
     options.sourceReelImageSeconds = parsePositiveIntegerValue(raw, arg);
+    cliSet.sourceReelImageSeconds = true;
   } else if (arg === '--reel-transition-seconds') {
     const raw = requireFlagValue(args, i, arg);
     i++;
     options.sourceReelTransitionSeconds = parsePositiveIntegerValue(raw, arg);
+    cliSet.sourceReelTransitionSeconds = true;
   } else if (arg === '--reel-loop') {
     options.sourceReelLoop = true;
   } else if (arg === '--no-reel-loop') {
@@ -6660,7 +6692,7 @@ Video Options:
   --estimate-video-cost Estimate video cost and exit
   --ref <path|url>      Reference image for video (start frame; Picture 1 on H3 r2v)
   --ref-end <path|url>  End frame for interpolation/morphing; with --ref it
-                         defaults to the LTX-2.5 i2v first/last-frame workflow
+                         defaults to MiniMax H3 FastH3 FLF2V
                          (last frame on Seedance; L2VA endpoint on MiniMax H3 i2v)
   --keyframe <image>@<sec> MiniMax H3 only: pin an image (path or URL) at that time inside the clip,
                          in addition to --ref/--ref-end. Repeatable, up to 8, strictly between the
@@ -6718,15 +6750,15 @@ seedance2-6 / seedance2-6-uncensored / seedance2-6-flash / seedance2-6-flash-unc
 SourceReel (folder of images → loopable video):
   --source-reel <dir>   Build a video reel from images in a folder (alias: --image-reel)
   --reel-plan-only      Print the planned clips/transitions without rendering
-  --reel-image-seconds <sec>      Seconds per animated image clip (default: 3)
-  --reel-transition-seconds <sec> Seconds per bridge transition (default: 3)
+  --reel-image-seconds <sec>      Seconds per animated image clip (default: 5 on MiniMax H3, 3 on legacy models)
+  --reel-transition-seconds <sec> Seconds per bridge transition (default: 5 on MiniMax H3, 3 on legacy models)
   --reel-loop / --no-reel-loop    Include final last→first transition (default: loop)
   --reel-image-prompt <text>      Motion prompt for each source image
   --reel-transition-prompt <text> Default transition style between images
   --reel-transition-prompts <json|@file>  Per-transition prompt array/object
   --reel-workdir <dir>  Use/create one working folder (default: <source>/sogni-source-reel-*)
   --reel-output <path>  Final merged mp4 path (default: inside working folder)
-  --reel-model <id>     Video model for clips/transitions (default: WAN i2v lightx2v)
+  --reel-model <id>     Video model for clips/transitions (default: minimax-h3-fasth3-turbo)
   --reel-concurrency <n> Parallel render jobs, 1-8 (default: 2)
   --reel-target-resolution <px> Inferred short side when -w/-h omitted (default: 768)
 
@@ -6889,57 +6921,59 @@ Personas (named people with reference photos):
   --voice-clip <path>         Voice clip audio file for LTX 2.3 voice cloning
 
 Image Models:
-  z_image_turbo_bf16              Fast, general purpose (default)
-  gpt-image-2                     OpenAI GPT Image 2 text-to-image and edit (up to 16 context images)
-  gpt-image-2.5-sunburst           GPT Image 2.5 Sunburst: edits, masks, 16 references, transparency
-  gpt-image-2.5-flare              GPT Image 2.5 Flare: edits, masks, 16 references, transparency
-  seedream-5-5                      Seedream 5.5 Standard (also "Seedream", "Seedream 5.5 Filtered"), up to 4K.
-  seedream-5-0-pro                  Seedream 5.0 Pro. Both Standard models use Premium Spark and support edits
-                                     with 1-10 references and the content filter on. No likeness agreement required.
+  krea2_turbo_fp8_scaled          Krea 2 Turbo text-to-image (default)
+  flux3_image_klein_sd_int8_convrot  FLUX 3 Image Klein: text-to-image, image-to-image, edits (up to 10 context images; default for 3-10 refs)
+  krea2_identity_edit_v2          Krea 2 Identity Edit V2 (default for 1-2 ref edits; 8 steps, refBoost 2, 512-2048px): person restaging, poses, outfits, lighting, character sheets
+  krea2_general_edit_v2           Krea 2 General Edit V2 (8 steps, refBoost 4, 1-2 context images, 512-2048px): instruction edits, removals, recolors, relight, swaps, restyle, product shots
+  dark_beast_krea2_fp8            Dark Beast Krea 2 text-to-image (requires --no-filter for NSFW)
+  dark_beast_krea2_identity_edit_v2  Dark Beast Krea 2 Identity Edit V2 (8 steps, refBoost 2, 1-2 context images; requires --no-filter): uncensored identity restaging, horror, character sheets
+  dark_beast_krea2_general_edit_v2   Dark Beast Krea 2 General Edit V2 (8 steps, refBoost 4, 1-2 context images; requires --no-filter): uncensored instruction edits, clothing removal, dark restyling
+  krea2_identity_edit_v1_2        Krea 2 Identity Edit LoRA v1.2 (10 steps, refBoost 4, 1-2 context images): strong directional relighting & tight framing
+  dark_beast_krea2_identity_edit_v1_2  Dark Beast Krea 2 Identity Edit v1.2 (10 steps, refBoost 4, 1-2 context images; requires --no-filter): uncensored edits, object-in-hand & removals
+  seedream-5-5                    Seedream 5.5 Standard (also "Seedream", "Seedream 5.5 Filtered"), up to 4K.
+  seedream-5-0-pro                Seedream 5.0 Pro. Both Standard models use Premium Spark and support edits
+                                   with 1-10 references and the content filter on. No likeness agreement required.
+  gpt-image-2.6-flare             GPT Image 2.6 Flare: fast Premium Spark generation, edits, GIFs, annotations
+  gpt-image-2.6-sunburst          GPT Image 2.6 Sunburst: highest-detail Premium Spark generation, edits, GIFs, annotations
+  gpt-image-2.5-sunburst          GPT Image 2.5 Sunburst: edits, masks, 16 references, transparency (Premium Spark)
+  gpt-image-2.5-flare             GPT Image 2.5 Flare: edits, masks, 16 references, transparency (Premium Spark)
+  gpt-image-2                     Legacy OpenAI GPT Image 2 (up to 16 context images; prefer 2.6/2.5 unless named)
   seedream-5-0-pro-uncensored      Seedream 5.0 Pro Uncensored (also "Seedream 5 Pro Uncensored", "Seedream Uncensored"):
-                                     text-to-image and edits (1-10 context images), 921,600-4,194,304 pixels up to 16:1,
-                                     default 1536x1536. Use it only when asked for. It shares the Seedance 2.5 Uncensored
-                                     likeness agreement (error 4103 until accepted in the Sogni app). Premium Spark only.
+                                   text-to-image and edits (1-10 context images), 921,600-4,194,304 pixels up to 16:1,
+                                   default 1536x1536. Use it only when asked for. It shares the Seedance 2.5 Uncensored
+                                   likeness agreement (error 4103 until accepted in the Sogni app). Premium Spark only.
   seedream-5-5-uncensored          Seedream 5.5 Uncensored (also "Seedream 5.5", "Seedream 5.5 Spicy"):
-                                     text-to-image and edits (1-10 context images), 921,600-8,294,400 pixels up to 16:1,
-                                     default 1536x1536. Use it only when asked for by name; "Seedream Uncensored" stays on
-                                     5.0 Pro. Same likeness agreement (error 4103 until accepted). Premium Spark only.
-  flux3_image_klein_sd_int8_convrot  FLUX 3 Image Klein: text-to-image, image-to-image, edits (up to 10 context images)
-  krea2_turbo_fp8_scaled          Krea 2 Turbo text-to-image
+                                   text-to-image and edits (1-10 context images), 921,600-8,294,400 pixels up to 16:1,
+                                   default 1536x1536. Use it only when asked for by name; "Seedream Uncensored" stays on
+                                   5.0 Pro. Same likeness agreement (error 4103 until accepted). Premium Spark only.
   ming-image-design               Ming Image 0.2 Design (12 steps, text-to-image, optional transparency)
   moss_image_sft_int8_convrot     MOSS-Image SFT text-to-image (50 steps, no reference editing)
   moss_image_sft_dmd8_int8_convrot MOSS-Image 8-Step text-to-image (CFG 1, Personal LoRAs)
   moss-steppe-2x                  MOSS Upscale 2x (Steppe, moss_image_sft_int8_convrot_steppe_2x, 1024x1024 or 2048x2048)
   kandinsky-imagesr2              Kandinsky ImageSR 2.0 tiled upscaler (--upscale -m kandinsky-imagesr2 --upscale-scale 1|2|4)
-  dark_beast_krea2_fp8            Dark Beast Krea 2 text-to-image
-  krea2_identity_edit_v2          Krea 2 Identity Edit V2 (8 steps, refBoost 2, 1-2 context images, 512-2048px): person restaging, poses, outfits, lighting, character sheets
-  krea2_general_edit_v2           Krea 2 General Edit V2 (8 steps, refBoost 4, 1-2 context images, 512-2048px): instruction edits, removals, recolors, relight, swaps, restyle, product shots
-  dark_beast_krea2_identity_edit_v2  Dark Beast Krea 2 Identity Edit V2 (8 steps, refBoost 2, 1-2 context images): uncensored identity restaging, horror, character sheets
-  dark_beast_krea2_general_edit_v2   Dark Beast Krea 2 General Edit V2 (8 steps, refBoost 4, 1-2 context images): uncensored instruction edits, clothing removal, dark restyling
-  krea2_identity_edit_v1_2        Krea 2 Identity Edit LoRA v1.2 (10 steps, refBoost 4, 1-2 context images): strong directional relighting & tight framing
-  dark_beast_krea2_identity_edit_v1_2  Dark Beast Krea 2 Identity Edit v1.2 (10 steps, refBoost 4, 1-2 context images): uncensored edits, object-in-hand & removals
-  flux1-schnell-fp8               Very fast
-  qwen_image_2512_fp8             High quality
+  z_image_turbo_bf16              Older Z-Image Turbo (only when named with -m)
+  flux1-schnell-fp8               Older FLUX.1 Schnell (only when named with -m)
+  qwen_image_2512_fp8             Older Qwen Image 2512 (only when named with -m)
   qwen_image_edit_2511_fp8        Older edit model (up to 3 images): only when named with -m
   qwen_image_edit_2511_fp8_lightning  Older fast edit model: only when named with -m
   rtx_vsr_pro                     Promptless deterministic RTX VSR upscale (--upscale)
 
-Recommended LTX 2.5 Video Models:
-  ltx25 / ltx25-t2v               Distilled text-to-video with native dialogue/audio
-  ltx25-i2v                        Distilled image-to-video and first/last-frame workflow
-  ltx25-a2v                        Distilled audio-to-video
-  ltx25-ia2v                       Distilled image+audio-to-video
-  ltx25-v2v                        Distilled video-to-video control, inpaint, and outpaint
-  ltx25-22b-int8_<mode>_dev        Dev/HQ two-stage workflow for t2v/i2v/a2v/ia2v/v2v
+LTX 2.5 Video Models (older — opt-in only when explicitly requested; MiniMax H3 FastH3 Turbo is the default):
+  ltx25 / ltx25-t2v               Older distilled text-to-video with native dialogue/audio
+  ltx25-i2v                       Older distilled image-to-video and first/last-frame workflow
+  ltx25-a2v                       Older distilled audio-to-video
+  ltx25-ia2v                      Older distilled image+audio-to-video
+  ltx25-v2v                       Older distilled video-to-video control, inpaint, and outpaint
+  ltx25-22b-int8_<mode>_dev       Older Dev/HQ two-stage workflow for t2v/i2v/a2v/ia2v/v2v
 
-LTX 2.3 rollback-only capabilities:
+LTX 2.3 rollback-only capabilities (only when explicitly requested or required for voice identity):
   ltx23-22b-fp8_t2v_distilled     Text-to-video with native dialogue/audio
   ltx23-22b-fp8_i2v_distilled     Image-to-video; transition LoRA only when both frames are supplied
-  ltx23-eros                       Older uncensored I2V, only when asked by name (30GB+ worker; requires --no-filter)
+  ltx23-eros                      RETIRED / unavailable (legacy alias kept for error handling; use minimax-h3-r2v-prism --no-filter)
   ltx23-22b-fp8_ia2v_distilled    Image+audio-to-video
   ltx23-22b-fp8_a2v_distilled     Audio-to-video
   ltx23-22b-fp8_v2v_distilled     Video-to-video rollback
-  ltx23-22b-10eros-v1.4-fp8mixed_i2v  Older mature-theme I2V, only when asked by name; first and/or last frame; requires --no-filter
+  ltx23-22b-10eros-v1.4-fp8mixed_i2v  RETIRED / unavailable (use minimax-h3-r2v-prism --no-filter)
 
 Video Upscale Model:
   flashvsr_v1.1_tiny_long_bf16    Promptless FlashVSR upscale to 1080p/1440p (--upscale-video)
@@ -7059,7 +7093,7 @@ WAN 2.2 Video Models (older — prefer MiniMax H3, Seedance 2.6, HappyWan, or Wa
   wan_v2.2-14b-fp8_animate-move_lightx2v     Older animate-move (prefer MiniMax H3 R2V, HappyWan, or Seedance 2.6)
   wan_v2.2-14b-fp8_animate-replace_lightx2v  Older animate-replace (prefer MiniMax H3 R2V, HappyWan, or Seedance 2.6)
 
-LTX-2.5 standard models (Distilled fast path; replace _distilled with _dev for Dev/HQ):
+LTX-2.5 legacy models (opt-in only; replace _distilled with _dev for Dev/HQ):
   ltx25-22b-int8_t2v_distilled    Text-to-video with native audio
   ltx25-22b-int8_i2v_distilled    Image-to-video; also first/last-frame conditioning
   ltx25-22b-int8_a2v_distilled    Audio-to-video
@@ -7078,17 +7112,20 @@ LTX-2 / LTX-2.3 rollback models:
 
 Examples:
   sogni-agent "a cat wearing a hat"
-  sogni-agent prompt-guide seedance2-5 --mode i2v
+  sogni-agent prompt-guide minimax-h3-fasth3-i2v-turbo --mode i2v
+  sogni-agent prompt-guide seedance2-6 --mode t2v
   sogni-agent -o cat.jpg "a cat"
+  sogni-agent -m seedream-5-5 -o editorial.png "editorial fashion portrait"
   sogni-agent --multi-angle -c subject.jpg --azimuth front-right --elevation eye-level --distance medium "studio portrait"
   sogni-agent --angles-360 -c subject.jpg "studio portrait"
-  sogni-agent --video --ref cat.jpg -o cat.mp4 "cat walks around"
   sogni-agent --video 'A narrator says "welcome to the story" as ocean waves crash'
-  sogni-agent --video --ref cat.jpg --ref-audio speech.m4a -m wan_v2.2-14b-fp8_s2v_lightx2v "lip sync"
-  sogni-agent --video --ref cover.jpg --ref-audio song.mp3 "music video"
-  sogni-agent --video --ref-audio song.mp3 "abstract music visualizer"
+  sogni-agent --video --ref cat.jpg -o cat.mp4 "<I2V preamble plus three-field H3 prompt>"
+  sogni-agent --video --ref first.png --ref-end last.png -o morph.mp4 "<FLF2V preamble plus three-field H3 prompt>"
+  sogni-agent --video --ref cover.jpg --ref-audio song.mp3 "<I2V preamble plus three-field H3 prompt>"
+  sogni-agent --video --ref-audio song.mp3 "<three-field H3 prompt>"
+  sogni-agent --video -m seedance2-6 --target-resolution 1080 --duration 8 "<Seedance prompt with time-coded beats>"
   sogni-agent --source-reel ./images --reel-plan-only
-  sogni-agent --source-reel ./images --reel-image-seconds 3 --reel-transition-seconds 3 --reel-image-prompt "friendly camera-ready motion"
+  sogni-agent --source-reel ./images --reel-image-seconds 5 --reel-transition-seconds 5 --reel-image-prompt "friendly camera-ready motion"
   sogni-agent --music --duration 30 "uplifting cinematic synthwave theme for a product launch"
   sogni-agent --music --lyrics $'[Verse]\\nRise with the morning light\\n[Chorus]\\nWe run' --output-format mp3 "bright indie pop chorus, 128 BPM, C major"
   sogni-agent --music -m turbo --bpm 128 --keyscale "C major" "bright indie pop chorus"
@@ -7097,18 +7134,13 @@ Examples:
   sogni-agent --api-workflow --video-prompt "slow push-in as it comes alive" "a graphite robot sketch"
   sogni-agent --api-workflow --workflow-input @workflow.json
   sogni-agent --api-workflow storyboard-video --storyboard-frames 6 "Create a 12s 9:16 bakery launch video with GPT Image 2.5 Sunburst and Seedance 2.5 at 1080p"
-  sogni-agent --video -m ltx25 --duration 20 "A wide cinematic aerial shot opens over steep tropical cliffs at golden hour, warm sunlight grazing the rock faces while sea mist drifts above the water below. Palm trees bend gently along the ridge as waves roll against the shoreline, leaving bright bands of foam across the dark stone. The camera glides forward in one continuous pass, revealing more of the coastline as sunlight flickers across wet surfaces and distant birds wheel through the haze. The scene holds a calm, upscale travel-film mood with smooth stabilized motion and crisp environmental detail."
-  sogni-agent --video --ref subject.jpg --ref-video motion.mp4 --workflow animate-move "transfer motion"
-  sogni-agent --video --last-image "gentle camera pan"
-  sogni-agent -c photo.jpg "make the background a beach"
-  sogni-agent -c person.jpg -m krea2_identity_edit_v2 "editorial portrait, same identity, new wardrobe"
+  sogni-agent --video --last-image "<I2V preamble plus three-field H3 prompt>"
+  sogni-agent -c photo.jpg -m krea2_general_edit_v2 "make the background a beach"
+  sogni-agent -c person.jpg -m krea2_identity_edit_v2 "editorial headshot, same identity, studio key light"
   sogni-agent -c room.jpg -m krea2_general_edit_v2 "remove the clutter on the desk and warm up the afternoon window light"
   sogni-agent -c poster.png -m flux3_image_klein_sd_int8_convrot "the headline now reads GRAND OPENING in the same lettering"
-  sogni-agent -c subject.jpg -c style.jpg "apply the style to the subject"
+  sogni-agent -c subject.jpg -c style.jpg -m krea2_identity_edit_v2 "apply the style from the second image while preserving the subject's likeness"
   sogni-agent -m flux3_image_klein_sd_int8_convrot -c mug.png -c kitchen.jpg "the mug from the first image on the oak counter from the second image, morning window light"
-  sogni-agent --photobooth --ref face.jpg "80s fashion portrait"
-  sogni-agent --photobooth --ref face.jpg -n 4 "LinkedIn professional headshot"
-  sogni-agent -Q pro "a beautiful mountain landscape at sunset"
   sogni-agent -n 3 "a {red|blue|green} sports car on a highway"
 `);
     await flushStdout();
@@ -7291,7 +7323,7 @@ if (options.apiWorkflowTemplate) {
 }
 
 if (options.quality) {
-  if (!QUALITY_TIERS[options.quality]) {
+  if (!CLI_QUALITY_TIERS[options.quality]) {
     fatalCliError('--quality must be "fast", "hq", or "pro".', {
       code: 'INVALID_ARGUMENT',
       details: { flag: '--quality', value: options.quality }
@@ -7302,7 +7334,7 @@ if (options.quality) {
       code: 'INVALID_ARGUMENT'
     });
   }
-  const tier = QUALITY_TIERS[options.quality];
+  const tier = CLI_QUALITY_TIERS[options.quality];
   if (!options.video && !options.music) {
     // Only apply model if user didn't explicitly set one.
     if (!cliSet.model) {
@@ -8056,23 +8088,34 @@ if (options.music) {
   if (!cliSet.timeout && !timeoutFromConfig) options.timeout = 600000;
 } else if (options.video) {
   if (!options.model) {
-    let defaultVideoModel = selectDefaultVideoModel(options.videoWorkflow, options, openclawConfig);
     const configuredWorkflowModel = openclawConfig?.videoModels?.[options.videoWorkflow];
-    if (!configuredWorkflowModel) {
-      defaultVideoModel = upgradeBuiltInLtx23Default(defaultVideoModel, options.videoWorkflow);
+    if (configuredWorkflowModel) {
+      options.model = selectDefaultVideoModel(options.videoWorkflow, options, openclawConfig);
+    } else if (options.videoWorkflow === 'i2v') {
+      options.model = (options.refImage && options.refImageEnd)
+        ? CLI_DEFAULT_VIDEO_MODELS.flf2v
+        : CLI_DEFAULT_VIDEO_MODELS.i2v;
+    } else if (options.videoWorkflow === 't2v') {
+      options.model = CLI_DEFAULT_VIDEO_MODELS.t2v;
+    } else if (options.videoWorkflow === 'ia2v' || options.videoWorkflow === 's2v') {
+      options.videoWorkflow = 'ia2v';
+      options.model = (options.refImage && options.refImageEnd)
+        ? CLI_DEFAULT_VIDEO_MODELS.flfa2v
+        : CLI_DEFAULT_VIDEO_MODELS.ia2v;
+    } else if (options.videoWorkflow === 'a2v') {
+      options.model = CLI_DEFAULT_VIDEO_MODELS.a2v;
+    } else if (options.videoWorkflow === 'v2v') {
+      const ltxOnlyControl =
+        options.videoControlNetName === 'outpaint'
+        || options.videoControlNetName === 'detailer'
+        || Boolean(options.outpaintPosition);
+      options.model = ltxOnlyControl
+        ? LTX25_DISTILLED_WORKFLOW_MODELS.v2v
+        : CLI_DEFAULT_VIDEO_MODELS.v2v;
+    } else {
+      options.model = selectDefaultVideoModel(options.videoWorkflow, options, openclawConfig)
+        || CLI_DEFAULT_VIDEO_MODELS.i2v;
     }
-    // Two-image first/last-frame animation defaults to the current LTX-2.5
-    // i2v/FLF workflow. A configured videoModels.i2v or an LTX pick from
-    // audio/quality routing still wins.
-    if (
-      options.videoWorkflow === 'i2v'
-      && options.refImage && options.refImageEnd
-      && !openclawConfig?.videoModels?.i2v
-      && !isLtxFamilyModel(defaultVideoModel)
-    ) {
-      defaultVideoModel = LTX25_DISTILLED_WORKFLOW_MODELS.i2v;
-    }
-    options.model = defaultVideoModel || 'wan_v2.2-14b-fp8_i2v_lightx2v';
   }
   // Voice identity is a legacy LTX 2.3-only capability. Route an implicit
   // request (including an OpenClaw default) to the matching 2.3 workflow, but
@@ -8151,10 +8194,11 @@ if (options.music) {
   if (!cliSet.fps && !fpsFromConfig && Number.isFinite(videoModelDefaults?.fps)) {
     options.fps = videoModelDefaults.fps;
   }
-  const videoQuality = options.quality ? QUALITY_TIERS[options.quality]?.video : null;
+  const videoQuality = options.quality ? CLI_QUALITY_TIERS[options.quality]?.video : null;
   if (videoQuality) {
     if (
       !isSeedanceVideo
+      && !isMiniMaxH3Model(options.model)
       && options.model !== LTX23_10EROS_MODEL_ID
       && !cliSet.steps
       && Number.isFinite(videoQuality.steps)
@@ -8320,7 +8364,7 @@ if (options.music) {
     options.timeout = 60000; // 1 min for editing
   }
 } else {
-  options.model = options.model || openclawConfig?.defaultImageModel || 'z_image_turbo_bf16';
+  options.model = options.model || openclawConfig?.defaultImageModel || CLI_DEFAULT_IMAGE_MODEL_ID;
 }
 
 if (!options.video && !options.music && isKrea2EditV2ModelId(options.model)) {
@@ -15305,7 +15349,7 @@ async function remixVideoAudio(inputVideo, outputVideo, opts = {}) {
 }
 
 const SOURCE_REEL_IMAGE_EXTS = new Set(['.jpg', '.jpeg', '.png', '.webp']);
-const SOURCE_REEL_DEFAULT_MODEL = 'wan_v2.2-14b-fp8_i2v_lightx2v';
+const SOURCE_REEL_DEFAULT_MODEL = 'minimax-h3-fasth3-turbo';
 const SOURCE_REEL_DEFAULT_IMAGE_PROMPT =
   'A polished camera-ready photo moment: the subject or scene comes gently to life with restrained natural motion, soft breathing or environmental movement, subtle parallax, stable lighting, and a smooth steady camera. Preserve the source image identity, composition, style, and important details.';
 const SOURCE_REEL_DEFAULT_TRANSITION_PROMPT =
@@ -15356,10 +15400,15 @@ function inferSourceReelDimensions(metadata, targetShortSide, model = SOURCE_REE
     height *= scale;
   }
 
-  let roundedWidth = roundToMultiple(width, 16);
-  let roundedHeight = roundToMultiple(height, 16);
-  // Wan 2.2 (the default reel model) renders at most 1,048,576 pixels per
-  // frame, so a size chosen for it is fitted inside that budget.
+  const isH3ReelDims = isMiniMaxH3ModelSelectionLocal(model);
+  const step = isH3ReelDims ? 32 : 16;
+  let roundedWidth = roundToMultiple(width, step);
+  let roundedHeight = roundToMultiple(height, step);
+  if (isH3ReelDims && roundedWidth * roundedHeight > 1_032_192) {
+    const scale = Math.sqrt(1_032_192 / (roundedWidth * roundedHeight));
+    roundedWidth = Math.max(480, Math.floor((roundedWidth * scale) / 32) * 32);
+    roundedHeight = Math.max(480, Math.floor((roundedHeight * scale) / 32) * 32);
+  }
   if (isWanVideoModelId(model) && roundedWidth * roundedHeight > WAN22_MAX_VIDEO_PIXELS) {
     const scale = Math.sqrt(WAN22_MAX_VIDEO_PIXELS / (roundedWidth * roundedHeight));
     roundedWidth = Math.max(480, Math.floor((roundedWidth * scale) / 16) * 16);
@@ -15488,7 +15537,15 @@ function buildSourceReelPlan() {
       }
     );
   }
-  const fps = cliSet.fps ? options.fps : 32;
+  const isH3Reel = isMiniMaxH3ModelSelectionLocal(model);
+  const fps = cliSet.fps ? options.fps : (isH3Reel ? 24 : 32);
+  // --duration accepts whole seconds; 5s snaps cleanly to H3's 124-frame (5.17s) minimum.
+  const imageSeconds = isH3Reel && !cliSet.sourceReelImageSeconds
+    ? Math.max(5, Number(options.sourceReelImageSeconds) || 5)
+    : options.sourceReelImageSeconds;
+  const transitionSeconds = isH3Reel && !cliSet.sourceReelTransitionSeconds
+    ? Math.max(5, Number(options.sourceReelTransitionSeconds) || 5)
+    : options.sourceReelTransitionSeconds;
   const concurrency = options.sourceReelConcurrency || 2;
 
   const clips = images.map((image) => ({
@@ -15533,8 +15590,8 @@ function buildSourceReelPlan() {
     fps,
     dimensions,
     targetResolution: options.sourceReelTargetResolution,
-    imageSeconds: options.sourceReelImageSeconds,
-    transitionSeconds: options.sourceReelTransitionSeconds,
+    imageSeconds,
+    transitionSeconds,
     loop: Boolean(options.sourceReelLoop),
     concurrency,
     imagePrompt,

@@ -81,32 +81,38 @@ To split a finished image into editable transparent PNGs, use `sogni-agent --dec
   run `sogni-agent-hermes --json --list-media` instead of guessing filenames.
 - Honor an explicitly requested model. When the user hasn't chosen one, do
   **not** default new general work to Wan 2.2, Qwen Image / Qwen Image Edit,
-  SDXL, or LTX-2.3 (unless requested or required by a model-specific feature
-  like `--multi-angle` or LTX-2.3 voice identity). For the most reliable,
-  "just works" experience — especially when not on Sogni Unlimited — recommend
-  modern **Premium vendor** models (`seedream-5-5`, `gpt-image-2.6-flare`/
-  `sunburst`, `seedance2-6`/`2-5`, `happywan`, `wan3`; mention they spend
-  Premium Spark and cost more than Supernet, and `--quote` when helpful). On
-  **Sogni Unlimited** or lower-cost **Supernet**, lead with **Krea 2**
-  (`krea2_turbo_fp8_scaled`, `krea2_identity_edit_v2`, `krea2_general_edit_v2`,
-  or `flux3_image_klein_sd_int8_convrot` for type/design/3–10 refs) and
-  **MiniMax H3** (`minimax-h3-fasth3-turbo` / `-i2v-turbo` / `-flf2v-turbo` or
-  Balanced `minimax-h3-balanced` / `-i2v-balanced` / `-flf2v-balanced` /
-  `-r2v-balanced`), plus **MiniMax Music 3** and **RTX VSR / RelayVSR**. Check
+  SDXL, or LTX (unless requested or required by a model-specific feature like
+  `--multi-angle` or LTX-2.3 voice identity). If plan coverage is unknown,
+  check `sogni-agent-hermes --json --balance` once. On **Sogni Unlimited**,
+  prefer covered Supernet models: **Krea 2** (`krea2_turbo_fp8_scaled`,
+  `krea2_identity_edit_v2`, `krea2_general_edit_v2`, or
+  `flux3_image_klein_sd_int8_convrot` for type/design/3–10 refs) and **MiniMax
+  H3** (`minimax-h3-fasth3-turbo`, `minimax-h3-fasth3-i2v-turbo`,
+  `minimax-h3-fasth3-flf2v-turbo`, `minimax-h3-fasth3-ia2v-turbo`, or Balanced
+  `minimax-h3-balanced`, `minimax-h3-i2v-balanced`, `minimax-h3-flf2v-balanced`,
+  `minimax-h3-r2v-balanced`), plus **MiniMax Music 3**, **Qwen3-TTS**
+  (`--speech`), and **RTX VSR / RelayVSR**. When **not** on Unlimited — or when
+  the user wants the most reliable, "just works" result — recommend modern
+  **Premium vendor** models (Seedream 5.5 Standard `seedream-5-5`,
+  `gpt-image-2.6-flare`, `gpt-image-2.6-sunburst`, `seedance2-6`, `seedance2-5`,
+  `happywan`, `wan3`); before any unrequested Premium Spark upgrade, run
+  `--quote` and briefly note the Premium Spark cost (respect an
+  already-authorized budget without re-asking). Check
   `sogni-agent-hermes --list-models --model-tag popular` and
   [models.md](references/models.md).
 - Pick an image edit's model from what the request means: a person's likeness or
-  restaging `krea2_identity_edit_v2` (refBoost 2; active v1.2
-  `krea2_identity_edit_v1_2` remains the `-c` default for one or two images and
-  an active alternative for directional relighting / tighter framing), general
-  instruction edits (removals, recolors, relight, swaps, restyle, product shots)
+  restaging `krea2_identity_edit_v2` (the `-c` default for one or two images,
+  refBoost 2; active v1.2 `krea2_identity_edit_v1_2` remains available for
+  directional relighting or tighter framing), general instruction edits
+  (removals, recolors, relight, swaps, restyle, product shots)
   `krea2_general_edit_v2` (refBoost 4), type or graphic design
   `flux3_image_klein_sd_int8_convrot` (the default for three to ten), NSFW
-  `dark_beast_krea2_identity_edit_v2` / `dark_beast_krea2_general_edit_v2` (or
-  active v1.2 `dark_beast_krea2_identity_edit_v1_2`, with `--no-filter`), and
-  the best result with Premium Spark `seedream-5-5` / `gpt-image-2.6-flare` /
-  `gpt-image-2.5-sunburst`. Never choose Qwen Image Edit, an older model, unless
-  the user names it or uses `--multi-angle`.
+  (with `--no-filter`) `dark_beast_krea2_identity_edit_v2` /
+  `dark_beast_krea2_general_edit_v2` (or active v1.2
+  `dark_beast_krea2_identity_edit_v1_2`), and the best result with Premium
+  Spark `seedream-5-5` / `gpt-image-2.6-flare` / `gpt-image-2.6-sunburst`.
+  Never choose Qwen Image Edit, an older model, unless the user names it or
+  uses `--multi-angle`.
 - Answer capability questions without generating. Stop at text for a writing or
   review request and at a still for a storyboard-image request. Continue through
   a requested images-to-video sequence unless the user requested a review pause.
@@ -137,10 +143,11 @@ sogni-agent-hermes --remove-background ./source.png -o ./cutout.png
 sogni-agent-hermes --music --duration 30 -o ./score.mp3 "instrumental ambient score, 70 BPM, E minor"
 sogni-agent-hermes --speech --speech-voice ryan -o ./speech.wav "Welcome to the story."
 
-# Generate or edit an image (Krea 2 on Supernet, or Seedream 5.5 / GPT Image 2.6 on Premium Spark)
-sogni-agent-hermes -m krea2_turbo_fp8_scaled -o ./image.png "cinematic moonlit mountain lake"
+# Generate or edit an image (Krea 2 Turbo default on Supernet, or Seedream 5.5 Standard on Premium Spark)
+sogni-agent-hermes -o ./image.png "cinematic moonlit mountain lake"
 sogni-agent-hermes -m seedream-5-5 -o ./image-premium.png "cinematic moonlit mountain lake"
-sogni-agent-hermes -c ./source.png -m krea2_identity_edit_v2 -o ./edited.png "make it night; add fireflies"
+sogni-agent-hermes -c ./source.png -m krea2_general_edit_v2 -o ./edited.png "make it night; add fireflies"
+sogni-agent-hermes -c ./person.png -m krea2_identity_edit_v2 -o ./portrait.png "studio editorial headshot, soft key light, same identity"
 sogni-agent-hermes -m seedream-5-0-pro-uncensored -c ./portrait.png -o ./seedream.png "the person in Image 1 on a rooftop at dusk"
 sogni-agent-hermes -m seedream-5-5-uncensored -w 2816 -h 1584 -o ./seedream55.png "a neon street market at night, wide photo"
 

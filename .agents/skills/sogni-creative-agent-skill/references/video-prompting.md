@@ -1557,18 +1557,18 @@ LENGTH: About 80–150 words for a single-beat shot, plus about 30–50 words fo
 
 ## WAN 2.2 Prompting
 
-Applies to `wan22-i2v` (`wan_v2.2-14b-fp8_i2v_lightx2v`, the default when one
-`--ref` image is animated without `-m`), `wan22-t2v`, `wan22-s2v`, and the
-Animate move and replace models. Bare `-m wan22` renders text-to-video and
-image-to-video on LTX-2.5, so name the WAN 2.2 selector (and pass it to
-`sogni-agent prompt-guide`). WAN 2.2 renders a silent picture (S2V keeps the
-audio you upload), so describe what is seen and keep any words the user quoted. The rules Sogni's own prompt
-writer uses close this section.
+Applies only when an older WAN 2.2 model is explicitly requested: `wan22-i2v`
+(`wan_v2.2-14b-fp8_i2v_lightx2v`), `wan22-t2v`, `wan22-s2v`, and legacy Animate
+selectors. Do **not** choose WAN 2.2 for unselected new work (bare `--video`
+defaults to MiniMax H3 FastH3 Turbo). Pass `-m wan22-i2v` / `-m wan22-t2v`
+explicitly (and pass the same selector to `sogni-agent prompt-guide`). WAN 2.2
+renders a silent picture (S2V keeps the audio you upload), so describe what is
+seen and keep any words the user quoted. The rules Sogni's own prompt writer
+uses close this section.
 
-- **Pin the model.** Without `-m`, a single-image prompt that asks for sound,
-  speech, or story is routed to LTX-2.5 instead
-  ([models.md § Default image-to-video routing](./models.md#default-image-to-video-routing));
-  pass `-m wan22-i2v` to keep WAN 2.2, or write the prompt per the LTX rule.
+- **Pin the model explicitly.** Always pass `-m wan22-i2v` or `-m wan22-t2v`
+  when the user explicitly requests WAN 2.2; bare `--video` defaults to MiniMax
+  H3 FastH3 Turbo ([models.md § Default video routing](./models.md#default-video-routing)).
 - **One English paragraph** in the present tense, with no headings, bullets,
   labels, or negative-prompt list. State constraints as positive facts
   (`the background is empty`, `the walls are bare`).
@@ -1785,37 +1785,35 @@ OUTPUT CONTRACT: Write one production-ready video prompt in present tense. Prese
 
 ## High-Res Video Routing
 
-When the user asks for video in **"hd"**, **"1080p"**, **"4k"**, **"uhd"**, or **"high-res"**, do not use the default WAN video models.
+When the user asks for video in **"hd"**, **"1080p"**, **"2k"**, **"4k"**, **"uhd"**, or **"high-res"**, pick a high-resolution current model matching their plan.
 
-- For **native Seedance 4K / UHD**, keep `-m seedance2 --target-resolution 2160` when no model is selected. Preserve an explicitly requested Seedance 2.5 or Uncensored model with `--target-resolution 2160`. This is a Premium Spark vendor path; Mini and Fast cap at 720p.
-- For **Seedance 2.5 HD / 1080p**, preserve the requested model with `-m seedance2-5 --target-resolution 1080`. Its frame, loose-reference, edit, and extend workflows also accept 1080p; edit/extend inherit the source video's aspect ratio.
-- For **non-vendor HD / 1080p text-to-video**, use `-m ltx25`.
-- For **non-vendor HD / 1080p image-to-video**, use `-m ltx25-i2v`.
-- Prefer LTX-sized dimensions such as `-w 1920 -h 1088` when the chosen model is LTX.
+- For **native Seedance 4K / UHD** (Premium Spark; quote and explain cost before any unrequested paid upgrade), prefer `-m seedance2-6 --target-resolution 2160` when no model is selected. Preserve an explicitly requested Seedance 2.0, 2.5, 2.6, or non-Flash Uncensored model with `--target-resolution 2160` (2.6 Flash caps at 1080p; 2.5 Flash and Mini cap at 720p).
+- For **Seedance 2.5 / 2.6 HD / 1080p**, preserve the requested model with `-m seedance2-6 --target-resolution 1080` or `-m seedance2-5 --target-resolution 1080`.
+- For **Supernet HD / 1080p or 2K** (included in Unlimited / standard Spark), use **MiniMax H3 Two-Stage**: `-m minimax-h3-fasth3-turbo-2stage --target-resolution 1080` (or `2K`, or `minimax-h3-r2v-balanced-2stage` for loose references). Legacy `-m ltx25` / `-m ltx25-i2v` (`-w 1920 -h 1088`) are opt-in only when explicitly requested.
 - For bare "720p" on LTX/WAN 2.2 without orientation or exact pixels, prefer `--target-resolution 768` instead of forcing landscape dimensions. Seedance uses `--target-resolution 720`; honor the selected model's supported tiers.
 - When the prompt combines a named resolution with an aspect ratio, such as "720p 9:16", let the CLI infer both instead of forcing manual `-w`/`-h` unless the user gave exact pixels.
 - If the user explicitly asks for `vertical`, `portrait`, `story`, `reel`, `tiktok`, `square`, or `4:3`, apply the matching dimensions from the **Orientation Mapping** rules instead of defaulting to 16:9.
-- Rewrite the user's request using the **LTX-2.x Prompt Rule** only when invoking an LTX model. Do not send short slogan-style prompts to LTX.
+- Rewrite the user's request using the **LTX-2.x Prompt Rule** only when invoking an explicit LTX model. Do not send short slogan-style prompts to LTX.
 
 ## Agent-ready command shapes
 
 ```bash
-# Native Seedance 4K / UHD text-to-video (prompt per sogni-agent prompt-guide seedance2 --mode t2v)
-sogni-agent -q --video -m seedance2 --target-resolution 2160 -o ./video.mp4 "<Seedance prompt>"
+# Native Seedance 4K / UHD text-to-video (Premium Spark; prompt per sogni-agent prompt-guide seedance2-6 --mode t2v)
+sogni-agent -q --video -m seedance2-6 --target-resolution 2160 --duration 8 -o ./video.mp4 "<Seedance prompt>"
 
-# HD / 1080p text-to-video without the Seedance vendor path: prefer LTX-2.5
-sogni-agent -q --video -m ltx25 -w 1920 -h 1088 -o ./video.mp4 "<LTX-rewritten paragraph>"
+# Supernet HD / 1080p or 2K text-to-video: MiniMax H3 FastH3 Two-Stage
+sogni-agent -q --video -m minimax-h3-fasth3-t2v-turbo-2stage --target-resolution 1080 --duration 8 -o ./video.mp4 "<three-field H3 prompt>"
 
-# HD / 1080p image-to-video without the Seedance vendor path: prefer LTX i2v
-sogni-agent -q --video --ref /path/to/image.png -m ltx25-i2v -w 1920 -h 1088 -o ./video.mp4 "<LTX-rewritten paragraph>"
+# Supernet HD / 1080p or 2K image-to-video: MiniMax H3 FastH3 Two-Stage
+sogni-agent -q --video --ref /path/to/image.png -m minimax-h3-fasth3-i2v-turbo-2stage --target-resolution 1080 --duration 8 -o ./video.mp4 "<I2V preamble plus three-field H3 prompt>"
 
-# LTX-2.3 voice identity / persona
+# LTX-2.3 voice identity / persona (explicit legacy voice-identity workflow)
 sogni-agent --video --reference-audio-identity voice.webm 'A medium close-up frames the narrator as he looks into the lens and says in a calm, low voice, "This is my voice."'
 
-# Seedance 2.0 standard (4-15s vendor video path with native audio)
-sogni-agent --video -m seedance2 --duration 8 "<Seedance prompt with time-coded beats>"
+# Seedance 2.6 standard (4-30s Premium Spark vendor video path with native audio)
+sogni-agent --video -m seedance2-6 --duration 8 "<Seedance prompt with time-coded beats>"
 
-# Seedance 2.5 (4-30s single clips, 480p/720p/1080p/4K — the one Seedance that renders past 15s in one call)
+# Seedance 2.5 (4-30s single clips, 480p/720p/1080p/4K)
 sogni-agent --video -m seedance2-5 --duration 24 "<Seedance prompt whose time-coded beats cover all 24 s>"
 
 # Seedance 2.5 edit (duration must match @Video1; aspect ratio is inherited)

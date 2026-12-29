@@ -113,8 +113,8 @@ dimensions. "high quality" / "best quality" / "pro" → `-Q pro`; quick drafts �
 | `chroma-v48-detail-svd_fp8` | Variable | Chroma v.48 detail-calibrated model |
 | `chroma1-hd_fp8_scaled` | Variable | Chroma1-HD |
 | `one_obsession_v22_fp16` | Variable | One Obsession v22 community model |
-| `qwen_image_edit_2511_fp8` | Medium | Older edit model (up to 3 references): never a default or recommendation; only when the user names it |
-| `qwen_image_edit_2511_fp8_lightning` | Fast | Older fast edit model: only when the user names it |
+| `qwen_image_edit_2511_fp8` | Medium | Legacy/outdated edit model (up to 3 references): never choose, recommend, or fall back to it; use Krea 2 Edit V2/v1.2, FLUX 3 Image Klein, or GPT Image 2.5 Sunburst |
+| `qwen_image_edit_2511_fp8_lightning` | Fast | Legacy/outdated fast edit model: never choose, recommend, or fall back to it |
 | `coreml-sogniXLturbo_alpha1_ad` | Fast | Photobooth face transfer (SDXL Turbo) |
 | `rtx_vsr_pro` | Fast | Promptless, deterministic NVIDIA RTX VSR upscale from one starting image; 512-15360 target box, 8px step |
 | `kandinsky-imagesr2` (`kandinsky_imagesr2_int8_convrot`) | Tiled SR | Promptless Kandinsky ImageSR 2.0 tiled image upscaler (`x1`, `x2` default, `x4`) from one starting image; `--upscale <image> -m kandinsky-imagesr2 --upscale-scale 1|2|4` |
@@ -798,8 +798,8 @@ re-encoding the picture: `--remix-audio film.mp4 out.mp4 --mix-audio take.mp4 --
 | `wan3-enhanced` / `wan3.0-spicy-video` | Variable | MuleRouter `w3.0-video`: Wan 3.0 Enhanced text/frame/reference/audio/video generation, fixed or smart 2-30s, native audio, 480P/720P/1080P |
 | `happywan` | Variable | HappyWan unified text/frame/reference/audio/edit/extend video, 2-45s, 24 fps, native audio, 480p/720p/1080p, 21:9, MP4/MOV, last-frame export |
 | `happywan-prime` / `happywan-fast` | Variable | HappyWan Prime faster unified video, 2-45s, 24 fps, native audio, 480p/720p/1080p, 21:9, MP4/MOV, last-frame export |
-| `happywan-uncensored` / `happywan-spicy` | Variable | HappyWan Uncensored: every HappyWan mode and limit (2-45s, 24 fps, 480p/720p/1080p, 21:9, edit/extend, up to 70 refs) without upstream moderation; requires `--no-filter` |
-| `happywan-prime-uncensored` / `happywan-prime-spicy` | Variable | HappyWan Prime Uncensored: faster uncensored HappyWan with every HappyWan mode and limit; requires `--no-filter` |
+| `happywan-uncensored` / `happywan-spicy` | Variable | HappyWan Uncensored: looser-guardrail variant with every HappyWan mode and limit (2-45s, 24 fps, 480p/720p/1080p, 21:9, edit/extend, up to 70 refs); stick to I2V, FLF, or Edit for mature scenes; requires `--no-filter` |
+| `happywan-prime-uncensored` / `happywan-prime-spicy` | Variable | HappyWan Prime Uncensored: faster looser-guardrail HappyWan with every HappyWan mode and limit (standard tends to be more consistent for mature I2V); requires `--no-filter` |
 | `minimax-h3` / `minimax-h3-t2v` | Standard | MiniMax H3 text-to-video at 24 fps with native stereo audio |
 | `minimax-h3-i2v` | Standard | MiniMax H3 first-frame image-to-video with native stereo audio |
 | `minimax-h3-flf2v` | Standard | MiniMax H3 first-frame → last-frame video; pass both `--ref` and `--ref-end` |
@@ -826,8 +826,8 @@ re-encoding the picture: `--remix-audio film.mp4 out.mp4 --mix-audio take.mp4 --
 | `wan_v2.2-14b-fp8_i2v` | Slow | Higher quality video |
 | `wan_v2.2-14b-fp8_t2v_lightx2v` | Fast | Text-to-video |
 | `wan_v2.2-14b-fp8_s2v_lightx2v` | Fast | Face lip-sync with uploaded audio |
-| `wan_v2.2-14b-fp8_animate-move_lightx2v` | Fast | Animate-move |
-| `wan_v2.2-14b-fp8_animate-replace_lightx2v` | Fast | Animate-replace |
+| `wan_v2.2-14b-fp8_animate-move_lightx2v` | Fast | Legacy/outdated Animate-move model: never choose, recommend, or fall back to it (use MiniMax H3 R2V, HappyWan, Seedance 2.6/2.5, or Wan 3) |
+| `wan_v2.2-14b-fp8_animate-replace_lightx2v` | Fast | Legacy/outdated Animate-replace model: never choose, recommend, or fall back to it (use MiniMax H3 R2V, HappyWan, Seedance 2.6/2.5, or Wan 3) |
 
 ### CLI selector aliases
 
@@ -1260,13 +1260,17 @@ covered by Sogni Unlimited).
   HappyWan, and `happywan-uncensored` / `happywan-prime-uncensored` omit `seed`
   on the wire altogether. Regular human faces are accepted directly without a
   likeness consent agreement. Standard `happywan` and `happywan-prime` use
-  standard content moderation (explicit nudity and NSFW prompts are refused);
-  for explicit/mature material or after a HappyWan content-policy refusal (when
-  unrestricted / `--no-filter` mode is enabled), use **HappyWan Uncensored**
-  (`happywan-uncensored`) or **HappyWan Prime Uncensored**
-  (`happywan-prime-uncensored`) first (preserving 45 s duration, 21:9,
-  edit/extend, and multimodal references), followed by **Wan 3 Uncensored**
-  (`wan3.0-spicy-video`).
+  standard content moderation (explicit nudity and NSFW prompts are refused).
+  For most mature generations or after a HappyWan content-policy refusal (when
+  unrestricted / `--no-filter` mode is enabled), prefer **Wan 3 Uncensored**
+  (`wan3.0-spicy-video`) first. **HappyWan Uncensored**
+  (`happywan-uncensored`) and **HappyWan Prime Uncensored**
+  (`happywan-prime-uncensored`) are newer looser-guardrail variants that keep
+  45 s duration, 21:9, edit/extend, and multimodal references — for mature
+  scenes stick to Image to Video (I2V), First & Last Frame (FLF), or Video Edit
+  (standard `happywan-uncensored` tends to be more consistent than Prime), as in
+  Text to Video or Reference to Video the provider may heavily tone down or
+  override the prompt, reference images, and reference videos.
 - **Cost (as of 2026-12):** Sogni artist retail rates before subscription
   discounts:
   - **HappyWan (`happywan`):** $0.07/s (14 Spark/s) at 480p, $0.14/s (28 Spark/s)
@@ -1768,7 +1772,7 @@ model recommendations.
 | Default images | `z_image_turbo_bf16` |
 | OpenAI GPT Image generation, editing, or strong text rendering | `gpt-image-2` |
 | Highest-quality images | `qwen_image_2512_fp8` (or `-Q pro`) |
-| Image editing, chosen by what the request means (never Qwen Image Edit unless the user names it) | a person's likeness / restaging: `krea2_identity_edit_v2` (V2, refBoost 2) or active v1.2 `krea2_identity_edit_v1_2` (10 steps, refBoost 4; current `-c` default for 1-2 references; often stronger for directional relighting and tighter framing); general instruction edits (removals, recolors, relight, swaps, restyle, product shots): `krea2_general_edit_v2` (V2, refBoost 4); type, logos and graphic design: `flux3_image_klein_sd_int8_convrot` (the default for 3-10); NSFW: `dark_beast_krea2_identity_edit_v2` / `dark_beast_krea2_general_edit_v2` (or active v1.2 `dark_beast_krea2_identity_edit_v1_2` for object-in-hand / removals); the best result with Premium Spark: `gpt-image-2.5-sunburst` |
+| Image editing, chosen by what the request means (never Qwen Image Edit) | a person's likeness / restaging: `krea2_identity_edit_v2` (V2, refBoost 2) or active v1.2 `krea2_identity_edit_v1_2` (10 steps, refBoost 4; current `-c` default for 1-2 references; often stronger for directional relighting and tighter framing); general instruction edits (removals, recolors, relight, swaps, restyle, product shots): `krea2_general_edit_v2` (V2, refBoost 4); type, logos and graphic design: `flux3_image_klein_sd_int8_convrot` (the default for 3-10); NSFW: `dark_beast_krea2_identity_edit_v2` / `dark_beast_krea2_general_edit_v2` (or active v1.2 `dark_beast_krea2_identity_edit_v1_2` for object-in-hand / removals); the best result with Premium Spark: `gpt-image-2.5-sunburst` |
 | Dark Beast Krea 2 images | `dark_beast_krea2_fp8` |
 | Identity-preserving Krea image edits (V2 / v1.2) | `krea2_identity_edit_v2` (refBoost 2) or v1.2 `krea2_identity_edit_v1_2` (refBoost 4, 10 steps) |
 | Instruction-based general Krea image edits (V2) | `krea2_general_edit_v2` (refBoost 4) |
@@ -1789,6 +1793,7 @@ model recommendations.
 | Text-to-video with native dialogue/audio | `ltx25` |
 | Image-to-video from one start frame (default) | `wan_v2.2-14b-fp8_i2v_lightx2v` |
 | Animate two images together (first frame → last frame) | `ltx25-i2v` with `--ref A --ref-end B` (FLF template, no transition LoRA) |
+| Video editing, character replacement, or motion transfer (never Wan 2.2 Animate) | `minimax-h3-r2v-prism-2stage` (filter off) / `minimax-h3-r2v-balanced-2stage` (filter on), `happywan-uncensored` / `happywan`, `seedance2-6` / `seedance2-5`, or `wan3` |
 | LTX-2.3 10Eros, only when the user names it (older uncensored image-to-video on 30GB+ GPUs) | `ltx23-eros` with `--no-filter` |
 | Image+audio-to-video | `ltx25-ia2v` |
 | Audio-to-video | `ltx25-a2v` |
@@ -1807,7 +1812,7 @@ model recommendations.
 | Wan 3 unified text/frame/reference/audio/video generation | `wan3` / `wan3.0-video` |
 | Wan 3.0 Enhanced text/frame/reference/audio/video generation | `wan3-enhanced` / `wan3.0-spicy-video` |
 | HappyWan unified video (2–45 s, 24 fps, 21:9, edit/extend, up to 70 refs) | `happywan` (or `happywan-prime` for faster rendering) |
-| HappyWan Uncensored / Prime Uncensored (mature/explicit, `--no-filter`, full 45 s / 21:9 / edit / extend parity) | `happywan-uncensored` (or `happywan-prime-uncensored`) |
+| HappyWan Uncensored / Prime Uncensored (looser-guardrail variant, `--no-filter`, I2V/FLF/Edit for mature scenes, full 45 s / 21:9 / edit / extend parity) | `happywan-uncensored` (or `happywan-prime-uncensored`) |
 | MiniMax H3 text-to-video with native stereo audio | `minimax-h3` (or `minimax-h3-t2v`) |
 | MiniMax H3 image-to-video from one first frame | `minimax-h3-i2v` with `--ref` |
 | MiniMax H3 first frame → last frame transition | `minimax-h3-flf2v` with `--ref A --ref-end B` |

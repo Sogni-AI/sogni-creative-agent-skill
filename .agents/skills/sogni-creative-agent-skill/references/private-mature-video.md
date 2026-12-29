@@ -30,11 +30,15 @@ Other models:
 - Seedance 2.6 Uncensored and 2.6 Flash Uncensored (below) only when the
   creator names them.
 - **HappyWan Uncensored** (`happywan-uncensored`) and **HappyWan Prime
-  Uncensored** (`happywan-prime-uncensored`) when the creator asks for HappyWan
-  or needs 2–45 s duration, 21:9, edit/extend, or up to 70 multimodal references
-  in explicit scenes (or after a standard HappyWan content-policy refusal); pass
-  `--no-filter`, omit `seed`, and note it bills Premium Spark (regular human
-  faces need no likeness agreement).
+  Uncensored** (`happywan-prime-uncensored`) are newer looser-guardrail variants
+  when the creator asks for HappyWan or needs 2–45 s duration, 21:9, or
+  edit/extend (`--no-filter`, omit `seed`, bills Premium Spark, regular human
+  faces need no likeness agreement). For mature scenes, stick to Image to Video
+  (I2V), First & Last Frame (FLF), or Video Edit — standard `happywan-uncensored`
+  tends to be more consistent than Prime. In Text to Video or Reference to
+  Video, the provider may heavily tone down or override the prompt, reference
+  images, and reference videos; for most mature generations, prefer **Wan 3
+  Uncensored** (`wan3.0-spicy-video`).
 - [LTX-2.3 10Eros](#ltx-23-10eros-only-when-named) (`10eros`, `ltx23-eros`),
   an older model, only when the creator names it. Never choose it because a
   request is mature, and never as a fallback when another model refuses or

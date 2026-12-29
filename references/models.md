@@ -113,8 +113,8 @@ dimensions. "high quality" / "best quality" / "pro" → `-Q pro`; quick drafts �
 | `chroma-v48-detail-svd_fp8` | Variable | Chroma v.48 detail-calibrated model |
 | `chroma1-hd_fp8_scaled` | Variable | Chroma1-HD |
 | `one_obsession_v22_fp16` | Variable | One Obsession v22 community model |
-| `qwen_image_edit_2511_fp8` | Medium | Older edit model (up to 3 references): never a default or recommendation; only when the user names it |
-| `qwen_image_edit_2511_fp8_lightning` | Fast | Older fast edit model: only when the user names it |
+| `qwen_image_edit_2511_fp8` | Medium | Legacy/outdated edit model (up to 3 references): never choose, recommend, or fall back to it; use Krea 2 Edit V2/v1.2, FLUX 3 Image Klein, or GPT Image 2.5 Sunburst |
+| `qwen_image_edit_2511_fp8_lightning` | Fast | Legacy/outdated fast edit model: never choose, recommend, or fall back to it |
 | `coreml-sogniXLturbo_alpha1_ad` | Fast | Photobooth face transfer (SDXL Turbo) |
 | `rtx_vsr_pro` | Fast | Promptless, deterministic NVIDIA RTX VSR upscale from one starting image; 512-15360 target box, 8px step |
 | `kandinsky-imagesr2` (`kandinsky_imagesr2_int8_convrot`) | Tiled SR | Promptless Kandinsky ImageSR 2.0 tiled image upscaler (`x1`, `x2` default, `x4`) from one starting image; `--upscale <image> -m kandinsky-imagesr2 --upscale-scale 1|2|4` |
@@ -826,8 +826,8 @@ re-encoding the picture: `--remix-audio film.mp4 out.mp4 --mix-audio take.mp4 --
 | `wan_v2.2-14b-fp8_i2v` | Slow | Higher quality video |
 | `wan_v2.2-14b-fp8_t2v_lightx2v` | Fast | Text-to-video |
 | `wan_v2.2-14b-fp8_s2v_lightx2v` | Fast | Face lip-sync with uploaded audio |
-| `wan_v2.2-14b-fp8_animate-move_lightx2v` | Fast | Animate-move |
-| `wan_v2.2-14b-fp8_animate-replace_lightx2v` | Fast | Animate-replace |
+| `wan_v2.2-14b-fp8_animate-move_lightx2v` | Fast | Legacy/outdated Animate-move model: never choose, recommend, or fall back to it (use MiniMax H3 R2V, HappyWan, Seedance 2.6/2.5, or Wan 3) |
+| `wan_v2.2-14b-fp8_animate-replace_lightx2v` | Fast | Legacy/outdated Animate-replace model: never choose, recommend, or fall back to it (use MiniMax H3 R2V, HappyWan, Seedance 2.6/2.5, or Wan 3) |
 
 ### CLI selector aliases
 
@@ -1772,7 +1772,7 @@ model recommendations.
 | Default images | `z_image_turbo_bf16` |
 | OpenAI GPT Image generation, editing, or strong text rendering | `gpt-image-2` |
 | Highest-quality images | `qwen_image_2512_fp8` (or `-Q pro`) |
-| Image editing, chosen by what the request means (never Qwen Image Edit unless the user names it) | a person's likeness / restaging: `krea2_identity_edit_v2` (V2, refBoost 2) or active v1.2 `krea2_identity_edit_v1_2` (10 steps, refBoost 4; current `-c` default for 1-2 references; often stronger for directional relighting and tighter framing); general instruction edits (removals, recolors, relight, swaps, restyle, product shots): `krea2_general_edit_v2` (V2, refBoost 4); type, logos and graphic design: `flux3_image_klein_sd_int8_convrot` (the default for 3-10); NSFW: `dark_beast_krea2_identity_edit_v2` / `dark_beast_krea2_general_edit_v2` (or active v1.2 `dark_beast_krea2_identity_edit_v1_2` for object-in-hand / removals); the best result with Premium Spark: `gpt-image-2.5-sunburst` |
+| Image editing, chosen by what the request means (never Qwen Image Edit) | a person's likeness / restaging: `krea2_identity_edit_v2` (V2, refBoost 2) or active v1.2 `krea2_identity_edit_v1_2` (10 steps, refBoost 4; current `-c` default for 1-2 references; often stronger for directional relighting and tighter framing); general instruction edits (removals, recolors, relight, swaps, restyle, product shots): `krea2_general_edit_v2` (V2, refBoost 4); type, logos and graphic design: `flux3_image_klein_sd_int8_convrot` (the default for 3-10); NSFW: `dark_beast_krea2_identity_edit_v2` / `dark_beast_krea2_general_edit_v2` (or active v1.2 `dark_beast_krea2_identity_edit_v1_2` for object-in-hand / removals); the best result with Premium Spark: `gpt-image-2.5-sunburst` |
 | Dark Beast Krea 2 images | `dark_beast_krea2_fp8` |
 | Identity-preserving Krea image edits (V2 / v1.2) | `krea2_identity_edit_v2` (refBoost 2) or v1.2 `krea2_identity_edit_v1_2` (refBoost 4, 10 steps) |
 | Instruction-based general Krea image edits (V2) | `krea2_general_edit_v2` (refBoost 4) |
@@ -1793,6 +1793,7 @@ model recommendations.
 | Text-to-video with native dialogue/audio | `ltx25` |
 | Image-to-video from one start frame (default) | `wan_v2.2-14b-fp8_i2v_lightx2v` |
 | Animate two images together (first frame → last frame) | `ltx25-i2v` with `--ref A --ref-end B` (FLF template, no transition LoRA) |
+| Video editing, character replacement, or motion transfer (never Wan 2.2 Animate) | `minimax-h3-r2v-prism-2stage` (filter off) / `minimax-h3-r2v-balanced-2stage` (filter on), `happywan-uncensored` / `happywan`, `seedance2-6` / `seedance2-5`, or `wan3` |
 | LTX-2.3 10Eros, only when the user names it (older uncensored image-to-video on 30GB+ GPUs) | `ltx23-eros` with `--no-filter` |
 | Image+audio-to-video | `ltx25-ia2v` |
 | Audio-to-video | `ltx25-a2v` |

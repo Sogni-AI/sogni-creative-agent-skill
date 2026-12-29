@@ -32,16 +32,16 @@
       "videoModels": {
         "type": "object",
         "additionalProperties": false,
-        "description": "Override per-workflow default video models.",
+        "description": "Optional per-workflow default video model overrides. Leave unset so the CLI automatically picks MiniMax H3 FastH3 Turbo (T2V/I2V/FLF2V/IA2V/FLFA2V/A2V), Balanced R2V, MiniMax H3 Control (standard V2V), and LTX 2.5 (outpaint/detailer).",
         "properties": {
-          "t2v": { "type": "string", "default": "minimax-h3-fastvideo-int8_t2v_turbo" },
-          "i2v": { "type": "string", "default": "minimax-h3-fastvideo-int8_i2v_turbo" },
-          "s2v": { "type": "string", "default": "minimax-h3-fastvideo-int8_ia2v_turbo" },
-          "ia2v": { "type": "string", "default": "minimax-h3-fastvideo-int8_ia2v_turbo" },
-          "a2v": { "type": "string", "default": "minimax-h3-fastvideo-int8_a2v_turbo" },
-          "v2v": { "type": "string", "default": "minimax-h3-ref2va-fp8_v2v_controlnet" },
-          "animate-move": { "type": "string", "default": "wan_v2.2-14b-fp8_animate-move_lightx2v" },
-          "animate-replace": { "type": "string", "default": "wan_v2.2-14b-fp8_animate-replace_lightx2v" }
+          "t2v": { "type": "string" },
+          "i2v": { "type": "string" },
+          "s2v": { "type": "string" },
+          "ia2v": { "type": "string" },
+          "a2v": { "type": "string" },
+          "v2v": { "type": "string" },
+          "animate-move": { "type": "string" },
+          "animate-replace": { "type": "string" }
         }
       },
       "defaultVideoWorkflow": {

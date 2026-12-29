@@ -283,8 +283,10 @@ api-chat / durable-chat mode — each entry uploads independently and is exposed
 to the hosted LLM as `@Audio1` / `@Audio2` / `@Video1` etc. API chat also
 attaches image refs as vision inputs. Local file references are uploaded to
 Sogni media storage first, then forwarded as retrievable URLs so durable
-executors do not depend on `data:` URI support. **Use direct CLI mode for
-private media that must not leave the local machine.**
+executors do not depend on `data:` URI support. **Use direct CLI mode to skip
+hosted media storage and hosted LLM inspection, noting that direct CLI
+generation still sends media to remote Sogni Supernet GPU workers for
+rendering.**
 
 ## Seedance reference modes (mutually exclusive)
 

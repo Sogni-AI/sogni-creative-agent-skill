@@ -13931,3 +13931,58 @@ test('--api-chat preserves structured REST 4078 and 4063 partner-LLM billing err
     await new Promise((resolve) => server.close(resolve));
   }
 });
+
+test('implicit --video --steps 8 ignores sampling overrides before live catalog fixed-range validation', () => {
+  const catalogFixture = JSON.stringify({
+    'minimax-h3-fastvideo-int8_t2v_turbo': {
+      steps: { min: 4, max: 4, default: 4 },
+      guidance: { min: 1, max: 1, default: 1 }
+    }
+  });
+  const { exitCode, state, stderr } = runCli([
+    '--video', '--steps', '8', '--guidance', '7', '--json', 'ocean waves at sunset'
+  ], {
+    SOGNI_AGENT_TEST_MODEL_TIERS_JSON: catalogFixture
+  });
+  assert.equal(exitCode, 0, stderr);
+  assert.equal(state.lastVideoProject?.modelId, 'minimax-h3-fastvideo-int8_t2v_turbo');
+  assert.match(stderr, /ignoring --steps and --guidance/);
+});
+
+test('implicit -w 1920 -h 1080 upgrades FastH3 to Two-Stage 1080p half-canvas (960x544) instead of overshooting to 2K', () => {
+  const { exitCode, state, stderr } = runCli([
+    '--video', '-w', '1920', '-h', '1080', '--json', 'a train crossing a misty bridge'
+  ]);
+  assert.equal(exitCode, 0, stderr);
+  assert.equal(state.lastVideoProject?.modelId, 'minimax-h3-fastvideo-int8_t2v_turbo_2stage');
+  assert.equal(state.lastVideoProject?.width, 960);
+  assert.equal(state.lastVideoProject?.height, 544);
+});
+
+test('OpenClaw videoModels and defaultWidth/Height do not defeat dual-frame, detailer, or --target-resolution 1080', () => {
+  const openclawEnv = {
+    OPENCLAW_PLUGIN_CONFIG: JSON.stringify({
+      videoModels: {
+        i2v: 'minimax-h3-fastvideo-int8_i2v_turbo',
+        ia2v: 'minimax-h3-fastvideo-int8_ia2v_turbo',
+        s2v: 'minimax-h3-fastvideo-int8_ia2v_turbo',
+        v2v: 'minimax-h3-ref2va-fp8_v2v_controlnet'
+      },
+      defaultWidth: 512,
+      defaultHeight: 512
+    })
+  };
+  const flf = runCli([
+    '--video', '--ref', SCREENSHOT_FIXTURE, '--ref-end', SCREENSHOT_FIXTURE, '--json', 'smooth transition'
+  ], openclawEnv);
+  assert.equal(flf.exitCode, 0, flf.stderr);
+  assert.equal(flf.state.lastVideoProject?.modelId, 'minimax-h3-fastvideo-int8_flf2v_turbo');
+
+  const highRes = runCli([
+    '--video', '--target-resolution', '1080', '--json', 'sunlight over mountains'
+  ], openclawEnv);
+  assert.equal(highRes.exitCode, 0, highRes.stderr);
+  assert.equal(highRes.state.lastVideoProject?.modelId, 'minimax-h3-fastvideo-int8_t2v_turbo_2stage');
+  assert.equal(highRes.state.lastVideoProject?.width, 960);
+  assert.equal(highRes.state.lastVideoProject?.height, 544);
+});

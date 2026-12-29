@@ -124,6 +124,15 @@ test('default source reel plans use MiniMax H3 FastH3 Turbo instead of Wan 2.2 o
   assert.equal(plan.fps, 24);
   assert.ok(Number.isInteger(plan.imageSeconds) && plan.imageSeconds >= 5, `expected integer H3 imageSeconds >= 5, got ${plan.imageSeconds}`);
   assert.ok(Number.isInteger(plan.transitionSeconds) && plan.transitionSeconds >= 5, `expected integer H3 transitionSeconds >= 5, got ${plan.transitionSeconds}`);
+  assert.ok(
+    plan.imagePrompt.startsWith('For the target video, at 0.00 seconds into the target video, <Picture 1> (from [Shot 1]) is fully referenced.\n'),
+    `expected official I2V alignment line, got: ${plan.imagePrompt}`,
+  );
+  assert.ok(
+    plan.transitions[0].prompt.startsWith('How the reference pictures align with the target video — Picture 1 (from Shot 1) aligns with the 0.00-second mark of the target video; Picture 2 (from Shot 1) aligns with the 5.17-second mark of the target video.\n'),
+    `expected official FLF2V alignment line with no prepended prose, got: ${plan.transitions[0].prompt}`,
+  );
+  assert.match(plan.imagePrompt, /non_diegetic_music: N\/A$/);
 });
 
 test('Wan 2.2 reels refuse a --reel-target-resolution above 1024', async () => {

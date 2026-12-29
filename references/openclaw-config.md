@@ -8,8 +8,10 @@ When installed as an OpenClaw plugin, the skill reads defaults from
 `OPENCLAW_CONFIG_PATH`). The supported config schema is defined in
 [`openclaw.plugin.json`](../openclaw.plugin.json).
 
-Example entry (values shown are sample overrides, not schema defaults — the
-CLI defaults are 512×512 images, count 1, spark tokens, prompt-hash seeds):
+Example entry (values shown are sample overrides, not schema defaults — leave
+`videoModels`, `defaultWidth`, and `defaultHeight` unset unless you want fixed
+overrides so automatic mode-specific video routing and `--target-resolution`
+work out of the box):
 
 ```json
 {
@@ -22,16 +24,6 @@ CLI defaults are 512×512 images, count 1, spark tokens, prompt-hash seeds):
           "defaultEditModel": "krea2_identity_edit_v2",
           "defaultPhotoboothModel": "coreml-sogniXLturbo_alpha1_ad",
           "defaultMusicModel": "minimax_music3",
-          "videoModels": {
-            "t2v": "minimax-h3-fastvideo-int8_t2v_turbo",
-            "i2v": "minimax-h3-fastvideo-int8_i2v_turbo",
-            "s2v": "minimax-h3-fastvideo-int8_ia2v_turbo",
-            "ia2v": "minimax-h3-fastvideo-int8_ia2v_turbo",
-            "a2v": "minimax-h3-fastvideo-int8_a2v_turbo",
-            "animate-move": "wan_v2.2-14b-fp8_animate-move_lightx2v",
-            "animate-replace": "wan_v2.2-14b-fp8_animate-replace_lightx2v",
-            "v2v": "minimax-h3-ref2va-fp8_v2v_controlnet"
-          },
           "defaultVideoWorkflow": "t2v",
           "defaultNetwork": "fast",
           "defaultTokenType": "spark",
@@ -48,8 +40,6 @@ CLI defaults are 512×512 images, count 1, spark tokens, prompt-hash seeds):
             "flux1-schnell-fp8": { "steps": 4, "guidance": 3.5 },
             "qwen_image_2512_fp8": { "steps": 20, "guidance": 7.5 }
           },
-          "defaultWidth": 512,
-          "defaultHeight": 512,
           "defaultCount": 1,
           "defaultFps": 16,
           "defaultDurationSec": 5,
@@ -68,6 +58,12 @@ CLI defaults are 512×512 images, count 1, spark tokens, prompt-hash seeds):
 ```
 
 Notes:
+
+- Optional `videoModels` (`t2v`, `i2v`, `s2v`, `ia2v`, `a2v`, `v2v`, `animate-move`,
+  `animate-replace`) overrides per-workflow video models, and optional
+  `defaultWidth` / `defaultHeight` override the default image/video canvas. Leave
+  them unset to let the CLI pick mode-specific MiniMax H3 FastH3 / Balanced R2V /
+  H3 Control / LTX 2.5 defaults automatically.
 
 - Seed strategies: `prompt-hash` (deterministic) or `random`.
 - `defaultNetwork` sets the Supernet every local render uses; `--network` overrides

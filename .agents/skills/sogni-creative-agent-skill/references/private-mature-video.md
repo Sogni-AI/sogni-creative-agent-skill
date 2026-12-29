@@ -296,12 +296,9 @@ difficult poses, transitions, or multi-action clips.
   A→B and B→A and joins them; this mode creates its own return endpoint and
   therefore does not accept `--ref-end`.
 
-The optional DR34ML4Y LoRA works with each compatible 10Eros frame mode.
-
-Command shape:
+`10eros` / `ltx23-eros` (`ltx23-22b-10eros-v1.4-fp8mixed_i2v`) has been retired on Sogni and is rejected by the CLI with `RETIRED_MODEL`. Use MiniMax H3 Singularity V3 (`minimax-h3-r2v-prism`) for private/mature video instead:
 
 ```bash
-sogni-agent --video --ref ./start.png -m 10eros \
-  --lora dr34ml4y-v3 --lora-strength 1 --no-filter \
-  "<purpose-built LTX prompt matching the creator's intended result>"
+sogni-agent --video --ref ./start.png -m minimax-h3-r2v-prism \
+  --no-filter "<six-section Ref2VA prompt matching the creator's intended result>"
 ```

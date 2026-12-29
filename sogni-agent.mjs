@@ -123,6 +123,7 @@ import {
   extractToolCallProgressUpdate
 } from '@sogni-ai/sogni-intelligence-client/chatRun';
 import {
+  MINIMAX_H3_I2V_ALIGNMENT_LINE,
   MODEL_PROMPT_GUIDES,
   getModelPromptGuide,
   renderModelPromptGuide
@@ -7335,6 +7336,7 @@ if (options.quality) {
     && !options.music
     && !options.photobooth
     && !options.sourceReelDir
+    && !(options.personaAction === 'generate' && options.personaName)
     && options.contextImages.length === 0;
   if (isPlainTextToImage) {
     // Only apply model if user didn't explicitly set one.
@@ -8106,6 +8108,26 @@ if (options.music) {
     const configuredWorkflowModel = openclawConfig?.videoModels?.[options.videoWorkflow];
     if (configuredWorkflowModel) {
       options.model = selectDefaultVideoModel(options.videoWorkflow, options, openclawConfig);
+      if (options.videoWorkflow === 'i2v' && options.refImage && options.refImageEnd && /_i2v_/.test(options.model || '') && isMiniMaxH3Model(options.model)) {
+        options.model = options.model.replace('_i2v_', '_flf2v_');
+      } else if ((options.videoWorkflow === 'ia2v' || options.videoWorkflow === 's2v') && isMiniMaxH3AudioGuideModel(options.model)) {
+        options.videoWorkflow = 'ia2v';
+        if (options.refImage && options.refImageEnd && /_ia2v_/.test(options.model)) {
+          options.model = options.model.replace('_ia2v_', '_flfa2v_');
+        }
+      } else if (options.videoWorkflow === 'v2v' && isMiniMaxH3ControlModel(options.model)) {
+        const ltxOnlyControl =
+          options.videoControlNetName === 'outpaint'
+          || options.videoControlNetName === 'detailer'
+          || Boolean(options.outpaintPosition);
+        if (ltxOnlyControl) {
+          options.model = LTX25_DISTILLED_WORKFLOW_MODELS.v2v;
+        } else if (!options.videoControlNetName) {
+          options.videoControlNetName = (options.refMask || options.refMaskVideo)
+            ? 'inpaint'
+            : (options.refImage ? 'pose' : 'depth');
+        }
+      }
     } else if (options.videoWorkflow === 'i2v') {
       options.model = (options.refImage && options.refImageEnd)
         ? CLI_DEFAULT_VIDEO_MODELS.flf2v
@@ -8151,29 +8173,51 @@ if (options.music) {
     options.model = LTX23_WORKFLOW_MODELS[options.videoWorkflow];
   }
   options.model = resolveVideoModelAlias(options.model, options.videoWorkflow);
-  // Implicit FastH3 high-resolution requests (1080p, 2K, or -Q pro) route to
-  // the matching FastH3 Two-Stage model instead of silently shrinking to 768p.
+  // Implicit MiniMax H3 high-resolution requests (1080p, 2K, -Q hq/pro, or
+  // explicit/prompt >768p pixels) route to the matching Two-Stage model instead
+  // of silently shrinking to 768p or rejecting --target-resolution 2K.
+  let implicitTwoStageFromPixels = false;
   if (
     !cliSet.model
-    && /^minimax-h3-fastvideo-int8_(?:t2v|i2v|flf2v|ia2v|flfa2v|a2v)_turbo$/.test(options.model)
+    && (
+      /^minimax-h3-fastvideo-int8_(?:t2v|i2v|flf2v|ia2v|flfa2v|a2v)_turbo$/.test(options.model)
+      || options.model === MINIMAX_H3_R2V_BALANCED_MODEL_ID
+    )
   ) {
+    const explicitOrPromptHighResPixels =
+      ((cliSet.width && cliSet.height) || (widthFromPrompt && heightFromPrompt))
+      && options.width * options.height > 1344 * 768;
     const requestedHighRes =
       cliSet.targetResolution2K
       || ((cliSet.targetResolution || targetResolutionFromPrompt) && Number(options.targetResolution) >= 1080)
+      || options.quality === 'hq'
       || options.quality === 'pro'
-      || (cliSet.width && cliSet.height && options.width * options.height > 1344 * 768);
+      || explicitOrPromptHighResPixels;
     if (requestedHighRes) {
-      options.model = `${options.model}_2stage`;
+      options.model = options.model === MINIMAX_H3_R2V_BALANCED_MODEL_ID
+        ? MINIMAX_H3_R2V_BALANCED_TWO_STAGE_MODEL_ID
+        : `${options.model}_2stage`;
       if (
-        options.quality === 'pro'
+        (options.quality === 'hq' || options.quality === 'pro')
         && !cliSet.targetResolution
         && !cliSet.targetResolution2K
         && !targetResolutionFromPrompt
-        && !cliSet.width
-        && !cliSet.height
+        && !explicitOrPromptHighResPixels
       ) {
         options.targetResolution = 1080;
         cliSet.targetResolution = true;
+      } else if (
+        explicitOrPromptHighResPixels
+        && !cliSet.targetResolution
+        && !cliSet.targetResolution2K
+        && !targetResolutionFromPrompt
+      ) {
+        // Infer the Two-Stage delivered class from the requested pixel dimensions
+        // (e.g. 1920x1080 -> 1080p half-canvas 960x544 at 10 Spark/s, instead of
+        // overshooting to 2K 2688x1472 at 16 Spark/s).
+        options.targetResolution = Math.min(options.width, options.height) <= 1080 ? 1080 : 1440;
+        cliSet.targetResolution = true;
+        implicitTwoStageFromPixels = true;
       }
       if (
         (cliSet.targetResolution || targetResolutionFromPrompt)
@@ -8182,6 +8226,19 @@ if (options.music) {
       ) {
         options.targetResolution = 1440;
       }
+    }
+  }
+  // Drop legacy --steps / --guidance BEFORE live catalog validation when
+  // MiniMax H3 was selected implicitly (no -m flag), so fixed-range catalog
+  // entries (4-4) never fail callers that still pass --steps 8 / --guidance 7.
+  if (!cliSet.model && isMiniMaxH3Model(options.model) && (cliSet.steps || cliSet.guidance)) {
+    const ignored = [cliSet.steps ? '--steps' : null, cliSet.guidance ? '--guidance' : null].filter(Boolean);
+    options.steps = null;
+    options.guidance = null;
+    cliSet.steps = false;
+    cliSet.guidance = false;
+    if (!options.quiet) {
+      console.error(`Note: MiniMax H3 uses fixed sampling settings; ignoring ${ignored.join(' and ')}. Pass -m ltx25 to control them manually.`);
     }
   }
   // LTX-2.3 10Eros has been retired on Sogni; reject cleanly and point users
@@ -8248,11 +8305,13 @@ if (options.music) {
   const defaultVideoHeight = Number.isFinite(videoModelDefaults?.defaultHeight)
     ? videoModelDefaults.defaultHeight
     : videoModelDimensionFallback?.defaultHeight;
+  const targetResOverridesConfigCanvas =
+    cliSet.targetResolution || cliSet.targetResolution2K || targetResolutionFromPrompt;
   const isSeedanceVideo = isSeedanceModel(options.model);
-  if (!cliSet.width && !widthFromConfig && !widthFromPrompt && Number.isFinite(defaultVideoWidth)) {
+  if (!cliSet.width && (!widthFromConfig || targetResOverridesConfigCanvas) && !widthFromPrompt && Number.isFinite(defaultVideoWidth)) {
     options.width = defaultVideoWidth;
   }
-  if (!cliSet.height && !heightFromConfig && !heightFromPrompt && Number.isFinite(defaultVideoHeight)) {
+  if (!cliSet.height && (!heightFromConfig || targetResOverridesConfigCanvas) && !heightFromPrompt && Number.isFinite(defaultVideoHeight)) {
     options.height = defaultVideoHeight;
   }
   if (!cliSet.fps && !fpsFromConfig && Number.isFinite(videoModelDefaults?.fps)) {
@@ -8293,7 +8352,15 @@ if (options.music) {
     options.targetResolution = 480;
     cliSet.targetResolution = true;
   }
-  const hasExplicitVideoCanvas = cliSet.width || cliSet.height || widthFromConfig || heightFromConfig || widthFromPrompt || heightFromPrompt;
+  const hasExplicitVideoCanvas =
+    !implicitTwoStageFromPixels
+    && (
+      cliSet.width
+      || cliSet.height
+      || (!targetResOverridesConfigCanvas && (widthFromConfig || heightFromConfig))
+      || widthFromPrompt
+      || heightFromPrompt
+    );
   if (isTwoStageVideo) {
     const requestedClass = (cliSet.targetResolution || targetResolutionFromPrompt) ? options.targetResolution : undefined;
     try {
@@ -15584,20 +15651,31 @@ function sourceReelTransitionOverride(overrides, index, from, to) {
   return typeof overrides.default === 'string' ? overrides.default : null;
 }
 
-function formatSourceReelH3Prompt(body, mode) {
+function snapH3SecondsToGrid(seconds) {
+  const { min: minFrames, max: maxFrames, step: frameStep, fps: h3Fps } = MINIMAX_H3_FRAME_GRID;
+  const targetFrames = Math.round((Number(seconds) || 5.17) * h3Fps);
+  const gridSteps = Math.max(0, Math.round((targetFrames - minFrames) / frameStep));
+  const frames = Math.min(maxFrames, Math.max(minFrames, minFrames + gridSteps * frameStep));
+  return frames / h3Fps;
+}
+
+function formatSourceReelH3Prompt(body, mode, durationSeconds = null) {
   const trimmed = String(body || '').trim();
   if (!trimmed || /\bintegrated_multimodal_description:/i.test(trimmed)) {
     return trimmed;
   }
+  const endSec = (Number.isFinite(durationSeconds) && durationSeconds > 0
+    ? durationSeconds
+    : snapH3SecondsToGrid(5)
+  ).toFixed(2);
   const alignment = mode === 'flf2v'
-    ? 'The first frame is the first provided image, and the last frame is the second provided image.'
-    : 'The first frame is the provided image.';
+    ? `How the reference pictures align with the target video — Picture 1 (from Shot 1) aligns with the 0.00-second mark of the target video; Picture 2 (from Shot 1) aligns with the ${endSec}-second mark of the target video.`
+    : MINIMAX_H3_I2V_ALIGNMENT_LINE;
   return [
     alignment,
-    '',
     `integrated_multimodal_description: [Shot 1] ${trimmed}`,
     'overall_soundscape: Subtle natural room tone and soft environmental ambience matched to the scene.',
-    'non_diegetic_music: None.',
+    'non_diegetic_music: N/A',
   ].join('\n');
 }
 
@@ -15644,8 +15722,6 @@ function buildSourceReelPlan() {
 
   const rawImagePrompt = options.sourceReelImagePrompt || options.prompt || SOURCE_REEL_DEFAULT_IMAGE_PROMPT;
   const rawTransitionBasePrompt = options.sourceReelTransitionPrompt || SOURCE_REEL_DEFAULT_TRANSITION_PROMPT;
-  const imagePrompt = isH3Reel ? formatSourceReelH3Prompt(rawImagePrompt, 'i2v') : rawImagePrompt;
-  const transitionBasePrompt = isH3Reel ? formatSourceReelH3Prompt(rawTransitionBasePrompt, 'flf2v') : rawTransitionBasePrompt;
   const promptOverrides = loadSourceReelTransitionPromptOverrides(options.sourceReelTransitionPrompts);
   // Wan 2.2's short side can never exceed 1024 inside its 1,048,576-pixel budget.
   if (isWanVideoModelId(model) && Number(options.sourceReelTargetResolution) > 1024) {
@@ -15667,6 +15743,11 @@ function buildSourceReelPlan() {
   const transitionSeconds = isH3Reel && !cliSet.sourceReelTransitionSeconds
     ? Math.max(5, Number(options.sourceReelTransitionSeconds) || 5)
     : options.sourceReelTransitionSeconds;
+  const imagePrompt = isH3Reel ? formatSourceReelH3Prompt(rawImagePrompt, 'i2v', snapH3SecondsToGrid(imageSeconds)) : rawImagePrompt;
+  const transitionEndSeconds = isH3Reel ? snapH3SecondsToGrid(transitionSeconds) : null;
+  const transitionBasePrompt = isH3Reel
+    ? formatSourceReelH3Prompt(rawTransitionBasePrompt, 'flf2v', transitionEndSeconds)
+    : rawTransitionBasePrompt;
   const concurrency = options.sourceReelConcurrency || 2;
 
   const clips = images.map((image) => ({
@@ -15686,10 +15767,10 @@ function buildSourceReelPlan() {
     const to = clips[(i + 1) % clips.length];
     const key = `${from.id}-to-${to.id}`;
     const override = sourceReelTransitionOverride(promptOverrides, i, from, to);
-    const body = override || transitionBasePrompt;
-    const prompt =
-      `Start exactly on the first reference frame and end exactly on the second reference frame. ` +
-      `${body}`;
+    const rawBody = override || rawTransitionBasePrompt;
+    const prompt = isH3Reel
+      ? formatSourceReelH3Prompt(rawBody, 'flf2v', transitionEndSeconds)
+      : `Start exactly on the first reference frame and end exactly on the second reference frame. ${rawBody}`;
     transitions.push({
       key,
       from: from.id,
@@ -16863,9 +16944,14 @@ async function runMultiAngleFlow(client, log) {
       requestedSegmentDuration !== null && requestedSegmentDuration < 5
         ? LTX25_DISTILLED_WORKFLOW_MODELS.i2v
         : CLI_DEFAULT_VIDEO_MODELS.flf2v;
+    const configured360Model = openclawConfig?.videoModels?.i2v;
+    const normalizedConfigured360 =
+      configured360Model && /_i2v_/.test(configured360Model) && isMiniMaxH3Model(configured360Model)
+        ? configured360Model.replace('_i2v_', '_flf2v_')
+        : configured360Model;
     videoModelId = resolveVideoModelAlias(
       resolveSkillVideoModelAlias(
-        options.videoModel || openclawConfig?.videoModels?.i2v || default360Model,
+        options.videoModel || normalizedConfigured360 || default360Model,
         'i2v',
         true,
         true
@@ -16892,7 +16978,9 @@ async function runMultiAngleFlow(client, log) {
       segmentDuration = Math.max(1, Math.round(options.duration / segmentCount));
     }
     const rawVideoPrompt = options.angleDescription || options.prompt || 'smooth camera rotation';
-    const videoPrompt = isH3Orbit ? formatSourceReelH3Prompt(rawVideoPrompt, 'flf2v') : rawVideoPrompt;
+    const videoPrompt = isH3Orbit
+      ? formatSourceReelH3Prompt(rawVideoPrompt, 'flf2v', segmentFrames / MINIMAX_H3_FRAME_GRID.fps)
+      : rawVideoPrompt;
     const clipPaths = [];
 
     for (let i = 0; i < videoFrames.length; i++) {

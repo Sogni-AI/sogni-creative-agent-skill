@@ -3524,7 +3524,7 @@ const PROMPT_CONTRACTS = [
         "contractId": "generate_audio_v1",
         "version": "1.0.0",
         "toolName": "generate_audio",
-        "baseDescription": "Score videos with synced Foley/ambience, translate/dub a video performance, or separate audio stems using Seed Audio 1.5 (Premium Spark). Use only when the user asks for video scoring/dubbing, stem separation, or Seed Audio 1.5.",
+        "baseDescription": "Score videos with synced Foley/ambience, translate/dub a video performance, or separate audio stems using Seed Audio 1.5 (Premium Spark). Audio-only (video frames stay unchanged); newly animated mouth shapes require Seedance 2.6 Edit with @Video1 + @Audio1. Use only when the user asks for video scoring/dubbing, stem separation, or Seed Audio 1.5.",
         "parameterDocs": {
             "operation": "\"generate\" (default), \"separate\", or \"translate\".",
             "dubbing": "Required for translate: targetLanguage and optional glossaries."

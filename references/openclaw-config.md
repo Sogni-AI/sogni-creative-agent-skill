@@ -18,19 +18,19 @@ CLI defaults are 512×512 images, count 1, spark tokens, prompt-hash seeds):
       "sogni-creative-agent-skill": {
         "enabled": true,
         "config": {
-          "defaultImageModel": "z_image_turbo_bf16",
+          "defaultImageModel": "krea2_turbo_fp8_scaled",
           "defaultEditModel": "krea2_identity_edit_v2",
           "defaultPhotoboothModel": "coreml-sogniXLturbo_alpha1_ad",
           "defaultMusicModel": "minimax_music3",
           "videoModels": {
-            "t2v": "ltx25-22b-int8_t2v_distilled",
-            "i2v": "wan_v2.2-14b-fp8_i2v_lightx2v",
-            "s2v": "wan_v2.2-14b-fp8_s2v_lightx2v",
-            "ia2v": "ltx25-22b-int8_ia2v_distilled",
-            "a2v": "ltx25-22b-int8_a2v_distilled",
+            "t2v": "minimax-h3-fastvideo-int8_t2v_turbo",
+            "i2v": "minimax-h3-fastvideo-int8_i2v_turbo",
+            "s2v": "minimax-h3-fastvideo-int8_ia2v_turbo",
+            "ia2v": "minimax-h3-fastvideo-int8_ia2v_turbo",
+            "a2v": "minimax-h3-fastvideo-int8_a2v_turbo",
             "animate-move": "wan_v2.2-14b-fp8_animate-move_lightx2v",
             "animate-replace": "wan_v2.2-14b-fp8_animate-replace_lightx2v",
-            "v2v": "ltx25-22b-int8_v2v_distilled"
+            "v2v": "minimax-h3-ref2va-fp8_v2v_controlnet"
           },
           "defaultVideoWorkflow": "t2v",
           "defaultNetwork": "fast",
@@ -80,12 +80,12 @@ Notes:
 - `defaultEditModel` pins one model for every `-c` edit that names no `-m`
   (for example, `krea2_identity_edit_v2` for identity/person restaging or
   `krea2_general_edit_v2` for general instruction edits). Leave it unset to
-  keep the CLI's choice: `krea2_identity_edit_v1_2` for one or two
+  keep the CLI's choice: `krea2_identity_edit_v2` for one or two
   context images, `flux3_image_klein_sd_int8_convrot` for three to ten.
 - `videoModels.i2v` also governs two-image `--ref` + `--ref-end` renders:
-  when set, it overrides the built-in LTX-2.5 first/last-frame default
-  (`ltx25-22b-int8_i2v_distilled`) that otherwise applies to first/last-frame
-  pairs. Unset, single-image i2v defaults to `wan_v2.2-14b-fp8_i2v_lightx2v`.
+  when set, it overrides the built-in MiniMax H3 FastH3 Turbo first/last-frame
+  default (`minimax-h3-fastvideo-int8_flf2v_turbo`). Unset, single-image i2v
+  defaults to `minimax-h3-fastvideo-int8_i2v_turbo`.
 - `defaultCount` is clamped to the CLI's safety cap (16 unless raised with
   `SOGNI_MAX_COUNT`).
 - `mediaInboundDir` defaults to `~/.openclaw/media/inbound`; when unset and

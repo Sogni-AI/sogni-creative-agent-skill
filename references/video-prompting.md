@@ -46,10 +46,9 @@ never substitute a generic prompt or another model's syntax.
 
 ## LTX-2.x Prompt Rule
 
-Whenever the chosen video model is LTX-2.5 (`ltx25-*`, including the default
-text-to-video and first/last-frame models) or an LTX-2.3 rollback model
-(`ltx23-*`, 10Eros), do not pass the user's short request through unchanged.
-Rewrite it into an LTX-safe prompt before calling `sogni-agent`. The shape and
+Whenever the chosen video model is an opt-in legacy LTX-2.5 (`ltx25-*`) or
+LTX-2.3 rollback (`ltx23-*`) model, do not pass the user's short request through
+unchanged. Rewrite it into an LTX-safe prompt before calling `sogni-agent`. The shape and
 length differ by version and mode: print the rules for the one you will run
 (`sogni-agent prompt-guide ltx25 --mode i2v`); both versions' text-to-video rules
 are generated in full at the end of this section.

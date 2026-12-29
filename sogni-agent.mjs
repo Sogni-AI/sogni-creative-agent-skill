@@ -4537,14 +4537,6 @@ function ltx25WorkflowFromModelSelection(modelId) {
   return alias ? alias[1] : null;
 }
 
-function upgradeBuiltInLtx23Default(modelId, workflow) {
-  const normalized = String(modelId || '').trim().toLowerCase();
-  const match = normalized.match(/^ltx23-22b-fp8_(t2v|i2v|a2v|ia2v|v2v)_(distilled|dev)$/);
-  if (!match) return modelId;
-  const mode = ['t2v', 'i2v', 'a2v', 'ia2v', 'v2v'].includes(workflow) ? workflow : match[1];
-  return `ltx25-22b-int8_${mode}_${match[2]}`;
-}
-
 function isLtxI2vTransitionModelId(modelId) {
   return (
     !!modelId &&
@@ -6535,8 +6527,8 @@ Usage: sogni-agent [options] "prompt"
 
 Image Options:
   -o, --output <path>   Save to file (otherwise prints URL)
-  -Q, --quality <tier>  Quality preset: fast|hq|pro (auto-selects model/steps/size)
-  -m, --model <id>      Model (default: z_image_turbo_bf16, overrides --quality)
+  -Q, --quality <tier>  Quality preset: fast|hq|pro (auto-selects size/steps; images default to Krea 2 Turbo)
+  -m, --model <id>      Model (default: krea2_turbo_fp8_scaled, overrides --quality)
   -w, --width <px>      Width (default: 512)
   -h, --height <px>     Height (default: 512)
   -n, --count <num>     Number of outputs (default: 1)
@@ -6545,8 +6537,8 @@ Image Options:
   --seed-strategy <s>   Seed strategy: random|prompt-hash
   --multi-angle         Multiple angles LoRA mode (Qwen Image Edit)
   --angles-360          Generate 8 azimuths (front -> front-left)
-  --angles-360-video [path]  Assemble a looping 360 mp4 using i2v between angles (requires ffmpeg)
-  --video-model <id>    Override i2v model for 360 video (e.g. wan_v2.2-14b-fp8_i2v for higher quality)
+  --angles-360-video [path]  Assemble a looping 360 mp4 using flf2v between angles (requires ffmpeg)
+  --video-model <id>    Override transition model for 360 video (default: minimax-h3-fasth3-flf2v-turbo)
   --azimuth <key>       front|front-right|right|back-right|back|back-left|left|front-left
   --elevation <key>     low-angle|eye-level|elevated|high-angle
   --distance <key>      close-up|medium|wide
@@ -7335,7 +7327,16 @@ if (options.quality) {
     });
   }
   const tier = CLI_QUALITY_TIERS[options.quality];
-  if (!options.video && !options.music) {
+  // Apply image quality presets (T2I model + steps + canvas) ONLY to plain
+  // text-to-image renders so -Q never overwrites image-edit (-c), photobooth,
+  // or source-reel model/step defaults.
+  const isPlainTextToImage =
+    !options.video
+    && !options.music
+    && !options.photobooth
+    && !options.sourceReelDir
+    && options.contextImages.length === 0;
+  if (isPlainTextToImage) {
     // Only apply model if user didn't explicitly set one.
     if (!cliSet.model) {
       options.model = tier.model;
@@ -7802,14 +7803,16 @@ if (options.video) {
     } else if (
       options.videoWorkflow === 'r2v'
       && (
-        isHappyHorseModelSelectionLocal(options.model)
+        !options.model
+        || isHappyHorseModelSelectionLocal(options.model)
         || isMiniMaxH3ModelSelectionLocal(options.model)
         || isWan3ModelSelectionLocal(options.model)
         || isHappywanModelSelectionLocal(options.model)
       )
     ) {
-      // These unified/reference models accept loose reference-to-video input
-      // even when the pinned shared SkillVideoWorkflow enum predates r2v.
+      // Unified/reference models (and implicit --workflow r2v -> Balanced R2V)
+      // accept loose reference-to-video input even when the pinned shared
+      // SkillVideoWorkflow enum predates r2v.
       options.videoWorkflow = 'r2v';
     } else {
       fatalCliError(`Unknown workflow "${options.videoWorkflow}". Use t2v|i2v|s2v|ia2v|a2v|v2v|animate-move|animate-replace (r2v on HappyHorse, MiniMax H3, Wan 3, or HappyWan).`, {
@@ -7991,7 +7994,19 @@ if (options.video) {
     });
   }
   if (!options.videoWorkflow) {
-    options.videoWorkflow = workflowFromModel || inferVideoWorkflowFromAssets(options) || configuredDefaultVideoWorkflow || 't2v';
+    // Never silently infer legacy Wan 2.2 animate-move from a bare --ref-video
+    // (with or without --ref); route bare video references to MiniMax H3
+    // ControlNet (v2v) unless the user explicitly passed --workflow animate-move.
+    const inferredAssetWorkflow =
+      !workflowFromModel
+      && options.refVideo
+      && !options.videoControlNetName
+      && !options.refMask
+      && !options.refMaskVideo
+      && !options.controlVideo
+        ? 'v2v'
+        : inferVideoWorkflowFromAssets(options);
+    options.videoWorkflow = workflowFromModel || inferredAssetWorkflow || configuredDefaultVideoWorkflow || 't2v';
   }
   if (options.model) {
     options.model = resolveVideoModelAlias(
@@ -8104,6 +8119,8 @@ if (options.music) {
         : CLI_DEFAULT_VIDEO_MODELS.ia2v;
     } else if (options.videoWorkflow === 'a2v') {
       options.model = CLI_DEFAULT_VIDEO_MODELS.a2v;
+    } else if (options.videoWorkflow === 'r2v') {
+      options.model = MINIMAX_H3_R2V_BALANCED_MODEL_ID;
     } else if (options.videoWorkflow === 'v2v') {
       const ltxOnlyControl =
         options.videoControlNetName === 'outpaint'
@@ -8112,6 +8129,11 @@ if (options.music) {
       options.model = ltxOnlyControl
         ? LTX25_DISTILLED_WORKFLOW_MODELS.v2v
         : CLI_DEFAULT_VIDEO_MODELS.v2v;
+      if (!ltxOnlyControl && !options.videoControlNetName) {
+        options.videoControlNetName = (options.refMask || options.refMaskVideo)
+          ? 'inpaint'
+          : (options.refImage ? 'pose' : 'depth');
+      }
     } else {
       options.model = selectDefaultVideoModel(options.videoWorkflow, options, openclawConfig)
         || CLI_DEFAULT_VIDEO_MODELS.i2v;
@@ -8129,6 +8151,48 @@ if (options.music) {
     options.model = LTX23_WORKFLOW_MODELS[options.videoWorkflow];
   }
   options.model = resolveVideoModelAlias(options.model, options.videoWorkflow);
+  // Implicit FastH3 high-resolution requests (1080p, 2K, or -Q pro) route to
+  // the matching FastH3 Two-Stage model instead of silently shrinking to 768p.
+  if (
+    !cliSet.model
+    && /^minimax-h3-fastvideo-int8_(?:t2v|i2v|flf2v|ia2v|flfa2v|a2v)_turbo$/.test(options.model)
+  ) {
+    const requestedHighRes =
+      cliSet.targetResolution2K
+      || ((cliSet.targetResolution || targetResolutionFromPrompt) && Number(options.targetResolution) >= 1080)
+      || options.quality === 'pro'
+      || (cliSet.width && cliSet.height && options.width * options.height > 1344 * 768);
+    if (requestedHighRes) {
+      options.model = `${options.model}_2stage`;
+      if (
+        options.quality === 'pro'
+        && !cliSet.targetResolution
+        && !cliSet.targetResolution2K
+        && !targetResolutionFromPrompt
+        && !cliSet.width
+        && !cliSet.height
+      ) {
+        options.targetResolution = 1080;
+        cliSet.targetResolution = true;
+      }
+      if (
+        (cliSet.targetResolution || targetResolutionFromPrompt)
+        && !cliSet.targetResolution2K
+        && Number(options.targetResolution) > 1440
+      ) {
+        options.targetResolution = 1440;
+      }
+    }
+  }
+  // LTX-2.3 10Eros has been retired on Sogni; reject cleanly and point users
+  // to MiniMax H3 Singularity V3 instead of submitting a dead endpoint.
+  if (options.model === LTX23_10EROS_MODEL_ID) {
+    fatalCliError('LTX-2.3 10Eros (ltx23-22b-10eros-v1.4-fp8mixed_i2v) has been retired on Sogni.', {
+      code: 'RETIRED_MODEL',
+      details: { model: options.model, replacement: MINIMAX_H3_R2V_PRISM_SELECTOR },
+      hint: `Use MiniMax H3 Singularity V3 instead: --video -m ${MINIMAX_H3_R2V_PRISM_SELECTOR} --ref <image> --no-filter`
+    });
+  }
   // A configured default (OpenClaw videoModels) reaches here without the -m
   // check above, so Prism's --no-filter requirement is checked again.
   if (isMiniMaxH3PrismSelectionLocal(options.model) && !options.noFilter) {
@@ -9206,10 +9270,20 @@ if (options.video) {
     });
   }
   if (isMiniMaxH3Video && (cliSet.steps || cliSet.guidance)) {
-    fatalCliError('MiniMax H3 uses fixed sampling settings; omit --steps and --guidance.', {
-      code: 'INVALID_ARGUMENT',
-      details: { model: options.model, steps: options.steps, guidance: options.guidance }
-    });
+    if (cliSet.model) {
+      fatalCliError('MiniMax H3 uses fixed sampling settings; omit --steps and --guidance.', {
+        code: 'INVALID_ARGUMENT',
+        details: { model: options.model, steps: options.steps, guidance: options.guidance }
+      });
+    }
+    const ignored = [cliSet.steps ? '--steps' : null, cliSet.guidance ? '--guidance' : null].filter(Boolean);
+    options.steps = null;
+    options.guidance = null;
+    cliSet.steps = false;
+    cliSet.guidance = false;
+    if (!options.quiet) {
+      console.error(`Note: MiniMax H3 uses fixed sampling settings; ignoring ${ignored.join(' and ')}. Pass -m ltx25 to control them manually.`);
+    }
   }
   if (isWan3Video && (cliSet.steps || cliSet.guidance)) {
     fatalCliError('Wan 3 uses vendor-managed sampling settings; omit --steps and --guidance.', {
@@ -9890,10 +9964,18 @@ if (options.video && !options.frames) {
 } else if (options.video && isMiniMaxH3Model(options.model)) {
   const { min: minFrames, max: maxFrames, step: frameStep, fps: h3Fps } = MINIMAX_H3_FRAME_GRID;
   if (options.frames < minFrames || options.frames > maxFrames || (options.frames - minFrames) % frameStep !== 0) {
-    fatalCliError(`MiniMax H3 frames must be ${minFrames} + n×${frameStep}, from ${minFrames} through ${maxFrames}.`, {
-      code: 'INVALID_ARGUMENT',
-      details: { frames: options.frames, minimum: minFrames, maximum: maxFrames, step: frameStep }
-    });
+    if (cliSet.model) {
+      fatalCliError(`MiniMax H3 frames must be ${minFrames} + n×${frameStep}, from ${minFrames} through ${maxFrames}.`, {
+        code: 'INVALID_ARGUMENT',
+        details: { frames: options.frames, minimum: minFrames, maximum: maxFrames, step: frameStep }
+      });
+    }
+    const requestedFrames = options.frames;
+    const steps = Math.round((requestedFrames - minFrames) / frameStep);
+    options.frames = Math.min(maxFrames, Math.max(minFrames, minFrames + steps * frameStep));
+    if (!options.quiet) {
+      console.error(`Note: Adjusted --frames from ${requestedFrames} to ${options.frames} for MiniMax H3 (${minFrames} + n×${frameStep} at ${h3Fps}fps).`);
+    }
   }
   options.fps = h3Fps;
 }
@@ -13383,7 +13465,18 @@ function applyPersonaAndVoiceReferences() {
     }
   }
 
-  if (options.video && persona.voiceClipPath && existsSync(persona.voiceClipPath) && !options.referenceAudioIdentity) {
+  // Only attach a persona's saved voice clip when the caller explicitly asked
+  // for LTX 2.3 (or --voice-persona, handled above); otherwise visual --persona
+  // video renders stay on the modern FastH3 default instead of silently
+  // switching to legacy LTX 2.3.
+  if (
+    options.video
+    && cliSet.model
+    && isLtx23ModelId(options.model)
+    && persona.voiceClipPath
+    && existsSync(persona.voiceClipPath)
+    && !options.referenceAudioIdentity
+  ) {
     options.referenceAudioIdentity = persona.voiceClipPath;
     options.voicePersonaName = options.voicePersonaName || persona.name;
     options._voicePersonaResolvedName = persona.name;
@@ -15491,6 +15584,23 @@ function sourceReelTransitionOverride(overrides, index, from, to) {
   return typeof overrides.default === 'string' ? overrides.default : null;
 }
 
+function formatSourceReelH3Prompt(body, mode) {
+  const trimmed = String(body || '').trim();
+  if (!trimmed || /\bintegrated_multimodal_description:/i.test(trimmed)) {
+    return trimmed;
+  }
+  const alignment = mode === 'flf2v'
+    ? 'The first frame is the first provided image, and the last frame is the second provided image.'
+    : 'The first frame is the provided image.';
+  return [
+    alignment,
+    '',
+    `integrated_multimodal_description: [Shot 1] ${trimmed}`,
+    'overall_soundscape: Subtle natural room tone and soft environmental ambience matched to the scene.',
+    'non_diegetic_music: None.',
+  ].join('\n');
+}
+
 function buildSourceReelPlan() {
   const sourceDir = resolve(sanitizePath(options.sourceReelDir, '--source-reel'));
   const images = loadSourceReelImages(sourceDir);
@@ -15501,6 +15611,16 @@ function buildSourceReelPlan() {
     });
   }
 
+  const model = options.sourceReelModel || (cliSet.model ? options.model : null) || SOURCE_REEL_DEFAULT_MODEL;
+  const isH3Reel = isMiniMaxH3ModelSelectionLocal(model);
+
+  if (isH3Reel && (cliSet.steps || cliSet.guidance)) {
+    fatalCliError('MiniMax H3 SourceReel uses fixed sampling settings; omit --steps and --guidance.', {
+      code: 'INVALID_ARGUMENT',
+      details: { model, steps: options.steps, guidance: options.guidance }
+    });
+  }
+
   let dimensions = null;
   if (cliSet.width || cliSet.height) {
     if (!cliSet.width || !cliSet.height) {
@@ -15508,9 +15628,10 @@ function buildSourceReelPlan() {
         code: 'INVALID_ARGUMENT'
       });
     }
+    const step = isH3Reel ? 32 : 16;
     dimensions = {
-      width: roundToMultiple(options.width, 16),
-      height: roundToMultiple(options.height, 16)
+      width: roundToMultiple(options.width, step),
+      height: roundToMultiple(options.height, step)
     };
   }
 
@@ -15521,10 +15642,11 @@ function buildSourceReelPlan() {
     ? sanitizePath(options.sourceReelOutput, '--reel-output')
     : join(workdir, options.sourceReelLoop ? 'source-reel-loop.mp4' : 'source-reel.mp4'));
 
-  const imagePrompt = options.sourceReelImagePrompt || options.prompt || SOURCE_REEL_DEFAULT_IMAGE_PROMPT;
-  const transitionBasePrompt = options.sourceReelTransitionPrompt || SOURCE_REEL_DEFAULT_TRANSITION_PROMPT;
+  const rawImagePrompt = options.sourceReelImagePrompt || options.prompt || SOURCE_REEL_DEFAULT_IMAGE_PROMPT;
+  const rawTransitionBasePrompt = options.sourceReelTransitionPrompt || SOURCE_REEL_DEFAULT_TRANSITION_PROMPT;
+  const imagePrompt = isH3Reel ? formatSourceReelH3Prompt(rawImagePrompt, 'i2v') : rawImagePrompt;
+  const transitionBasePrompt = isH3Reel ? formatSourceReelH3Prompt(rawTransitionBasePrompt, 'flf2v') : rawTransitionBasePrompt;
   const promptOverrides = loadSourceReelTransitionPromptOverrides(options.sourceReelTransitionPrompts);
-  const model = options.sourceReelModel || (cliSet.model ? options.model : null) || SOURCE_REEL_DEFAULT_MODEL;
   // Wan 2.2's short side can never exceed 1024 inside its 1,048,576-pixel budget.
   if (isWanVideoModelId(model) && Number(options.sourceReelTargetResolution) > 1024) {
     fatalCliError(
@@ -15537,7 +15659,6 @@ function buildSourceReelPlan() {
       }
     );
   }
-  const isH3Reel = isMiniMaxH3ModelSelectionLocal(model);
   const fps = cliSet.fps ? options.fps : (isH3Reel ? 24 : 32);
   // --duration accepts whole seconds; 5s snaps cleanly to H3's 124-frame (5.17s) minimum.
   const imageSeconds = isH3Reel && !cliSet.sourceReelImageSeconds
@@ -15707,8 +15828,13 @@ function sourceReelChildArgs(baseArgs, outputPath, prompt, plan, duration) {
   if (options.tokenType) args.push('--token-type', options.tokenType);
   if (options.network) args.push('--network', options.network);
   if (options.priorityMode) args.push('--priority');
-  if (options.steps !== null && options.steps !== undefined) args.push('--steps', String(options.steps));
-  if (options.guidance !== null && options.guidance !== undefined) args.push('--guidance', String(options.guidance));
+  const isH3Child = isMiniMaxH3ModelSelectionLocal(plan.model);
+  if (!isH3Child && cliSet.steps && options.steps !== null && options.steps !== undefined) {
+    args.push('--steps', String(options.steps));
+  }
+  if (!isH3Child && cliSet.guidance && options.guidance !== null && options.guidance !== undefined) {
+    args.push('--guidance', String(options.guidance));
+  }
   if (options.noFilter) args.push('--no-filter');
   if (options.strictSize) args.push('--strict-size');
   if (cliSet.timeout) args.push('-t', String(Math.ceil(options.timeout / 1000)));
@@ -16729,20 +16855,44 @@ async function runMultiAngleFlow(client, log) {
       throw err;
     }
     const clipDir = createTrackedTempDir('sogni-angles-clips-');
-    videoModelId = resolveVideoModelAlias(options.videoModel || openclawConfig?.videoModels?.i2v || VIDEO_WORKFLOW_DEFAULT_MODELS.i2v, 'i2v');
+    const segmentCount = videoFrames.length;
+    const requestedSegmentDuration = cliSet.duration
+      ? Math.max(1, Math.round(options.duration / segmentCount))
+      : null;
+    const default360Model =
+      requestedSegmentDuration !== null && requestedSegmentDuration < 5
+        ? LTX25_DISTILLED_WORKFLOW_MODELS.i2v
+        : CLI_DEFAULT_VIDEO_MODELS.flf2v;
+    videoModelId = resolveVideoModelAlias(
+      resolveSkillVideoModelAlias(
+        options.videoModel || openclawConfig?.videoModels?.i2v || default360Model,
+        'i2v',
+        true,
+        true
+      ),
+      'i2v'
+    );
+    const isH3Orbit = isMiniMaxH3Model(videoModelId);
     const videoDefaults = getModelDefaults(videoModelId, openclawConfig);
     const videoDimensionRules = videoDimensionRulesFromDefaults(videoDefaults, videoModelId);
-    const videoSteps = options.steps ?? videoDefaults?.steps;
-    const videoGuidance = options.guidance ?? videoDefaults?.guidance;
-    const segmentCount = videoFrames.length;
+    const videoSteps = isH3Orbit ? null : (options.steps ?? videoDefaults?.steps);
+    const videoGuidance = isH3Orbit ? null : (options.guidance ?? videoDefaults?.guidance);
     let segmentDuration = options.duration;
     let segmentFrames = null;
-    if (options.frames) {
+    if (isH3Orbit) {
+      const { min: minFrames, max: maxFrames, step: frameStep, fps: h3Fps } = MINIMAX_H3_FRAME_GRID;
+      const targetFrames = options.frames
+        ? Math.round(options.frames / segmentCount)
+        : Math.round((requestedSegmentDuration ?? 5.17) * h3Fps);
+      const gridSteps = Math.max(0, Math.round((targetFrames - minFrames) / frameStep));
+      segmentFrames = Math.min(maxFrames, Math.max(minFrames, minFrames + gridSteps * frameStep));
+    } else if (options.frames) {
       segmentFrames = Math.max(17, Math.round(options.frames / segmentCount));
     } else {
       segmentDuration = Math.max(1, Math.round(options.duration / segmentCount));
     }
-    const videoPrompt = options.angleDescription || options.prompt || 'smooth camera rotation';
+    const rawVideoPrompt = options.angleDescription || options.prompt || 'smooth camera rotation';
+    const videoPrompt = isH3Orbit ? formatSourceReelH3Prompt(rawVideoPrompt, 'flf2v') : rawVideoPrompt;
     const clipPaths = [];
 
     for (let i = 0; i < videoFrames.length; i++) {
@@ -16833,12 +16983,11 @@ async function runMultiAngleFlow(client, log) {
       const clipConfig = {
         modelId: videoModelId,
         positivePrompt: videoPrompt,
-        negativePrompt: '',
-        stylePrompt: '',
+        ...(isH3Orbit ? {} : { negativePrompt: '', stylePrompt: '' }),
         numberOfMedia: 1,
         referenceImage: startBuffer,
         referenceImageEnd: endBuffer,
-        fps: options.fps,
+        fps: isH3Orbit ? MINIMAX_H3_FRAME_GRID.fps : options.fps,
         width: clipWidth,
         height: clipHeight,
         tokenType: options.tokenType || 'spark',

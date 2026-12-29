@@ -80,7 +80,8 @@ already-authorized budget without re-asking).
 | Text-to-image | `krea2_turbo_fp8_scaled` (default); `flux3_image_klein_sd_int8_convrot` (type & design) | Seedream 5.5 Standard (`seedream-5-5`), `gpt-image-2.6-flare`, `gpt-image-2.6-sunburst` |
 | Image editing | `krea2_identity_edit_v2` (default for 1–2 refs; people/likeness/headshots), `krea2_general_edit_v2` (general edits), `flux3_image_klein_sd_int8_convrot` (type/design/3–10 refs), `dark_beast_krea2_identity_edit_v2` / `dark_beast_krea2_general_edit_v2` (`--no-filter` NSFW) | Seedream 5.5 Standard (`seedream-5-5`, up to 10 refs), `gpt-image-2.6-flare`, `gpt-image-2.6-sunburst`, `gpt-image-2.5-sunburst` (up to 16 refs) |
 | Video (T2V / I2V / FLF) | `minimax-h3-fasth3-t2v-turbo`, `minimax-h3-fasth3-i2v-turbo`, `minimax-h3-fasth3-flf2v-turbo` (4-step default) or `minimax-h3-t2v-balanced`, `minimax-h3-i2v-balanced`, `minimax-h3-flf2v-balanced` (8-step) | `seedance2-6`, `seedance2-6-flash`, `seedance2-5`, `happywan`, `happywan-prime`, `wan3` |
-| Video (loose refs / editing) | `minimax-h3-r2v-balanced` (8-step default H3 R2V) or `minimax-h3-fasth3-r2v-turbo` (8-step FastH3 Reference) | `seedance2-6`, `seedance2-5`, `happywan`, `happywan-prime`, `wan3` |
+| Video (loose references) | `minimax-h3-r2v-balanced` (8-step Balanced R2V default) or `minimax-h3-fasth3-r2v-turbo` (8-step FastH3 Reference) | `seedance2-6`, `seedance2-5`, `happywan`, `happywan-prime`, `wan3` |
+| Video-to-video (control / editing) | `minimax-h3-control` (`minimax-h3-ref2va-fp8_v2v_controlnet` default for `depth`/`canny`/`pose`/`hed`/`mlsd`/`inpaint`) | `seedance2-6-v2v`, `seedance2-5-v2v`, `happywan` (`--reference-task-type edit\|extend`; note `wan3` has no source-video edit/extend) |
 | Audio-driven video | `minimax-h3-fasth3-ia2v-turbo`, `minimax-h3-fasth3-flfa2v-turbo`, `minimax-h3-fasth3-a2v-turbo` (default) | `seedance2-6`, `seedance2-5`, `happywan`, `wan3` |
 | Music & speech | `minimax_music3` (default music), `qwen3_tts_1.7b_custom_voice_bf16` (`--speech`) | — |
 | Upscaling | `rtx_vsr_pro` (`--upscale`), `relayvsr` (`--upscale-video --upscale-model relayvsr`) | — |
@@ -136,11 +137,11 @@ approved Premium Spark upgrades, pass an explicit `-m seedream-5-5`,
 | `moss_image_sft_dmd8_int8_convrot` | 8-step | Uncensored MOSS-Image with the built-in DMD adapter; CFG 1, Euler / sgm_uniform; compatible Personal LoRAs |
 | `moss-steppe-2x` (`moss_image_sft_int8_convrot_steppe_2x`) | Full-step + 2x | Opt-in MOSS-Image SFT with Steppe 2x latent upscale; delivered square sizes `1024x1024` or `2048x2048` only; Personal LoRAs supported, no rope scales |
 | `dark_beast_krea2_fp8` | Fast | Dark Beast Krea 2 community text-to-image fine-tune |
-| `krea2_identity_edit_v2` | Fast (8 steps) | Krea 2 Identity Edit V2 (refBoost 2, 1-2 references, 512-2048 px): person restaging, poses, lighting, outfits, character sheets, and 2-ref scene+person edits |
+| `krea2_identity_edit_v2` | Fast (8 steps) | Krea 2 Identity Edit V2 (default for 1-2 `-c` references; refBoost 2, 512-2048 px): person restaging, poses, lighting, outfits, character sheets, and 2-ref scene+person edits |
 | `krea2_general_edit_v2` | Fast (8 steps) | Krea 2 General Edit V2 (refBoost 4, 1-2 references, 512-2048 px): instruction-based edits — removals, recolors, relighting, background/season swaps, restyling, and product shots |
 | `dark_beast_krea2_identity_edit_v2` | Fast (8 steps) | Dark Beast Krea 2 Identity Edit V2 (refBoost 2, 1-2 references, 512-2048 px): uncensored identity restaging, horror, and character sheets |
 | `dark_beast_krea2_general_edit_v2` | Fast (8 steps) | Dark Beast Krea 2 General Edit V2 (refBoost 4, 1-2 references, 512-2048 px): uncensored instruction edits, clothing removal, and dark restyling |
-| `krea2_identity_edit_v1_2` | Fast | Krea 2 Identity Edit LoRA v1.2 (10 steps, refBoost 4, 1-2 references; current `-c` default for 1-2 references; strong directional relighting & framing lock) |
+| `krea2_identity_edit_v1_2` | Fast | Krea 2 Identity Edit LoRA v1.2 (10 steps, refBoost 4, 1-2 references; strong directional relighting & framing lock; V2 is now the `-c` default) |
 | `dark_beast_krea2_identity_edit_v1_2` | Fast | Dark Beast Krea 2 Identity Edit v1.2 community LoRA (10 steps, refBoost 4, 1-2 references; strong object-in-hand & removals) |
 | `chroma-v.46-flash_fp8` | Medium | Balanced |
 | `chroma-v48-detail-svd_fp8` | Variable | Chroma v.48 detail-calibrated model |

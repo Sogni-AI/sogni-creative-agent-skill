@@ -5809,84 +5809,77 @@ test('10Eros requires the sensitive-content filter off without a LoRA too', () =
   );
 });
 
-test('10Eros alias forwards DR34ML4Y and its default strength for adult I2V', () => {
+test('retired 10Eros aliases fail cleanly and point to MiniMax H3 Singularity V3', () => {
+  for (const selector of ['10eros', 'ltx23-eros', 'ltx23-22b-10eros-v1.4-fp8mixed_i2v']) {
+    const { exitCode, stderr } = runCli([
+      '--video',
+      '--ref', SCREENSHOT_FIXTURE,
+      '-m', selector,
+      '--no-filter',
+      'Test motion prompt'
+    ]);
+    assert.equal(exitCode, 1, selector);
+    assert.match(stderr, /has been retired on Sogni/i, selector);
+    assert.match(stderr, /minimax-h3-r2v-prism --ref <image> --no-filter/, selector);
+  }
+});
+
+test('-Q quality preset does not break -c image editing', () => {
+  const { exitCode, state } = runCli([
+    '-Q', 'pro',
+    '-c', SCREENSHOT_FIXTURE,
+    'Change the background to a warm studio backdrop'
+  ]);
+  assert.equal(exitCode, 0);
+  assert.equal(state?.lastEditProject?.modelId, 'krea2_identity_edit_v2');
+});
+
+test('bare --ref plus --ref-video routes to MiniMax H3 ControlNet instead of Wan 2.2 animate-move', () => {
   const { exitCode, state } = runCli([
     '--video',
     '--ref', SCREENSHOT_FIXTURE,
-    '-m', '10eros',
-    '--lora', 'dr34ml4y-v3',
-    '--no-filter',
-    'Test motion prompt, d0gg1e'
-  ], {
-    SOGNI_AGENT_TEST_MODEL_TIERS_JSON: JSON.stringify({
-      status: 'success',
-      data: {
-        model: {
-          id: 'ltx23-22b-10eros-v1.4-fp8mixed_i2v',
-          parameters: {
-            steps: { min: 9, max: 9, default: 9 },
-            guidance: { min: 1, max: 1, default: 1 }
-          }
-        }
-      }
-    })
-  });
-
+    '--ref-video', SCREENSHOT_FIXTURE,
+    'Follow the motion in neon studio lighting'
+  ]);
   assert.equal(exitCode, 0);
-  assert.equal(state.lastVideoProject.modelId, 'ltx23-22b-10eros-v1.4-fp8mixed_i2v');
-  assert.equal(state.lastVideoProject.disableNSFWFilter, true);
-  assert.deepEqual(state.lastVideoProject.loras, ['dr34ml4y-v3']);
-  assert.deepEqual(state.lastVideoProject.loraStrengths, [1]);
-  assert.equal(state.lastVideoProject.steps, 9);
-  assert.equal(state.lastVideoProject.guidance, 1);
+  assert.ok(state?.lastVideoProject, 'createVideoProject was called');
+  assert.equal(state.lastVideoProject.modelId, 'minimax-h3-ref2va-fp8_v2v_controlnet');
+  assert.equal(state.lastVideoProject.controlNet?.name, 'pose');
 });
 
-test('10Eros forwards DR34ML4Y without requiring an action token', () => {
-  const { exitCode, state } = runCli([
+test('implicit FastH3 ignores legacy --steps/--guidance and snaps --frames while explicit -m stays strict', () => {
+  const implicit = runCli([
     '--video',
-    '--ref', SCREENSHOT_FIXTURE,
-    '-m', '10eros',
-    '--lora', 'dr34ml4y-v3',
-    '--no-filter',
-    'A continuous mature-theme motion prompt'
+    '--steps', '20',
+    '--guidance', '1',
+    '--frames', '121',
+    'A calm alpine sunrise over mist'
   ]);
+  assert.equal(implicit.exitCode, 0);
+  assert.equal(implicit.state?.lastVideoProject?.modelId, 'minimax-h3-fastvideo-int8_t2v_turbo');
+  assert.equal(implicit.state?.lastVideoProject?.frames, 124);
+  assert.equal(implicit.state?.lastVideoProject?.steps, undefined);
+  assert.match(implicit.stderr, /ignoring --steps and --guidance/i);
+  assert.match(implicit.stderr, /Adjusted --frames from 121 to 124/i);
 
-  assert.equal(exitCode, 0);
-  assert.deepEqual(state.lastVideoProject.loras, ['dr34ml4y-v3']);
-  assert.deepEqual(state.lastVideoProject.loraStrengths, [1]);
+  expectCliError(
+    ['--video', '-m', 'minimax-h3-fasth3-t2v-turbo', '--steps', '20', 'A calm alpine sunrise'],
+    'MiniMax H3 uses fixed sampling settings; omit --steps and --guidance.'
+  );
+  expectCliError(
+    ['--video', '-m', 'minimax-h3-fasth3-t2v-turbo', '--frames', '121', 'A calm alpine sunrise'],
+    'MiniMax H3 frames must be 124 + n×17'
+  );
 });
 
-test('10Eros keyframes do not attach the incompatible transition LoRA', () => {
+test('implicit --video at 1080p routes to FastH3 Two-Stage instead of shrinking to 768p', () => {
   const { exitCode, state } = runCli([
     '--video',
-    '--ref', SCREENSHOT_FIXTURE,
-    '--ref-end', SCREENSHOT_FIXTURE,
-    '-m', '10eros',
-    '--no-filter',
-    'One uninterrupted test motion'
+    '--target-resolution', '1080',
+    'A slow aerial shot over terraced emerald rice fields at dawn'
   ]);
-
   assert.equal(exitCode, 0);
-  assert.equal(state.lastVideoProject.modelId, 'ltx23-22b-10eros-v1.4-fp8mixed_i2v');
-  assert.ok(state.lastVideoProject.referenceImage);
-  assert.ok(state.lastVideoProject.referenceImageEnd);
-  assert.equal(state.lastVideoProject.loras, undefined);
-  assert.doesNotMatch(state.lastVideoProject.positivePrompt, /\bzhuanchang\b/);
-});
-
-test('10Eros supports last-frame-only generation', () => {
-  const { exitCode, state } = runCli([
-    '--video',
-    '--ref-end', SCREENSHOT_FIXTURE,
-    '-m', '10eros',
-    '--no-filter',
-    'The continuous shot resolves precisely into the supplied final frame'
-  ]);
-
-  assert.equal(exitCode, 0);
-  assert.equal(state.lastVideoProject.modelId, 'ltx23-22b-10eros-v1.4-fp8mixed_i2v');
-  assert.equal(state.lastVideoProject.referenceImage, undefined);
-  assert.ok(state.lastVideoProject.referenceImageEnd);
+  assert.equal(state?.lastVideoProject?.modelId, 'minimax-h3-fastvideo-int8_t2v_turbo_2stage');
 });
 
 test('non-Turbo video rejects sampler/scheduler options', () => {
@@ -8365,19 +8358,15 @@ test('LTX 2.3 video dimensions follow wrapper 2048px cap and 64-multiple rules',
   assert.equal(payload.height, 1152);
 });
 
-test('10Eros and regular LTX 2.3 i2v share compatible portrait sizing without redundant resizing', async () => {
+test('LTX 2.3 i2v keeps compatible portrait sizing without redundant resizing', async () => {
   const { default: sharp } = await import('sharp');
-  const tmp = mkdtempSync(join(tmpdir(), 'sogni-agent-10eros-ref-'));
+  const tmp = mkdtempSync(join(tmpdir(), 'sogni-agent-ltx23-ref-'));
   const refPath = join(tmp, 'ref-832x1216.png');
   await sharp({
     create: { width: 832, height: 1216, channels: 3, background: { r: 0, g: 0, b: 0 } }
   }).png().toFile(refPath);
 
   const models = [
-    {
-      id: 'ltx23-22b-10eros-v1.4-fp8mixed_i2v',
-      args: ['-m', '10eros', '--lora', 'dr34ml4y-v3', '--no-filter']
-    },
     {
       id: 'ltx23-22b-fp8_i2v_distilled',
       args: ['-m', 'ltx23-22b-fp8_i2v_distilled']
@@ -8489,22 +8478,20 @@ test('LTX 2.3 i2v forwards first frame and audio identity together', () => {
   assert.ok(state.lastVideoProject.positivePrompt.includes('[SPEECH]'));
 });
 
-test('LTX 2.3 10Eros alias pins its required workflow settings', () => {
-  const { exitCode, state } = runCli([
+test('LTX 2.3 10Eros rejects execution with RETIRED_MODEL pointing to MiniMax H3 Singularity V3', () => {
+  const { exitCode, stdout } = runCli([
     '--video',
     '--workflow', 'i2v',
     '--ref', SCREENSHOT_FIXTURE,
     '-m', 'ltx23-eros',
     '--no-filter',
+    '--json',
     'slow camera push toward the subject'
   ]);
-  assert.equal(exitCode, 0);
-  assert.equal(state.lastVideoProject.modelId, 'ltx23-22b-10eros-v1.4-fp8mixed_i2v');
-  assert.equal(state.lastVideoProject.steps, 9);
-  assert.equal(state.lastVideoProject.guidance, 1);
-  assert.equal(state.lastVideoProject.sampler, 'euler_ancestral');
-  assert.equal(state.lastVideoProject.scheduler, 'manual_sigmas');
-  assert.equal(state.lastVideoProject.disableNSFWFilter, true);
+  assert.equal(exitCode, 1);
+  const payload = JSON.parse(stdout.trim());
+  assert.equal(payload.errorCode, 'RETIRED_MODEL');
+  assert.match(payload.hint || '', /minimax-h3-r2v-prism/);
 });
 
 test('LTX 2.3 10Eros requires explicit content-filter disablement', () => {
@@ -8517,21 +8504,6 @@ test('LTX 2.3 10Eros requires explicit content-filter disablement', () => {
       'slow camera push toward the subject'
     ],
     'LTX-2.3 10Eros is an opt-in mature-theme model and requires --no-filter.'
-  );
-});
-
-test('LTX 2.3 10Eros rejects incompatible fixed settings', () => {
-  expectCliError(
-    [
-      '--video',
-      '--workflow', 'i2v',
-      '--ref', SCREENSHOT_FIXTURE,
-      '-m', 'ltx23-eros',
-      '--no-filter',
-      '--steps', '8',
-      'slow camera push toward the subject'
-    ],
-    'LTX-2.3 10Eros requires --steps 9.'
   );
 });
 

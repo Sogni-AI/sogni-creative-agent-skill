@@ -496,7 +496,7 @@ $sogni-creative-agent:loop-maker ./images
 $sogni-creative-agent:loop-maker ./images start=cover.jpg music="subtle tropical cyberpunk electronica" output=launch-loop.mp4
 ```
 
-The skill visually removes repeated concepts from the active sequence, renders one direct LTX first-frame/last-frame clip per image pair, closes the loop, generates a soundtrack longer than the picture, and verifies anchors, interior motion, streams, and full-file decoding before delivery. Original source images are preserved. The default stack is Sogni plus the bundled FFmpeg wrappers; HyperFrames and Remotion are optional only for explicitly requested text, overlays, or compositor effects. True 360 novel-view synthesis is deliberately excluded from this workflow because a direct single-image LTX prompt does not reliably create camera orbit geometry.
+The skill visually removes repeated concepts from the active sequence, renders one MiniMax H3 FastH3 Turbo first-frame/last-frame clip per image pair, closes the loop, generates a soundtrack longer than the picture, and verifies anchors, interior motion, streams, and full-file decoding before delivery. Original source images are preserved. The default stack is Sogni plus the bundled FFmpeg wrappers; HyperFrames and Remotion are optional only for explicitly requested text, overlays, or compositor effects. True 360 novel-view synthesis is deliberately excluded from this workflow because a single-image video prompt does not reliably create camera orbit geometry.
 
 Image output supports `--output-format png`, `jpg`, or `webp`. For worker images,
 `--no-prompt-metadata` omits embedded prompt and generation settings. JSON output
@@ -605,15 +605,15 @@ sogni-agent --video -m minimax-h3-fasth3-flf2v-turbo --ref first.png --ref-end l
   --keyframe turn.png@3.5 --keyframe wave.png@6 --duration 8 \
   "<keyframe alignment line plus three-field H3 prompt that names each keyframe <Picture N> and describes it at its time>"
 
-# Image-to-video (i2v; defaults to wan_v2.2-14b-fp8_i2v_lightx2v)
+# Image-to-video (i2v; defaults to minimax-h3-fastvideo-int8_i2v_turbo)
 sogni-agent --video --ref cat.jpg "the cat leaps off the sofa and bolts toward the camera as it tracks back"
 
 # Animate two images together (first frame → last frame; defaults to
-# ltx25-22b-int8_i2v_distilled using the standard first/last-frame template)
+# minimax-h3-fastvideo-int8_flf2v_turbo)
 sogni-agent --video --ref first.png --ref-end last.png \
   "the opening frame flows smoothly into the final frame"
 
-# Image+audio-to-video (auto-routes to LTX-2.5 ia2v)
+# Image+audio-to-video (auto-routes to minimax-h3-fastvideo-int8_ia2v_turbo)
 sogni-agent --video --ref cover.jpg --ref-audio song.mp3 \
   "music video with synchronized motion"
 
@@ -875,9 +875,9 @@ Bare CLI commands default to current Supernet models (**Krea 2 Turbo** for image
 | HappyWan Prime faster unified video (2–45 s, 24 fps) | `happywan-prime` / `happywan-fast` |
 | HappyWan Uncensored looser-guardrail unified video (`--no-filter`, I2V/FLF/Edit for mature scenes, 2–45 s, 24 fps) | `happywan-uncensored` / `happywan-spicy` |
 | HappyWan Prime Uncensored faster looser-guardrail unified video (`--no-filter`, 2–45 s, 24 fps) | `happywan-prime-uncensored` / `happywan-prime-spicy` |
-| Face lip-sync with uploaded audio | `wan_v2.2-14b-fp8_s2v_lightx2v` |
+| Audio-driven video / lip-sync with uploaded audio | `minimax-h3-fasth3-ia2v-turbo` (default; legacy `wan_v2.2-14b-fp8_s2v_lightx2v` opt-in only) |
 
-`gpt-image-2` supports flexible OpenAI image sizes up to 3840 px on either edge, max 3:1 aspect ratio, and total pixels from 655,360 to 8,294,400; the API snaps dimensions to valid multiples of 16. For image editing with `gpt-image-2`, you can pass up to 16 context images. Krea 2 Edit V2 provides four 8-step, guidance 1 models (1-2 references at 512-2048 px): `krea2_identity_edit_v2` (refBoost 2: person restaging, poses, lighting, outfits, character sheets, 2-ref scene+person), `krea2_general_edit_v2` (refBoost 4: instruction edits — removals, recolors, relight, background/season swaps, restyle, product shots), `dark_beast_krea2_identity_edit_v2` (refBoost 2: uncensored identity restaging, horror, character sheets), and `dark_beast_krea2_general_edit_v2` (refBoost 4: uncensored instruction edits, clothing removal, dark restyling). Active v1.2 siblings (`krea2_identity_edit_v1_2`, current `-c` default for 1-2 references, and `dark_beast_krea2_identity_edit_v1_2`; 10 steps, refBoost 4) remain strong options alongside V2 — especially for directional relighting, tighter framing retention, and Dark Beast object-in-hand or removal edits. All Krea edit models use `-c/--context`, accept 1-2 references at 512-2048 px, and leave execution defaults to the current model tier.
+`gpt-image-2` supports flexible OpenAI image sizes up to 3840 px on either edge, max 3:1 aspect ratio, and total pixels from 655,360 to 8,294,400; the API snaps dimensions to valid multiples of 16. For image editing with `gpt-image-2`, you can pass up to 16 context images. Krea 2 Edit V2 provides four 8-step, guidance 1 models (1-2 references at 512-2048 px): `krea2_identity_edit_v2` (default for 1-2 `-c` references; refBoost 2: person restaging, poses, lighting, outfits, character sheets, 2-ref scene+person), `krea2_general_edit_v2` (refBoost 4: instruction edits — removals, recolors, relight, background/season swaps, restyle, product shots), `dark_beast_krea2_identity_edit_v2` (refBoost 2: uncensored identity restaging, horror, character sheets), and `dark_beast_krea2_general_edit_v2` (refBoost 4: uncensored instruction edits, clothing removal, dark restyling). Active v1.2 siblings (`krea2_identity_edit_v1_2` and `dark_beast_krea2_identity_edit_v1_2`; 10 steps, refBoost 4) remain available alongside V2 when explicitly selected — especially for directional relighting, tighter framing retention, and Dark Beast object-in-hand or removal edits. All Krea edit models use `-c/--context`, accept 1-2 references at 512-2048 px, and leave execution defaults to the current model tier.
 
 For Pixal3D mesh budgets, BiRefNet cutouts/mattes, Music 3 section tags, and all Qwen3-TTS modes, read [the model guide](references/models.md). Speech uses exact scripts without music duration or sampler controls; clone mode checks 3–30s recordings with `ffprobe`. Audio batches save every output with numbered filenames.
 
@@ -918,7 +918,7 @@ sogni-agent --video -m seedance2-5 --seedance-finalize <job-id> -o final.mp4
 - Use `--target-resolution <px>` for bare resolution requests like "720p" — it targets the short side and preserves the inherited aspect ratio.
 - Natural-language aspect requests like "portrait", "square", "16:9", or "9:16" are inferred when width/height aren't explicitly set. Combined requests like "720p 9:16" keep the requested short side while applying the requested shape.
 - For i2v (and any workflow using `--ref` / `--ref-end`), the client wrapper resizes the reference image with strict aspect-fit (`fit: inside`) and uses the *resized* dimensions as the final video size. Because that resize uses rounding, a "valid" requested size can still produce an invalid final size (example: `1024×1536` requested, but ref becomes `1024×1535`). `sogni-agent` detects this for local refs and auto-adjusts to a nearby safe size.
-- **LTX-2.5 first/last-frame default:** `--ref` + `--ref-end` with no `-m` uses `ltx25-22b-int8_i2v_distilled` and the dedicated FLF workflow template. It shares the I2V public model ID and does not attach the LTX-2.3 transition LoRA. Pin `ltx23-22b-fp8_i2v_distilled` explicitly only when the legacy transition-LoRA behavior is required.
+- **MiniMax H3 FastH3 first/last-frame default:** `--ref` + `--ref-end` with no `-m` uses `minimax-h3-fastvideo-int8_flf2v_turbo` with native stereo audio (5.17–15.08 s on the 24 fps grid). Legacy LTX-2.5 (`-m ltx25-i2v`) or LTX-2.3 transition LoRA (`-m ltx23-22b-fp8_i2v_distilled`) remain available only when explicitly selected.
 - **Private mature-theme creativity:** optional uncensored LTX-2.3 video models and the optional MiniMax H3 Singularity V3 reference-to-video model are available for adults who explicitly want them. They require opt-in; the agent loads their specialized guidance only for a relevant request.
 - Pass `--strict-size` to fail instead — the script will print a suggested size.
 

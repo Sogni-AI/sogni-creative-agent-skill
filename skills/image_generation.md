@@ -1,6 +1,6 @@
 ---
 name: image_generation
-description: Text-to-image synthesis with Z-Image, Krea 2, Dark Beast Krea 2, FLUX 3 Image Klein, FLUX.1 Schnell, Chroma, Qwen, GPT Image 2, Seedream 5.0 Pro Uncensored, and Seedream 5.5 Uncensored models.
+description: Text-to-image synthesis — prefer Seedream 5.5 / GPT Image 2.6 (Premium Spark) or Krea 2 Turbo / FLUX 3 Image Klein (Supernet); also supports Dark Beast Krea 2, Z-Image, FLUX.1 Schnell, Chroma, and Qwen when requested.
 always_loaded: false
 tool_names:
   - generate_image
@@ -8,7 +8,7 @@ tool_names:
 
 # Image generation
 
-Text-to-image synthesis with the current Sogni image stack (Z-Image, Krea 2, Dark Beast Krea 2, FLUX 3 Image Klein, FLUX.1 Schnell, Chroma, Qwen, GPT Image 2, Seedream 5.0 Pro Uncensored, and Seedream 5.5 Uncensored). Use when the user wants a new image generated from a prompt with no source asset.
+Text-to-image synthesis on Sogni. When the user hasn't named a model, prefer modern Premium vendor models (`seedream-5-5`, `gpt-image-2.6-flare`, `gpt-image-2.6-sunburst`) for the most reliable "just works" experience (especially when not on Sogni Unlimited — note they spend Premium Spark), or **Krea 2 Turbo** (`krea2_turbo_fp8_scaled`) / **FLUX 3 Image Klein** (`flux3_image_klein_sd_int8_convrot`) on Sogni Unlimited / Supernet; avoid defaulting new general work to older Qwen Image or SDXL models unless requested. Also supports Dark Beast Krea 2, Z-Image, FLUX.1 Schnell, Chroma, and Seedream 5.0 Pro / 5.5 Uncensored when explicitly requested. Use when the user wants a new image generated from a prompt with no source asset.
 
 ## Tools
 

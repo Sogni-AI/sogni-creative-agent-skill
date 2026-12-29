@@ -7146,6 +7146,63 @@ test('live model filter flags require a model discovery action', () => {
   assert.match(stderr, /require --list-models or --search-models/);
 });
 
+test('--list-models filters by popular and audio tags while keeping canonical TSV names', () => {
+  const catalog = testModelCatalog([
+    {
+      id: 'krea2_identity_edit_v2',
+      name: 'Krea 2 Identity Edit V2',
+      media: 'image',
+      workerCount: 200,
+      tags: ['new', 'popular', 'standard', 'uncensored']
+    },
+    {
+      id: 'minimax-h3-fastvideo-int8_i2v_turbo',
+      name: 'MiniMax H3 FastH3 Turbo I2V',
+      media: 'video',
+      workerCount: 300,
+      tags: ['audio', 'fast', 'new', 'popular', 'standard', 'uncensored']
+    },
+    {
+      id: 'qwen_image_edit_2511_fp8',
+      name: 'Qwen Image Edit 2511',
+      media: 'image',
+      workerCount: 20,
+      tags: ['standard']
+    }
+  ]);
+
+  const popularJson = runCli(['--json', '--list-models', '--model-tag', 'popular'], {
+    SOGNI_AGENT_TEST_MODEL_CATALOG_JSON: catalog
+  });
+  assert.equal(popularJson.exitCode, 0);
+  const popularPayload = JSON.parse(popularJson.stdout.trim());
+  assert.deepEqual(
+    popularPayload.models.map(model => model.id),
+    ['minimax-h3-fastvideo-int8_i2v_turbo', 'krea2_identity_edit_v2']
+  );
+
+  const audioJson = runCli(['--json', '--list-models', '--model-tag', 'audio'], {
+    SOGNI_AGENT_TEST_MODEL_CATALOG_JSON: catalog
+  });
+  assert.equal(audioJson.exitCode, 0);
+  assert.deepEqual(
+    JSON.parse(audioJson.stdout.trim()).models.map(model => model.id),
+    ['minimax-h3-fastvideo-int8_i2v_turbo']
+  );
+
+  const tsv = runCli(['--list-models', '--model-tag', 'popular'], {
+    SOGNI_AGENT_TEST_MODEL_CATALOG_JSON: catalog
+  });
+  assert.equal(tsv.exitCode, 0);
+  const lines = tsv.stdout.trim().split('\n');
+  assert.equal(lines[1], 'MEDIA\tWORKERS\tMODEL ID\tTAGS\tNAME');
+  const dataRows = lines.slice(2).map(line => line.split('\t'));
+  assert.equal(dataRows.length, 2);
+  assert.equal(dataRows[0].length, 5);
+  assert.equal(dataRows[0][4], 'MiniMax H3 FastH3 Turbo I2V');
+  assert.equal(dataRows[1][4], 'Krea 2 Identity Edit V2');
+});
+
 const TEST_KREA_MODEL_IDS = [
   'krea2_turbo_fp8_scaled',
   'krea2_identity_edit_v2',

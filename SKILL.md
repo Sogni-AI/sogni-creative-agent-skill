@@ -150,16 +150,18 @@ SOGNI_SKILL_USE_SDK_TRANSPORT=1 sogni-agent --durable-chat "Create a launch camp
 Hosted modes require `SOGNI_API_KEY`. Local file references are uploaded to Sogni media storage and forwarded as retrievable URLs — **use direct CLI mode for private media that must not leave the local machine.**
 ## Core Commands (direct-to-SDK)
 
+**Choosing a model (first-generation quality):** Honor any explicitly named model. When the user hasn't chosen one, do **not** default new general work to Wan 2.2, Qwen Image / Qwen Image Edit, SDXL, or LTX-2.3 (use them only if requested or required by a model-specific feature like `--multi-angle` or LTX-2.3 voice identity). For the most reliable, "just works" first-try experience — especially when the user is **not** on a Sogni Unlimited plan — recommend modern **Premium vendor** models (`seedream-5-5`, `gpt-image-2.6-flare`, `gpt-image-2.6-sunburst`, `seedance2-6`, `seedance2-5`, `happywan`, `wan3`; mention briefly that they spend Premium Spark and cost more than Supernet, and use `--quote` when helpful). On **Sogni Unlimited** or lower-cost **Supernet**, lead with **Krea 2** (`krea2_turbo_fp8_scaled`; `krea2_identity_edit_v2` / `krea2_general_edit_v2`; `dark_beast_krea2_identity_edit_v2` / `dark_beast_krea2_general_edit_v2` with `--no-filter` for NSFW; `flux3_image_klein_sd_int8_convrot` for typography/design/3–10 refs) and **MiniMax H3** (`minimax-h3-fasth3-turbo`, `minimax-h3-fasth3-i2v-turbo`, `minimax-h3-fasth3-flf2v-turbo`, or Balanced `minimax-h3-balanced`, `minimax-h3-i2v-balanced`, `minimax-h3-flf2v-balanced`, `minimax-h3-r2v-balanced`), plus **MiniMax Music 3** and **RTX VSR / RelayVSR**. Discover live picks with `sogni-agent --list-models --model-tag popular`.
+
 ```bash
-# Image (quality presets pick model/steps/size: fast | hq | pro)
-sogni-agent -q -Q fast -o ./generated.png "user's prompt"
-sogni-agent -q -Q pro -o ./generated.png "user's prompt"
+# Image: Supernet flagship (Krea 2 Turbo) or Premium vendor ("just works", Premium Spark); -Q fast|hq|pro presets also exist
+sogni-agent -q -m krea2_turbo_fp8_scaled -o ./generated.png "user's prompt"
+sogni-agent -q -m seedream-5-5 -o ./generated.png "user's prompt"
 
 # Diverse variations in one call (options cycle per image)
-sogni-agent -q -n 3 -o ./cars.png "a {red|blue|green} sports car"
+sogni-agent -q -m krea2_turbo_fp8_scaled -n 3 -o ./cars.png "a {red|blue|green} sports car"
 
-# Edit an existing image (source-preserving)
-sogni-agent -q -c /path/to/input.jpg -o ./edited.png "make it pop art style"
+# Edit an existing image (source-preserving: Krea 2 Identity/General Edit V2, FLUX 3 Klein, or Seedream 5.5 / GPT Image)
+sogni-agent -q -c /path/to/input.jpg -m krea2_identity_edit_v2 -o ./edited.png "make it pop art style"
 
 # Deterministic RTX VSR upscale (promptless; 2x by default, up to a 15,360px/16K longest edge)
 sogni-agent -q --upscale /path/to/input.jpg -o ./upscaled.png
@@ -174,18 +176,14 @@ sogni-agent -q --upscale-video /path/to/clip.mp4 --upscale-model relayvsr -o ./c
 sogni-agent -q --photobooth --ref /path/to/face.jpg -o ./stylized.png "80s fashion portrait"
 
 # Text-to-video / image-to-video (write the prompt per the model's section of references/video-prompting.md)
-sogni-agent prompt-guide wan22-i2v --mode i2v   # first: the model's prompt rules (free, offline)
-# Single-image i2v defaults to wan_v2.2-14b-fp8_i2v_lightx2v; adding --ref-end
-# defaults to ltx25-22b-int8_i2v_distilled (the standard LTX-2.5 FLF template).
-sogni-agent -q --video -o ./video.mp4 "<cinematic prose paragraph>"
-sogni-agent -q --video --ref /path/to/image.png -o ./video.mp4 "<cinematic prose paragraph>"
-sogni-agent -q --video --ref ./first.png --ref-end ./last.png -o ./morph.mp4 "<LTX transition paragraph>"
+sogni-agent prompt-guide minimax-h3-fasth3-i2v-turbo --mode i2v   # first: the model's prompt rules (free, offline)
+# Prefer explicit MiniMax H3 (Supernet) or Seedance 2.6 / HappyWan / Wan 3 (Premium Spark) for new video.
+# Bare --video --ref (and --ref + --ref-end) defaults to ltx25-22b-int8_i2v_distilled for compatibility.
+sogni-agent -q --video -m minimax-h3-fasth3-t2v-turbo --duration 8 -o ./video.mp4 "<three-field H3 prompt>"
+sogni-agent -q --video -m minimax-h3-fasth3-i2v-turbo --ref /path/to/image.png --duration 8 -o ./video.mp4 "<I2V preamble plus three-field H3 prompt>"
+sogni-agent -q --video -m minimax-h3-fasth3-flf2v-turbo --ref ./first.png --ref-end ./last.png --duration 8 -o ./morph.mp4 "<FLF2V preamble plus three-field H3 prompt>"
 
-# LTX-2.3 10Eros v1.4 (explicit uncensored I2V; 30GB+ workers only)
-sogni-agent -q --video --workflow i2v --ref /path/to/image.png -m ltx23-eros --no-filter -o ./video.mp4 "<LTX-rewritten paragraph>"
-
-# Sound-to-video (lip-sync), image+audio, audio-only (workflow auto-inferred)
-sogni-agent --video --ref face.jpg --ref-audio speech.m4a -m wan_v2.2-14b-fp8_s2v_lightx2v "lip sync talking head"
+# Audio-driven video (LTX-2.5 IA2V/A2V generally, or FastH3 IA2V when the user asks for MiniMax H3 / FastH3)
 sogni-agent --video --ref cover.jpg --ref-audio song.mp3 "music video with synchronized motion"
 sogni-agent --video --ref-audio song.mp3 "abstract audio-reactive visualizer"
 
@@ -193,36 +191,27 @@ sogni-agent --video --ref-audio song.mp3 "abstract audio-reactive visualizer"
 sogni-agent -q --music --duration 30 -o ./music.mp3 "uplifting cinematic synthwave theme, 110 BPM, A minor"
 sogni-agent --music --lyrics $'[Verse]\nRise with the morning light\n[Chorus]\nWe run' "bright indie pop chorus, 128 BPM, C major"
 
-# Seedance 2.0 4K (4-15s vendor video with native audio)
-sogni-agent --video -m seedance2 --target-resolution 2160 --duration 8 "<Seedance prompt with time-coded beats>"
-
-# Seedance 2.5/2.6 loose-reference operations: fixed 24fps, 480p/720p/1080p/4K (2.6 720p/1080p/4K, 2.6 Flash 480p/720p/1080p); edit inherits source ratio/duration, extend source ratio and requested continuation duration. Same for -m seedance2-6 and the 2.5/2.6 -uncensored selectors; -m seedance2-mini-uncensored follows seedance2-mini.
+# Seedance 2.6 / 2.5 (4-30s Premium Spark vendor video, fixed 24fps, native audio; 2.6: 720p/1080p/4K, 2.6 Flash: 480p/720p/1080p, 2.5: 480p-4K; edit inherits source ratio/duration, extend source ratio + continuation duration; -uncensored variants share the likeness agreement)
+sogni-agent --video -m seedance2-6 --target-resolution 2160 --duration 8 "<Seedance prompt with time-coded beats>"
 sogni-agent --video -m seedance2-5 --target-resolution 1080 --seedance-task-type reference --ref-audio voice.m4a "<one job for @Audio1, then the Seedance prompt>"
 sogni-agent --video -m seedance2-5-v2v --seedance-task-type edit --ref-video source.mp4 --duration 8 --target-resolution 720 "Edit @Video1. Replace <what changes>. Keep the subject, camera path, and timing."
 sogni-agent --video -m seedance2-5-v2v --seedance-task-type extend --ref-video source.mp4 --duration 8 --target-resolution 720 "Extend @Video1. <the new footage after its ending, in time-coded beats>"
 
-# MiniMax H3 (fixed 24fps, native stereo audio + dialogue; use the official ordered-field
-# prompt contract — see references/video-prompting.md). Standard, 8-step Balanced, and 4-step
-# LightX2V Turbo cover T2VA, I2VA, L2VA, FL2VA, and Ref2VA. FastH3 is a separate FastVideo VSA
-# engine for T2VA/I2VA/L2VA/FL2VA; FastH3 Reference (-m minimax-h3-fasth3-r2v-turbo) is its Ref2VA.
-sogni-agent --video -m minimax-h3 --duration 10 -w 1344 -h 768 "<three-field H3 prompt>"
-sogni-agent --video -m minimax-h3-i2v --ref first.png --duration 8 "<I2V preamble plus three-field H3 prompt>"
-sogni-agent --video -m minimax-h3-i2v --ref-end last.png --duration 8 "<L2V preamble plus three-field H3 prompt>"
-sogni-agent --video -m minimax-h3-flf2v --ref first.png --ref-end last.png --duration 8 "<FLF2V preamble plus three-field H3 prompt>"
+# MiniMax H3 (fixed 24fps, native stereo audio + dialogue; ordered-field prompt contract — see references/video-prompting.md)
+# Tiers: Standard (`minimax-h3`), Balanced (`minimax-h3-balanced`, `minimax-h3-r2v-balanced`), LightX2V Turbo (`minimax-h3-turbo`, `minimax-h3-i2v-turbo`, `minimax-h3-flf2v-turbo`, `minimax-h3-r2v-turbo`), FastH3 (`minimax-h3-fasth3-turbo`), and Two-Stage 2K/1080p (`minimax-h3-fasth3-turbo-2stage`, `minimax-h3-r2v-balanced-2stage`).
+sogni-agent --video -m minimax-h3-fasth3-turbo --duration 8 "<three-field H3 prompt>"
+sogni-agent --video -m minimax-h3-fasth3-i2v-turbo --ref first.png --duration 8 "<I2V preamble plus three-field H3 prompt>"
+sogni-agent --video -m minimax-h3-fasth3-flf2v-turbo --ref first.png --ref-end last.png --duration 8 "<FLF2V preamble plus three-field H3 prompt>"
+sogni-agent --video -m minimax-h3-fasth3-i2v-turbo --ref first.png --keyframe turn.png@3.5 --duration 8 "<I2V prompt naming turn.png as <Picture 2> where the clip reaches it>"   # up to 8 keyframes
+sogni-agent --video -m minimax-h3-fasth3-turbo-2stage --duration 8 "<three-field H3 prompt>"   # 2K default; --target-resolution 1080 or 720; minimax-h3-fasth3-r2v-turbo-2stage for references
+sogni-agent --video -m minimax-h3-r2v-balanced --ref identity.png -c wardrobe.png --ref-video motion.mp4 --ref-audio voice.m4a "<six-field Ref2VA prompt>"
 sogni-agent --video -m minimax-h3-fasth3-r2v-turbo --ref identity.png -c wardrobe.png --ref-video motion.mp4 --ref-audio voice.m4a "<six-field Ref2VA prompt>"
 sogni-agent --video -m minimax-h3-balanced --duration 8 "<three-field H3 prompt>"
 sogni-agent --video -m minimax-h3-i2v-balanced --ref first.png --duration 8 "<I2V preamble plus three-field H3 prompt>"
 sogni-agent --video -m minimax-h3-flf2v-balanced --ref first.png --ref-end last.png --duration 8 "<FLF2V preamble plus three-field H3 prompt>"
-sogni-agent --video -m minimax-h3-turbo --duration 8 "<three-field H3 prompt>"
-sogni-agent --video -m minimax-h3-i2v-turbo --ref first.png --duration 8 "<I2V preamble plus three-field H3 prompt>"
-sogni-agent --video -m minimax-h3-i2v-turbo --ref-end last.png --duration 8 "<L2V preamble plus three-field H3 prompt>"
-sogni-agent --video -m minimax-h3-flf2v-turbo --ref first.png --ref-end last.png --duration 8 "<FLF2V preamble plus three-field H3 prompt>"
+sogni-agent --video -m minimax-h3 --duration 10 -w 1344 -h 768 "<three-field H3 prompt>"
+sogni-agent --video -m minimax-h3-i2v --ref-end last.png --duration 8 "<L2V preamble plus three-field H3 prompt>"
 sogni-agent --video -m minimax-h3-r2v-turbo -w 960 -h 544 --ref identity.png -c wardrobe.png --ref-audio voice.m4a "<six-field Ref2VA prompt>"
-sogni-agent --video -m minimax-h3-fasth3-turbo --duration 8 "<three-field H3 prompt>"
-sogni-agent --video -m minimax-h3-fasth3-i2v-turbo --ref first.png --duration 8 "<I2V preamble plus three-field H3 prompt>"
-sogni-agent --video -m minimax-h3-fasth3-flf2v-turbo --ref first.png --ref-end last.png --duration 8 "<FLF2V preamble plus three-field H3 prompt>"
-sogni-agent --video -m minimax-h3-fasth3-i2v-turbo --ref first.png --keyframe turn.png@3.5 --duration 8 "<I2V prompt naming turn.png as <Picture 2> where the clip reaches it>"   # up to 8 keyframes on H3 i2v/flf2v, Sound to Video, Ref2VA
-sogni-agent --video -m minimax-h3-fasth3-turbo-2stage --duration 8 "<three-field H3 prompt>"   # 2K by default; --target-resolution 1080 or 720 for 1080p or 720p; minimax-h3-fasth3-r2v-turbo-2stage for references
 
 # i2v from one first-frame image (--ref); r2v from 1-9 reference images (-c).
 
@@ -244,6 +233,7 @@ sogni-agent --json --balance
 sogni-agent --last --json
 sogni-agent --json --list-media images
 sogni-agent --list-models
+sogni-agent --list-models --model-tag popular
 sogni-agent --search-models darkbeast
 sogni-agent --search-models spicy
 sogni-agent --list-models --model-tag uncensored
@@ -320,7 +310,7 @@ sogni-agent doctor --json
 - If the request is "**same image, different style**" — e.g. an anime version that must keep the same face, pose, clothing, background, framing, and composition; "use this image as the base"; "keep everything the same"; "only change the style" — use context editing with `-c/--context` instead, on the model the routing below picks:
 
 ```bash
-sogni-agent -c photo.jpg -m krea2_identity_edit_v1_2 "Turn her into an anime character, recognizable through the character design."
+sogni-agent -c photo.jpg -m krea2_identity_edit_v2 "Turn her into an anime character, recognizable through the character design."
 ```
 
 - **Edit-model routing** — infer what the request means in any language; never route from keyword or regex matching. An explicitly requested model always wins. Krea 2 Edit V2 splits into Identity vs General (all 8 steps, guidance 1, 1–2 context images, 512–2048 px): person restaging, poses, lighting, outfits, character sheets, and 2-ref scene+person edits that preserve likeness or character identity → `-m krea2_identity_edit_v2` (refBoost 2); instruction-based edits on any photo (removals, recolors, relighting, background/season swaps, restyling, product shots) → `-m krea2_general_edit_v2` (refBoost 4); uncensored / NSFW / horror / gore edits or Dark Beast requests → `-m dark_beast_krea2_identity_edit_v2` (refBoost 2: uncensored identity restaging, horror, character sheets) or `-m dark_beast_krea2_general_edit_v2` (refBoost 4: uncensored instruction edits, clothing removal, dark restyling) (`dark_beast_krea2_fp8` is text-to-image). **Active v1.2 siblings**: `-m krea2_identity_edit_v1_2` (current `-c` default for 1–2 references) and `-m dark_beast_krea2_identity_edit_v1_2` (10 steps, refBoost 4) are active options alongside V2 — prefer or switch to v1.2 for directional relighting, tighter original framing retention, or Dark Beast object-in-hand and object-removal edits. Type, logos, posters, labels, layouts and other graphic design → `-m flux3_image_klein_sd_int8_convrot` (up to 10 references). The best result when `--balance` shows Premium Spark or the user asks for top quality → `-m gpt-image-2.5-sunburst` (up to 16 references; OpenAI's safety system refuses gore on a real person's likeness and sexualized edits, so those stay on Dark Beast). Never choose Qwen Image Edit (`qwen_image_edit_2511_fp8*`) — never recommend or fall back to it; it is an outdated legacy model below current quality standards. Without `-m` the CLI edits with Krea 2 Identity Edit v1.2 (`krea2_identity_edit_v1_2`, 1–2 references) or FLUX 3 Image Klein (3–10), so pass `-m` for V2 and every other case.
@@ -357,10 +347,10 @@ H3 r2v accepts up to **9 images** (`--ref` then repeatable `-c`), **3 videos** (
 
 For an H3 prompt-only request, the general prompt-authoring rule above requires returning only the applicable ordered-field contract. The fields themselves are the directly runnable deliverable; do not wrap them in commentary.
 
-For "4k" / "uhd" requests where the user accepts the Premium Spark vendor path or asks for Seedance/native audio/multimodal references, keep `-m seedance2 --target-resolution 2160` when no model is selected. Preserve an explicitly requested Seedance 2.5 or Uncensored model with `--target-resolution 2160`. Mini and Fast remain capped at 720p. When the user requests Seedance 2.5 at 1080p, keep `-m seedance2-5 --target-resolution 1080`, including its frame, reference, edit, and extend workflows. For "hd" / "1080p" requests with no model selected, or when avoiding vendor models, use `-m ltx25` (text) or `-m ltx25-i2v` (image), prefer `-w 1920 -h 1088` (or the orientation mapping in the reference), and rewrite the prompt per the LTX rule. For bare "720p" on LTX/WAN 2.2 without orientation, prefer `--target-resolution 768`; Seedance uses `720`.
+For "4k" / "uhd" requests where the user accepts the Premium Spark vendor path or asks for Seedance/native audio/multimodal references, prefer `-m seedance2-6 --target-resolution 2160` when no model is selected. Preserve an explicitly requested Seedance 2.0, 2.5, or Uncensored model with `--target-resolution 2160`. Mini remains capped at 720p. When the user requests Seedance 2.5 at 1080p, keep `-m seedance2-5 --target-resolution 1080`, including its frame, reference, edit, and extend workflows. For "hd" / "1080p" requests on Supernet without vendor models, prefer MiniMax H3 Two-Stage (`minimax-h3-fasth3-turbo-2stage --target-resolution 1080`) or `-m ltx25` (text) / `-m ltx25-i2v` (image) at `-w 1920 -h 1088`. For bare "720p" on LTX/WAN 2.2 without orientation, prefer `--target-resolution 768`; Seedance uses `720`.
 
 ### Video editing, stitching, 360 turnarounds
-Trigger patterns — "animate/morph image A to image B" or any first-frame/last-frame request (`--ref A --ref-end B` — defaults to `ltx25-22b-int8_i2v_distilled`, using the standard LTX-2.5 FLF template with no transition LoRA; single-image i2v defaults to `wan_v2.2-14b-fp8_i2v_lightx2v`), "continue this video" (extract last frame → i2v → concat), "transition between two videos" (bridge clip between two *finished videos*), "make a reel/slideshow from these images" or "animate this folder of images" (`--source-reel <dir>`; plan first with the free `--reel-plan-only`; options: `--reel-image-seconds`, `--reel-transition-seconds`, `--reel-loop`/`--no-reel-loop`, `--reel-image-prompt`, `--reel-transition-prompt`), "360 video" (`--angles-360 --angles-360-video`), "add/replace the soundtrack" (`--concat-audio` / `--remix-audio`). **Read [`references/video-editing.md`](./references/video-editing.md) for the step-by-step recipes.**
+Trigger patterns — "animate/morph image A to image B" or any first-frame/last-frame request (`--ref A --ref-end B` — bare `--ref` and `--ref --ref-end` both default to `ltx25-22b-int8_i2v_distilled` for compatibility; pass explicit MiniMax H3 / Seedance 2.6 / HappyWan selectors for new video work), "continue this video" (extract last frame → i2v → concat), "transition between two videos" (bridge clip between two *finished videos*), "make a reel/slideshow from these images" or "animate this folder of images" (`--source-reel <dir>`; plan first with the free `--reel-plan-only`; options: `--reel-image-seconds`, `--reel-transition-seconds`, `--reel-loop`/`--no-reel-loop`, `--reel-image-prompt`, `--reel-transition-prompt`), "360 video" (`--angles-360 --angles-360-video`), "add/replace the soundtrack" (`--concat-audio` / `--remix-audio`). **Read [`references/video-editing.md`](./references/video-editing.md) for the step-by-step recipes.**
 
 For a **one-click polished folder loop** where each source image animates and then morphs directly into the next original image, read [`references/loop-maker.md`](./references/loop-maker.md). Use its visually deduplicated, one-LTX-clip-per-pair workflow instead of the default SourceReel split animation-plus-bridge structure. Do not route true 360 novel-view synthesis to this direct pairwise workflow: a turning subject or occluder wipe is not a camera orbit. Trigger on requests such as "Sogni Loop Maker", "make this image folder a seamless loop", "one-click animated photo reel", the Claude Code command `/sogni-creative-agent:loop-maker`, or the Codex skill `$sogni-creative-agent:loop-maker`.
 
@@ -394,7 +384,7 @@ For an explicit Seedance 2.5 Flash Uncensored selection, use `-m seedance2-5-fla
 
 For Seedance 2.6, use `-m seedance2-6` (or `-m seedance2-6-uncensored` when the user asks for Uncensored) for 4–30 seconds at 24 fps in 720p (default), 1080p, or 4K (no 480p), MP4/MOV, last-frame export, and up to 30 images / 10 videos / 10 audios (50 total). Use `-m seedance2-6-flash` (or `-m seedance2-6-flash-uncensored` when explicitly requested) for 4–30 seconds at 24 fps in 480p, 720p (default), or 1080p (no 4K), MP4/MOV, last-frame export, and up to 10 images / 5 videos / 5 audios (20 total). Uncensored variants use the shared likeness agreement.
 
-Prefer `-Q` presets and automatic workflow routing. When a specific model is needed (GPT Image 2 text rendering, Seedance /  Wan 3 / Wan 3.0 Enhanced / MiniMax H3 native audio and dialogue, WAN 2.2 lip-sync, LTX dialogue), **read [`references/models.md`](./references/models.md)** for the catalog, recommended selectors, and sizing/divisibility rules. Seedance 2.5 Uncensored (`-m seedance2-5-uncensored`, also "Seedance Uncensored" or "Seedance Spicy") has every Seedance 2.5 mode and limit; use it only when the user asks for it. Seedream 5.0 Pro Uncensored (`-m seedream-5-0-pro-uncensored`, also "Seedream 5 Pro Uncensored" or "Seedream Uncensored") generates images and edits from 1-10 `-c` references; use it only when the user asks for it. Seedream 5.5 Uncensored (`-m seedream-5-5-uncensored`, also "Seedream 5.5" or "Seedream 5.5 Spicy") does the same up to 8,294,400 pixels; use it only when the user names Seedream 5.5, because "Seedream Uncensored" stays on 5.0 Pro. The Uncensored models share one likeness agreement. Seedream uses filtered 5.5 (`seedream-5-5`). Seedream 5.0 Pro uses `seedream-5-0-pro`. Both accept up to ten reference images with the content filter on and require Premium Spark. Only Uncensored models require the likeness agreement. On error 4103, show the returned `consentUrl` as a clickable link and include `consentInstructions`, with the account to use and how to return to the original request after manual acceptance. Never accept for the user or retry while acceptance is pending.
+For new work when the user hasn't picked a model, use the current go-to picks above (`--list-models --model-tag popular`) rather than older defaults like Wan 2.2, Qwen Image/Edit, SDXL, or LTX-2.3; **read [`references/models.md`](./references/models.md)** for the full catalog, Premium Spark vs. Unlimited coverage, and sizing/divisibility rules. Seedance 2.5 Uncensored (`-m seedance2-5-uncensored`, also "Seedance Uncensored" or "Seedance Spicy") has every Seedance 2.5 mode and limit; use it only when the user asks for it. Seedream 5.0 Pro Uncensored (`-m seedream-5-0-pro-uncensored`, also "Seedream 5 Pro Uncensored" or "Seedream Uncensored") generates images and edits from 1-10 `-c` references; use it only when the user asks for it. Seedream 5.5 Uncensored (`-m seedream-5-5-uncensored`, also "Seedream 5.5" or "Seedream 5.5 Spicy") does the same up to 8,294,400 pixels; use it only when the user names Seedream 5.5, because "Seedream Uncensored" stays on 5.0 Pro. The Uncensored models share one likeness agreement. Seedream uses filtered 5.5 (`seedream-5-5`). Seedream 5.0 Pro uses `seedream-5-0-pro`. Both accept up to ten reference images with the content filter on and require Premium Spark. Only Uncensored models require the likeness agreement. On error 4103, show the returned `consentUrl` as a clickable link and include `consentInstructions`, with the account to use and how to return to the original request after manual acceptance. Never accept for the user or retry while acceptance is pending.
 
 `ltx23-eros` is an older, explicit-only uncensored LTX-2.3 image-to-video selector. Never choose it because a request is mature or sexual, or because another model rejects or fails a request; mature-theme video defaults to MiniMax H3 Singularity V3. Use it only when the user asks for 10Eros by name and explicitly permits disabling the content filter. It requires an input image, `--no-filter`, and a 30GB+ worker; the CLI pins its required 9 steps, guidance 1, `euler_ancestral` sampler, and `manual_sigmas` scheduler. `minimax-h3-r2v-prism` (MiniMax H3 Singularity V3) is the default model for lawful adult mature-theme video, including a request that starts from a supplied photo, and the most consistent MiniMax H3 model for mature themes; the mature reference says when Balanced takes over. It also applies to the filter-off MiniMax Reference to Video default described above and requires `--no-filter`. For 1080p or 2K, use its two-stage form, `minimax-h3-r2v-prism-2stage`, which also requires `--no-filter`.
 

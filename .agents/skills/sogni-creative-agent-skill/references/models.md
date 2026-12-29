@@ -37,6 +37,7 @@ Supernet catalog. Query the public REST catalog through the CLI:
 ```bash
 sogni-agent --list-models
 sogni-agent --search-models darkbeast
+sogni-agent --list-models --model-tag popular
 sogni-agent --search-models spicy
 sogni-agent --list-models --model-tag uncensored
 sogni-agent --list-models --model-tag spicy --model-tag uncensored
@@ -49,13 +50,50 @@ sogni-agent --list-models --model-network relaxed
 
 Search matches model IDs and names case-insensitively and ignores separators,
 so `darkbeast`, `dark beast`, and `dark_beast` produce the same matches. It
-also searches catalog tags such as `spicy`, `uncensored`, `community`, `new`,
-and tier labels. `--model-tag <tag>` is repeatable and combines filters with
-AND semantics.
+also searches catalog tags such as `popular`, `audio`, `spicy`, `uncensored`,
+`community`, `new`, and tier labels (`standard`, `premium`, `fast`).
+`--model-tag <tag>` is repeatable and combines filters with AND semantics.
 
 Availability, worker counts, media types, network coverage, and tags come from
 `https://api.sogni.ai/v1/model-catalog`. Only models that are live on the
 selected network are returned. Discovery does not require an API key.
+
+## Choosing a model (recommended & popular picks)
+
+Honor any model the user explicitly names. When the user hasn't picked one —
+especially on a first generation — do **not** default new general work to older
+models such as Wan 2.2, Qwen Image / Qwen Image Edit, SDXL, or LTX-2.3 (keep
+them for explicit requests or dedicated workflows that require them, such as
+`--multi-angle` Qwen LoRA or LTX-2.3 voice identity).
+
+- **Most reliable "just works" experience (Premium vendor models — Premium Spark):**
+  Especially when the user is **not** on a Sogni Unlimited plan, modern vendor
+  models (`seedream-5-5`, `gpt-image-2.6-flare`, `gpt-image-2.6-sunburst`,
+  `gpt-image-2.5-sunburst`, `seedance2-6`, `seedance2-5`, `happywan`, `wan3`)
+  deliver the highest out-of-the-box quality and prompt adherence. Mention
+  briefly that they use Premium Spark and cost more than Supernet, and run
+  `--quote` when helpful.
+- **Included in Sogni Unlimited / lower-cost Supernet:** Lead with **Krea 2**
+  (`krea2_turbo_fp8_scaled`; `krea2_identity_edit_v2` / `krea2_general_edit_v2`;
+  `dark_beast_krea2_identity_edit_v2` / `dark_beast_krea2_general_edit_v2` with
+  `--no-filter` for NSFW; `flux3_image_klein_sd_int8_convrot` for typography,
+  design, or 3–10 refs) and **MiniMax H3** (`minimax-h3-fasth3-turbo`,
+  `minimax-h3-fasth3-i2v-turbo`, `minimax-h3-fasth3-flf2v-turbo`, or Balanced
+  `minimax-h3-balanced`, `minimax-h3-i2v-balanced`, `minimax-h3-flf2v-balanced`,
+  `minimax-h3-r2v-balanced`), plus **MiniMax Music 3**, **Qwen3-TTS Studio
+  Voices**, **RTX VSR**, and **RelayVSR**.
+
+| Need | Supernet (Unlimited / standard Spark) | Premium vendor ("just works", Premium Spark) |
+|------|---------------------------------------|----------------------------------------------|
+| Text-to-image | `krea2_turbo_fp8_scaled` (general); `flux3_image_klein_sd_int8_convrot` (type & design) | `seedream-5-5`, `gpt-image-2.6-flare`, `gpt-image-2.6-sunburst` |
+| Image editing | `krea2_identity_edit_v2` (people/likeness), `krea2_general_edit_v2` (general), `flux3_image_klein_sd_int8_convrot` (type/design/3–10 refs), `dark_beast_krea2_*_edit_v2` (`--no-filter` NSFW) | `seedream-5-5` (up to 10 refs), `gpt-image-2.6-flare` / `gpt-image-2.5-sunburst` (up to 16 refs) |
+| Video (T2V / I2V / FLF) | `minimax-h3-fasth3-turbo` / `-i2v-turbo` / `-flf2v-turbo` (fast 4-step) or `minimax-h3-balanced` / `-i2v-balanced` / `-flf2v-balanced` (8-step) | `seedance2-6` / `seedance2-6-flash`, `seedance2-5`, `happywan` / `happywan-prime`, `wan3` |
+| Video (loose refs / editing) | `minimax-h3-r2v-balanced` (default H3 R2V) or `minimax-h3-fasth3-r2v-turbo` (faster 4-step) | `seedance2-6`, `seedance2-5`, `happywan` / `happywan-prime`, `wan3` |
+| Music & speech | `minimax_music3` (default music), `qwen3_tts_1.7b_custom_voice_bf16` (speech) | — |
+| Upscaling | `rtx_vsr_pro` (`--upscale`), `relayvsr` (`--upscale-video --upscale-model relayvsr`) | — |
+
+Run `sogni-agent --list-models --model-tag popular` to inspect the live set of
+recommended go-to models on the current network.
 
 Use each model's dedicated input contract: `--image-to-3d` for Pixal3D,
 `--remove-background` for BiRefNet, `--music` for MiniMax Music 3 (the default
@@ -872,21 +910,19 @@ here.
 
 ### Default image-to-video routing
 
-- **Single-image i2v** (`--ref` only, no `-m`) defaults to
-  `wan_v2.2-14b-fp8_i2v_lightx2v`. Keep that default for plain "animate this
-  image" requests. The CLI auto-routes single-image i2v to
-  `ltx25-22b-int8_i2v_distilled` only when the prompt calls for native audio
-  (quoted dialogue; words like audio, music, sound, speech, sings) or reads
-  as story direction (story, scene, script, narrative, commercial), or when
-  `-Q hq`/`-Q pro` is set — WAN clips render silent. If the prompt must
-  contain such words but the WAN path is still wanted, pin it explicitly
-  with `-m wan_v2.2-14b-fp8_i2v_lightx2v`.
-- **Two-image first-frame → last-frame animation** (`--ref` + `--ref-end`,
-  no `-m`) defaults to `ltx25-22b-int8_i2v_distilled` and uses the dedicated
-  FLF template. FLF shares the I2V public model ID; it does not attach the
-  LTX-2.3 transition LoRA. Pin `ltx23-22b-fp8_i2v_distilled` only when the
-  legacy LoRA-assisted transition behavior is explicitly required.
-- A configured `videoModels.i2v` (OpenClaw plugin config) overrides both
+- **Single-image i2v** (`--ref` only, no `-m`) and **two-image first-frame →
+  last-frame animation** (`--ref` + `--ref-end`, no `-m`) both default to
+  `ltx25-22b-int8_i2v_distilled` (the standard LTX-2.5 I2V/FLF workflow, with
+  no LTX-2.3 transition LoRA). For new general video work when the user hasn't
+  named a model, pass an explicit current selector — MiniMax H3
+  (`minimax-h3-fasth3-i2v-turbo`, `minimax-h3-i2v-balanced`, or their FLF2V
+  counterparts) on Supernet, or Seedance 2.6 (`seedance2-6`), HappyWan
+  (`happywan`), or Wan 3 (`wan3`) on Premium Spark — rather than relying on
+  omitted defaults.
+- Pin `wan_v2.2-14b-fp8_i2v_lightx2v` or `ltx23-22b-fp8_i2v_distilled` only
+  when an older workflow is explicitly requested (or when LTX-2.3 voice
+  identity is required).
+- A configured `videoModels.i2v` (OpenClaw plugin config) overrides these
   defaults.
 
 Seedance 2.5 Flash Uncensored uses `seedance2-5-flash-uncensored` (SDK ID `seedance-2-5-flash-uncensored`). Select it explicitly for 4–30 seconds at 480p or 720p. It uses the shared likeness agreement; the live estimate shows its price.
@@ -1769,9 +1805,9 @@ model recommendations.
 
 | Need | Recommended selector |
 |------|----------------------|
-| Default images | `z_image_turbo_bf16` |
-| OpenAI GPT Image generation, editing, or strong text rendering | `gpt-image-2` |
-| Highest-quality images | `qwen_image_2512_fp8` (or `-Q pro`) |
+| Recommended Supernet text-to-image | `krea2_turbo_fp8_scaled` (bare CLI compatibility default remains `z_image_turbo_bf16`) |
+| Most reliable "just works" Premium Spark images & edits | `seedream-5-5`, `gpt-image-2.6-flare`, `gpt-image-2.6-sunburst`, or `gpt-image-2.5-sunburst` (older `gpt-image-2` only when requested) |
+| High-detail Qwen Image (when specifically requested or via `-Q pro`) | `qwen_image_2512_fp8` (prefer Krea 2 Turbo, FLUX 3 Image Klein, Seedream 5.5, or GPT Image 2.6 for general new work) |
 | Image editing, chosen by what the request means (never Qwen Image Edit) | a person's likeness / restaging: `krea2_identity_edit_v2` (V2, refBoost 2) or active v1.2 `krea2_identity_edit_v1_2` (10 steps, refBoost 4; current `-c` default for 1-2 references; often stronger for directional relighting and tighter framing); general instruction edits (removals, recolors, relight, swaps, restyle, product shots): `krea2_general_edit_v2` (V2, refBoost 4); type, logos and graphic design: `flux3_image_klein_sd_int8_convrot` (the default for 3-10); NSFW: `dark_beast_krea2_identity_edit_v2` / `dark_beast_krea2_general_edit_v2` (or active v1.2 `dark_beast_krea2_identity_edit_v1_2` for object-in-hand / removals); the best result with Premium Spark: `gpt-image-2.5-sunburst` |
 | Dark Beast Krea 2 images | `dark_beast_krea2_fp8` |
 | Identity-preserving Krea image edits (V2 / v1.2) | `krea2_identity_edit_v2` (refBoost 2) or v1.2 `krea2_identity_edit_v1_2` (refBoost 4, 10 steps) |
@@ -1790,16 +1826,16 @@ model recommendations.
 | Quick, cheap music draft, exact BPM/key, or over 300 s | `ace_step_1.5_xl_turbo` (`--music-model turbo`) |
 | ACE-Step with stronger lyric handling | `ace_step_1.5_xl_sft` (`--music-model sft`) |
 | Spoken audio, voice cloning, or voice design | `--speech --speech-mode voice/clone/design` or hosted `generate_speech` |
-| Text-to-video with native dialogue/audio | `ltx25` |
-| Image-to-video from one start frame (default) | `wan_v2.2-14b-fp8_i2v_lightx2v` |
-| Animate two images together (first frame → last frame) | `ltx25-i2v` with `--ref A --ref-end B` (FLF template, no transition LoRA) |
+| Text-to-video (Supernet — MiniMax H3 with native stereo audio) | `minimax-h3-fasth3-t2v-turbo` (fast 4-step) or `minimax-h3-balanced` (8-step); `ltx25` as alternative |
+| Image-to-video from one start frame | `minimax-h3-fasth3-i2v-turbo` or `minimax-h3-i2v-balanced` (Supernet); `seedance2-6`, `happywan`, or `wan3` (Premium Spark). Bare `--video --ref` defaults to `ltx25-22b-int8_i2v_distilled` for compatibility. |
+| Animate two images together (first frame → last frame) | `minimax-h3-fasth3-flf2v-turbo` / `minimax-h3-flf2v-balanced` (Supernet) or `seedance2-6` / `happywan` (Premium Spark); bare `--ref A --ref-end B` defaults to `ltx25-22b-int8_i2v_distilled` |
 | Video editing, character replacement, or motion transfer (never Wan 2.2 Animate) | `minimax-h3-r2v-prism-2stage` (filter off) / `minimax-h3-r2v-balanced-2stage` (filter on), `happywan-uncensored` / `happywan`, `seedance2-6` / `seedance2-5`, or `wan3` |
 | LTX-2.3 10Eros, only when the user names it (older uncensored image-to-video on 30GB+ GPUs) | `ltx23-eros` with `--no-filter` |
-| Image+audio-to-video | `ltx25-ia2v` |
-| Audio-to-video | `ltx25-a2v` |
+| Image+audio-to-video | `ltx25-ia2v` (or `minimax-h3-fasth3-ia2v-turbo` when the user asks for MiniMax H3 / FastH3) |
+| Audio-to-video | `ltx25-a2v` (or `minimax-h3-fasth3-a2v-turbo` when the user asks for MiniMax H3 / FastH3) |
 | Video-to-video with ControlNet/edit templates | `ltx25-v2v` |
 | Mature-theme video for an adult request, including from a supplied photo (the most consistent MiniMax H3 model for it; Balanced only where the mature reference says) | `minimax-h3-r2v-prism` with `--no-filter`; `minimax-h3-r2v-prism-2stage` for 1080p or 2K |
-| Seedance text-to-video | `seedance2`, `seedance2-mini`, or `seedance2-fast` |
+| Seedance 2.0 (older 4-15 s generation; prefer 2.6 or 2.5 for new work) | `seedance2` or `seedance2-mini` |
 | Seedance video-to-video without ControlNet | `seedance2-v2v` |
 | Seedance 2.5 single clip up to 30s (480p/720p/1080p/4K, MP4/MOV and last-frame export) | `seedance2-5` |
 | Seedance 2.5 video-to-video, editing, or extension | `seedance2-5-v2v` |
@@ -1831,8 +1867,8 @@ model recommendations.
 | MiniMax H3 FastH3 Turbo first frame → last frame | `minimax-h3-fasth3-flf2v-turbo` with `--ref A --ref-end B` |
 | MiniMax H3 1080p or 2K (FastH3 Two-Stage, delivered at twice the canvas) | `minimax-h3-fasth3-turbo-2stage` (2K default; `--target-resolution 1080` or `720`), or `minimax-h3-fasth3-t2v-turbo-2stage` / `-i2v-turbo-2stage` / `-flf2v-turbo-2stage` |
 | MiniMax H3 1080p or 2K reference-to-video (Ref2VA Two-Stage, delivered at twice the canvas) | `minimax-h3-r2v-balanced-2stage` (Balanced with the filter on; use `minimax-h3-r2v-prism-2stage` with `--no-filter` when the filter is off) with the same references as `minimax-h3-r2v`; 2K default, `--target-resolution 1080` or `720` |
-| MiniMax H3 video driven by the user's own voice or song | `minimax-h3-fasth3-ia2v-turbo` (`--ref` + `--ref-audio`), `minimax-h3-fasth3-flfa2v-turbo` (`--ref` + `--ref-end` + `--ref-audio`), or `minimax-h3-fasth3-a2v-turbo` (`--ref-audio`); add `-2stage` for Two-Stage |
-| Face lip-sync with uploaded audio | `wan_v2.2-14b-fp8_s2v_lightx2v` |
+| MiniMax H3 video driven by the user's own voice or song (when the user asks for MiniMax H3 / FastH3) | `minimax-h3-fasth3-ia2v-turbo` (`--ref` + `--ref-audio`), `minimax-h3-fasth3-flfa2v-turbo` (`--ref` + `--ref-end` + `--ref-audio`), or `minimax-h3-fasth3-a2v-turbo` (`--ref-audio`); add `-2stage` for Two-Stage |
+| Older Wan 2.2 face lip-sync with uploaded audio (only when named) | `wan_v2.2-14b-fp8_s2v_lightx2v` |
 
 ## Video sizing & aspect ratios
 

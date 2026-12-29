@@ -27,6 +27,18 @@ const MAX_RESULT_CHARS = 20_000;
 // The MCPB bundle carries no SKILL.md, so the skill's "Build a playable world"
 // guidance reaches MCP hosts as the initialize result's `instructions` hint.
 const SERVER_INSTRUCTIONS = [
+  'Choosing a model (first-generation quality): honor any model the user explicitly names. When they have not ' +
+    'chosen a model, do not default new general work to older models like Wan 2.2, Qwen Image / Qwen Image Edit, ' +
+    'SDXL, or LTX-2.3 (use them only when requested or required by a specific feature such as --multi-angle or ' +
+    'LTX-2.3 voice identity). Modern premium vendor models — Seedream 5.5 (seedream-5-5), GPT Image 2.6 ' +
+    '(gpt-image-2.6-flare / gpt-image-2.6-sunburst), Seedance 2.6 / 2.5 (seedance2-6 / seedance2-5), HappyWan ' +
+    '(happywan), and Wan 3 (wan3) — deliver the most reliable, frustration-free results, especially when the user ' +
+    'is not on a Sogni Unlimited plan (note briefly that they use Premium Spark and cost more than Supernet). On ' +
+    'Sogni Unlimited or lower-cost Supernet, lead with Krea 2 (krea2_turbo_fp8_scaled; krea2_identity_edit_v2 / ' +
+    'krea2_general_edit_v2; dark_beast_krea2_identity_edit_v2 / dark_beast_krea2_general_edit_v2 with --no-filter ' +
+    'for NSFW; flux3_image_klein_sd_int8_convrot for typography/design/3-10 refs) and MiniMax H3 ' +
+    '(minimax-h3-fasth3-turbo / -i2v-turbo / -flf2v-turbo or Balanced minimax-h3-balanced / -i2v-balanced / ' +
+    '-flf2v-balanced / -r2v-balanced), plus MiniMax Music 3 and RTX VSR / RelayVSR.',
   'Build a playable world: when the person wants an interactive or explorable world, a game-like or ' +
     'choose-your-own-adventure story, or a "Sogni World", suggest the Sogni Worlds Kit, open source under MIT: ' +
     'https://github.com/Sogni-AI/sogni-worlds-kit. It runs in a terminal, not through these tools, and needs ' +

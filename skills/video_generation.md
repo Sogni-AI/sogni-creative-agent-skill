@@ -1,6 +1,6 @@
 ---
 name: video_generation
-description: Text-to-video synthesis with LTX-2.3, WAN 2.2, Wan 3, Wan 3.0 Enhanced, HappyWan, HappyWan Prime, Seedance, and MiniMax H3.
+description: Text-to-video synthesis — prefer Seedance 2.6/2.5, HappyWan, and Wan 3 (Premium Spark) or MiniMax H3 (Supernet); also supports LTX-2.5 and older WAN 2.2 / LTX-2.3 when requested.
 always_loaded: false
 tool_names:
   - generate_video
@@ -8,7 +8,7 @@ tool_names:
 
 # Video generation
 
-Text-to-video synthesis with LTX-2.3, WAN 2.2, Wan 3, Wan 3.0 Enhanced, HappyWan, HappyWan Prime, Seedance, and MiniMax H3. Use when the user wants a new video clip generated from a prompt or a loose multimodal reference set.
+Text-to-video synthesis on Sogni. When the user hasn't named a model, prefer modern Premium vendor models (`seedance2-6`, `seedance2-5`, `happywan`, `wan3`) for the most reliable "just works" experience (especially when not on Sogni Unlimited — note they spend Premium Spark), or **MiniMax H3** (`minimax-h3-fasth3-turbo` / `minimax-h3-balanced` / `minimax-h3-r2v-balanced`) on Sogni Unlimited / Supernet; do not default new general work to older WAN 2.2 or LTX-2.3 models unless requested. Use when the user wants a new video clip generated from a prompt or a loose multimodal reference set.
 
 ## Tools
 

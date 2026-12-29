@@ -191,6 +191,7 @@ const UNLIMITED_PLAN_URL = 'https://docs.sogni.ai/pricing/unlimited-plan-details
 const SOGNI_MODEL_CATALOG_MAX_BYTES = 5 * 1024 * 1024;
 const SOGNI_MODEL_CATALOG_TIMEOUT_MS = 10000;
 const KNOWN_MODEL_CATALOG_TAGS = new Set([
+  'audio',
   'spicy',
   'uncensored',
   'community',
@@ -7049,14 +7050,14 @@ state negatives in the structured prompt.):
   H3 Ref2VA Turbo sampler           Euler only; CLI omits unless --sampler euler is passed
   H3 FastH3 Turbo sampler           Euler/simple only; CLI omits unless --sampler euler is passed
 
-WAN 2.2 Video Models:
-  wan_v2.2-14b-fp8_t2v_lightx2v   Text-to-video (fast)
-  wan_v2.2-14b-fp8_i2v_lightx2v   Default single-image image-to-video (fast)
-  wan_v2.2-14b-fp8_i2v            Higher quality
-  wan_v2.2-14b-fp8_s2v_lightx2v   Face lip-sync with uploaded audio (fast)
-  wan_v2.2-14b-fp8_s2v            Sound-to-video (quality)
-  wan_v2.2-14b-fp8_animate-move_lightx2v     Animate-move (fast)
-  wan_v2.2-14b-fp8_animate-replace_lightx2v  Animate-replace (fast)
+WAN 2.2 Video Models (older — prefer MiniMax H3, Seedance 2.6, HappyWan, or Wan 3 for new work):
+  wan_v2.2-14b-fp8_t2v_lightx2v   Older text-to-video without audio (fast)
+  wan_v2.2-14b-fp8_i2v_lightx2v   Older single-image image-to-video without audio (fast)
+  wan_v2.2-14b-fp8_i2v            Older image-to-video (higher quality)
+  wan_v2.2-14b-fp8_s2v_lightx2v   Older face lip-sync with uploaded audio (fast)
+  wan_v2.2-14b-fp8_s2v            Older sound-to-video (quality)
+  wan_v2.2-14b-fp8_animate-move_lightx2v     Older animate-move (prefer MiniMax H3 R2V, HappyWan, or Seedance 2.6)
+  wan_v2.2-14b-fp8_animate-replace_lightx2v  Older animate-replace (prefer MiniMax H3 R2V, HappyWan, or Seedance 2.6)
 
 LTX-2.5 standard models (Distilled fast path; replace _distilled with _dev for Dev/HQ):
   ltx25-22b-int8_t2v_distilled    Text-to-video with native audio

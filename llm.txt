@@ -211,15 +211,31 @@ retrying.
   (10 steps, refBoost 4) remain strong choices alongside V2 for directional
   relighting, tighter framing retention, and Dark Beast object-in-hand/removal
   edits.
+- First-generation model selection: honor any explicitly requested model; when
+  no model is named, do not default new general work to older models like Wan
+  2.2, Qwen Image / Qwen Image Edit, SDXL, or LTX-2.3 (unless required by a
+  dedicated workflow such as `--multi-angle` or LTX-2.3 voice identity). Modern
+  Premium vendor models (`seedream-5-5`, `gpt-image-2.6-flare`/`sunburst`,
+  `seedance2-6`/`2-5`, `happywan`, `wan3`) give the most reliable, "just works"
+  results (especially when not on Unlimited; note they spend Premium Spark and
+  use `--quote` when helpful). On Sogni Unlimited or lower-cost Supernet, lead
+  with Krea 2 (`krea2_turbo_fp8_scaled`, `krea2_identity_edit_v2`,
+  `krea2_general_edit_v2`, `dark_beast_krea2_*_edit_v2` with `--no-filter` for
+  NSFW), FLUX 3 Image Klein (`flux3_image_klein_sd_int8_convrot`), MiniMax H3
+  (`minimax-h3-fasth3-turbo` / `-i2v-turbo` / `-flf2v-turbo`,
+  `minimax-h3-balanced`, `minimax-h3-r2v-balanced`), and MiniMax Music 3.
+  Discover live picks with `sogni-agent --list-models --model-tag popular`.
 - Edit-model routing: Krea 2 Identity Edit V2 (`krea2_identity_edit_v2`, or
   v1.2 `krea2_identity_edit_v1_2` as the current `-c` default for 1-2
   references) for a person's likeness, Krea 2 General Edit V2
   (`krea2_general_edit_v2`) for general instruction edits, FLUX 3 Image Klein
   for type and graphic design (the default for 3-10), Dark Beast Krea 2 Edit V2
   (`dark_beast_krea2_identity_edit_v2` / `dark_beast_krea2_general_edit_v2`, or
-  v1.2 `dark_beast_krea2_identity_edit_v1_2`) for NSFW, and
-  `gpt-image-2.5-sunburst` for the best result with Premium Spark. Qwen Image
-  Edit is an older model: never a default, only when the user names it.
+  v1.2 `dark_beast_krea2_identity_edit_v1_2`, with `--no-filter`) for NSFW, and
+  `seedream-5-5` / `gpt-image-2.6-flare` / `gpt-image-2.5-sunburst` for top
+  quality with Premium Spark. Qwen Image Edit is an older model: never choose
+  it for ordinary edits (only when explicitly named or required by
+  `--multi-angle`).
 - FLUX 3 Image Klein: `-m flux3_image_klein_sd_int8_convrot` for text-to-image,
   or add up to ten `-c <image>` references for edits (references optional);
   256-4096 px (4K included for prompts and several references), 4-16 steps

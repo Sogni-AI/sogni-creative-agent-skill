@@ -8186,7 +8186,7 @@ if (options.music) {
   ) {
     const explicitOrPromptHighResPixels =
       ((cliSet.width && cliSet.height) || (widthFromPrompt && heightFromPrompt))
-      && options.width * options.height > 1344 * 768;
+      && Math.min(options.width, options.height) >= 1080;
     const requestedHighRes =
       cliSet.targetResolution2K
       || ((cliSet.targetResolution || targetResolutionFromPrompt) && Number(options.targetResolution) >= 1080)

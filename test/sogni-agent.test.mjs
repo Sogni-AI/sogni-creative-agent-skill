@@ -6279,6 +6279,262 @@ test('--durable-chat rejects unsupported tool restrictions before making request
   }
 });
 
+test('--billing-mode forwards to --api-chat (HTTP and SDK) and --durable-chat, and stays omitted by default', async () => {
+  for (const mode of [null, 'tokens', 'subscription']) {
+    // Direct HTTP fetch --api-chat
+    await withTestApiServer(async (apiBaseUrl, requests) => {
+      const result = await runCliAsync([
+        '--api-chat', '--api-base-url', apiBaseUrl, '--json',
+        ...(mode ? ['--billing-mode', mode] : []),
+        'Draft a shot list.',
+      ], {
+        SOGNI_API_KEY: 'test-api-key',
+        SOGNI_ALLOW_UNSAFE_API_BASE_URL: '1',
+        SOGNI_SKILL_USE_SDK_TRANSPORT: '0',
+      });
+      assert.equal(result.exitCode, 0, `${result.stdout}${result.stderr}`);
+      const req = requests.find(r => r.url === '/v1/chat/completions');
+      assert.ok(req);
+      if (mode) {
+        assert.equal(req.body.billing_mode, mode);
+      } else {
+        assert.equal(Object.hasOwn(req.body, 'billing_mode'), false);
+        assert.equal(Object.hasOwn(req.body, 'billingMode'), false);
+      }
+    });
+
+    // SDK transport --api-chat (sogni-client serializes billingMode)
+    await withTestApiServer(async (apiBaseUrl, requests) => {
+      const result = await runCliAsync([
+        '--api-chat', '--api-base-url', apiBaseUrl, '--json',
+        ...(mode ? ['--billing-mode', mode] : []),
+        'Draft a shot list.',
+      ], {
+        SOGNI_API_KEY: 'test-api-key',
+        SOGNI_ALLOW_UNSAFE_API_BASE_URL: '1',
+        SOGNI_SKILL_USE_SDK_TRANSPORT: '1',
+        SOGNI_AGENT_TEST_HOSTED_API_BASE: apiBaseUrl,
+      });
+      assert.equal(result.exitCode, 0, `${result.stdout}${result.stderr}`);
+      const req = requests.find(r => r.url === '/v1/chat/completions');
+      assert.ok(req);
+      if (mode) {
+        assert.equal(req.body.billingMode, mode);
+      } else {
+        assert.equal(Object.hasOwn(req.body, 'billingMode'), false);
+        assert.equal(Object.hasOwn(req.body, 'billing_mode'), false);
+      }
+    });
+
+    // Durable chat --durable-chat (sogni-client serializes billingMode as billing_mode)
+    await withTestApiServer(async (apiBaseUrl, requests) => {
+      const result = await runCliAsync([
+        '--durable-chat', '--api-base-url', apiBaseUrl, '--json',
+        ...(mode ? ['--billing-mode', mode] : []),
+        'Draft a shot list.',
+      ], {
+        SOGNI_API_KEY: 'test-api-key',
+        SOGNI_ALLOW_UNSAFE_API_BASE_URL: '1',
+        SOGNI_SKILL_USE_SDK_TRANSPORT: '1',
+        SOGNI_AGENT_TEST_HOSTED_API_BASE: apiBaseUrl,
+      });
+      assert.equal(result.exitCode, 0, `${result.stdout}${result.stderr}`);
+      const req = requests.find(r => r.url === '/v1/chat/runs');
+      assert.ok(req);
+      if (mode) {
+        assert.equal(req.body.billing_mode, mode);
+      } else {
+        assert.equal(Object.hasOwn(req.body, 'billing_mode'), false);
+        assert.equal(Object.hasOwn(req.body, 'billingMode'), false);
+      }
+    }, { durableEvents: [{ type: 'run_completed', payload: { status: 'completed' } }] });
+  }
+});
+
+test('--durable-chat sends uploaded HTTPS image URLs instead of inline data URIs for local refs', async () => {
+  await withTestApiServer(async (apiBaseUrl, requests) => {
+    const result = await runCliAsync([
+      '--durable-chat', '--api-base-url', apiBaseUrl, '--json',
+      '-c', SCREENSHOT_FIXTURE,
+      '--ref', SCREENSHOT_FIXTURE,
+      'Compare these two references.',
+    ], {
+      SOGNI_API_KEY: 'test-api-key',
+      SOGNI_ALLOW_UNSAFE_API_BASE_URL: '1',
+      SOGNI_SKILL_USE_SDK_TRANSPORT: '1',
+      SOGNI_AGENT_TEST_HOSTED_API_BASE: apiBaseUrl,
+    });
+    assert.equal(result.exitCode, 0, `${result.stdout}${result.stderr}`);
+    const runReq = requests.find(r => r.url === '/v1/chat/runs');
+    assert.ok(runReq, 'expected POST /v1/chat/runs');
+    const userMsg = runReq.body.messages.find(m => m.role === 'user');
+    assert.ok(Array.isArray(userMsg.content));
+    const imageParts = userMsg.content.filter(p => p.type === 'image_url');
+    assert.equal(imageParts.length, 2);
+    for (const part of imageParts) {
+      assert.match(part.image_url.url, /^https:\/\/cdn\.sogni\.ai\/test-upload\//);
+      assert.doesNotMatch(part.image_url.url, /^data:/);
+    }
+    assert.equal(runReq.body.media_references.length, 2);
+    assert.equal(imageParts[0].image_url.url, runReq.body.media_references[0].url);
+    assert.equal(imageParts[1].image_url.url, runReq.body.media_references[1].url);
+  }, { durableEvents: [{ type: 'run_completed', payload: { status: 'completed' } }] });
+});
+
+test('--durable-chat fails cleanly on run_failed, run_partial_failure, run_cancelled, and incomplete streams', async () => {
+  const cases = [
+    {
+      name: 'run_failed with top-level errorCode and message',
+      durableEvents: [
+        { type: 'assistant_message_delta', payload: { content: 'Partial reply.' } },
+        {
+          type: 'run_failed',
+          payload: {
+            message: 'Vendor LLM round interrupted before checkpoint.',
+            errorCode: 'vendor_llm_interrupted_ambiguous',
+          },
+        },
+      ],
+      expectedCode: 'vendor_llm_interrupted_ambiguous',
+      expectedMessage: /Vendor LLM round interrupted before checkpoint/,
+    },
+    {
+      name: 'run_partial_failure',
+      durableEvents: [
+        { type: 'assistant_message_delta', payload: { content: 'One step failed.' } },
+        { type: 'run_partial_failure', payload: { status: 'partial_failure', message: 'One media step failed.' } },
+      ],
+      expectedCode: 'DURABLE_CHAT_PARTIAL_FAILURE',
+      expectedMessage: /One media step failed/,
+    },
+    {
+      name: 'run_cancelled',
+      durableEvents: [
+        { type: 'run_cancelled', payload: { status: 'cancelled', reason: 'Cancelled by operator.' } },
+      ],
+      expectedCode: 'DURABLE_CHAT_RUN_CANCELLED',
+      expectedMessage: /Cancelled by operator/,
+    },
+    {
+      name: 'event stream ended without terminal status',
+      durableEvents: [
+        { type: 'assistant_message_delta', payload: { content: 'Halfway through...' } },
+      ],
+      expectedCode: 'DURABLE_CHAT_STREAM_INCOMPLETE',
+      expectedMessage: /before reaching a terminal status/,
+    },
+  ];
+
+  for (const tc of cases) {
+    await withTestApiServer(async (apiBaseUrl) => {
+      const result = await runCliAsync([
+        '--durable-chat', '--api-base-url', apiBaseUrl, '--json', 'Test durable failure.',
+      ], {
+        SOGNI_API_KEY: 'test-api-key',
+        SOGNI_ALLOW_UNSAFE_API_BASE_URL: '1',
+        SOGNI_SKILL_USE_SDK_TRANSPORT: '1',
+        SOGNI_AGENT_TEST_HOSTED_API_BASE: apiBaseUrl,
+      });
+      assert.notEqual(result.exitCode, 0, tc.name);
+      const payload = JSON.parse(result.stdout.trim());
+      assert.equal(payload.success, false, tc.name);
+      assert.equal(payload.errorCode, tc.expectedCode, tc.name);
+      assert.match(payload.error, tc.expectedMessage, tc.name);
+    }, { durableEvents: tc.durableEvents });
+  }
+});
+
+test('--api-chat sends sogni_contracts=false on pure pass-through (--api-tools none --no-api-tool-execution)', async () => {
+  for (const sdkTransport of ['0', '1']) {
+    await withTestApiServer(async (apiBaseUrl, requests) => {
+      const result = await runCliAsync([
+        '--api-chat', '--api-base-url', apiBaseUrl, '--json',
+        '--api-tools', 'none', '--no-api-tool-execution',
+        'Just reply in plain text.',
+      ], {
+        SOGNI_API_KEY: 'test-api-key',
+        SOGNI_ALLOW_UNSAFE_API_BASE_URL: '1',
+        SOGNI_SKILL_USE_SDK_TRANSPORT: sdkTransport,
+        SOGNI_AGENT_TEST_HOSTED_API_BASE: apiBaseUrl,
+      });
+      assert.equal(result.exitCode, 0, `${result.stdout}${result.stderr}`);
+      const req = requests.find(r => r.url === '/v1/chat/completions');
+      assert.ok(req);
+      assert.equal(req.body.sogni_tools, false);
+      assert.equal(req.body.sogni_tool_execution, false);
+      assert.equal(req.body.sogni_contracts, false);
+    });
+  }
+});
+
+test('--api-chat --no-filter omits default system prompt without --system, but preserves explicit --system', async () => {
+  await withTestApiServer(async (apiBaseUrl, requests) => {
+    const result = await runCliAsync([
+      '--api-chat', '--api-base-url', apiBaseUrl, '--json', '--no-filter',
+      'Create a dramatic fine-art portrait.',
+    ], {
+      SOGNI_API_KEY: 'test-api-key',
+      SOGNI_ALLOW_UNSAFE_API_BASE_URL: '1',
+    });
+    assert.equal(result.exitCode, 0, `${result.stdout}${result.stderr}`);
+    const req = requests.find(r => r.url === '/v1/chat/completions');
+    assert.ok(req);
+    assert.equal(req.body.safeContentFilter, false);
+    assert.equal(req.body.messages.some(m => m.role === 'system'), false);
+    assert.equal(req.body.messages[0].role, 'user');
+  });
+
+  await withTestApiServer(async (apiBaseUrl, requests) => {
+    const result = await runCliAsync([
+      '--api-chat', '--api-base-url', apiBaseUrl, '--json', '--no-filter',
+      '--system', 'Custom studio art director.',
+      'Create a dramatic fine-art portrait.',
+    ], {
+      SOGNI_API_KEY: 'test-api-key',
+      SOGNI_ALLOW_UNSAFE_API_BASE_URL: '1',
+    });
+    assert.equal(result.exitCode, 0, `${result.stdout}${result.stderr}`);
+    const req = requests.find(r => r.url === '/v1/chat/completions');
+    assert.ok(req);
+    assert.equal(req.body.messages[0].role, 'system');
+    assert.match(req.body.messages[0].content, /Custom studio art director\./);
+  });
+});
+
+test('--api-chat resizes oversized local images to <=1024px and converts webp vision inputs', async () => {
+  const { default: sharp } = await import('sharp');
+  const tempDir = mkdtempSync(join(tmpdir(), 'sogni-agent-vision-resize-'));
+  const webpPath = join(tempDir, 'wide-reference.webp');
+  await sharp({
+    create: { width: 1600, height: 800, channels: 3, background: { r: 40, g: 120, b: 200 } },
+  }).webp().toFile(webpPath);
+
+  await withTestApiServer(async (apiBaseUrl, requests) => {
+    const result = await runCliAsync([
+      '--api-chat', '--api-base-url', apiBaseUrl, '--json',
+      '-c', SCREENSHOT_FIXTURE,
+      '-c', webpPath,
+      'Compare these two images.',
+    ], {
+      SOGNI_API_KEY: 'test-api-key',
+      SOGNI_ALLOW_UNSAFE_API_BASE_URL: '1',
+    });
+    assert.equal(result.exitCode, 0, `${result.stdout}${result.stderr}`);
+    const req = requests.find(r => r.url === '/v1/chat/completions');
+    assert.ok(req);
+    const userMsg = req.body.messages.find(m => m.role === 'user');
+    const imageParts = userMsg.content.filter(p => p.type === 'image_url');
+    assert.equal(imageParts.length, 2);
+    for (const part of imageParts) {
+      const match = /^data:(image\/(?:jpeg|png));base64,(.+)$/.exec(part.image_url.url);
+      assert.ok(match, `expected JPEG/PNG data URI, got ${part.image_url.url.slice(0, 40)}`);
+      const decoded = Buffer.from(match[2], 'base64');
+      const meta = await sharp(decoded).metadata();
+      assert.ok(Math.max(meta.width, meta.height) <= 1024, `expected <=1024px, got ${meta.width}x${meta.height}`);
+    }
+  });
+});
+
 test('--api-chat reports an error sent in the body of a 200 response', async () => {
   const server = createServer((_request, response) => {
     response.setHeader('Content-Type', 'application/json');
@@ -13509,4 +13765,70 @@ test('-c unsupported-model error hint includes seedream-5-5 / seedream-5-5-uncen
   assert.equal(exitCode, 1);
   assert.match(stderr, /does not support context images/);
   assert.match(stderr, /seedream-5-5 \/ seedream-5-5-uncensored/);
+});
+
+test('--api-chat preserves structured REST 4078 and 4063 partner-LLM billing errors with Premium Spark guidance', async () => {
+  let mode = '4078';
+  const server = createServer((req, res) => {
+    req.resume();
+    req.on('end', () => {
+      res.statusCode = 402;
+      res.setHeader('Content-Type', 'application/json');
+      if (mode === '4078') {
+        res.end(JSON.stringify({
+          error: {
+            message: 'Unlimited billing is not available for Claude Opus 5.6. Use Premium Spark Points.',
+            type: 'insufficient_quota',
+            code: 'insufficient_quota',
+            details: { code: '4078', type: 'subscription_billing_unavailable' }
+          }
+        }));
+      } else {
+        res.end(JSON.stringify({
+          error: {
+            message: 'Gemini 4 Neon requires Premium Spark Points',
+            type: 'insufficient_quota',
+            code: 'insufficient_quota',
+            details: { code: '4063', type: 'premium_payment_required' }
+          }
+        }));
+      }
+    });
+  });
+
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  const apiBaseUrl = `http://127.0.0.1:${port}`;
+  try {
+    const res4078 = await runCliAsync([
+      '--api-chat', '--api-base-url', apiBaseUrl,
+      '--llm-model', 'claude-opus-5.6', '--billing-mode', 'subscription', '--json',
+      'hello'
+    ], { SOGNI_ALLOW_UNSAFE_API_BASE_URL: '1' });
+    assert.equal(res4078.exitCode, 1);
+    const p4078 = JSON.parse(res4078.stdout.trim());
+    assert.equal(p4078.errorCode, '4078');
+    assert.equal(p4078.errorCategory, 'subscription_billing');
+    assert.equal(p4078.purchaseAction, true);
+    assert.equal(p4078.purchaseLabel, 'Get Premium Spark');
+    assert.match(p4078.hint, /Claude Opus 5\.6/);
+
+    mode = '4063';
+    const res4063 = await runCliAsync([
+      '--api-chat', '--api-base-url', apiBaseUrl,
+      '--llm-model', 'gemini-4-neon', '--token-type', 'sogni', '--json',
+      'hello'
+    ], { SOGNI_ALLOW_UNSAFE_API_BASE_URL: '1' });
+    assert.equal(res4063.exitCode, 1);
+    const p4063 = JSON.parse(res4063.stdout.trim());
+    assert.equal(p4063.errorCode, '4063');
+    assert.equal(p4063.errorType, 'COST_LIMIT_EXCEEDED');
+    assert.equal(p4063.errorCategory, 'insufficient_credits');
+    assert.equal(p4063.retryable, false);
+    assert.equal(p4063.purchaseAction, true);
+    assert.equal(p4063.purchaseLabel, 'Get Premium Spark');
+    assert.match(p4063.hint, /Premium Spark Points/i);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
 });

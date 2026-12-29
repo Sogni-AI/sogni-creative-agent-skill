@@ -5582,13 +5582,15 @@ test('happywan-uncensored and happywan-prime-uncensored resolve all aliases, enf
     assert.match(guideRun.stdout, /HappyWan/i);
   }
 
-  // Refusal guidance recommends HappyWan Uncensored before Wan 3 Uncensored and never exposes vendor names
+  // Refusal guidance recommends Wan 3 Uncensored before looser-guardrail HappyWan Uncensored and never exposes vendor names
   const modelsDoc = readFileSync(join(process.cwd(), 'references', 'models.md'), 'utf8');
   const hwIdx = modelsDoc.indexOf('HappyWan Uncensored');
   const refusalSection = modelsDoc.slice(hwIdx, modelsDoc.indexOf('## MiniMax H3 models', hwIdx));
-  const uncensoredRec = refusalSection.indexOf('use **HappyWan Uncensored**');
-  const wan3Fallback = refusalSection.indexOf('followed by **Wan 3 Uncensored**');
-  assert.ok(uncensoredRec > -1 && wan3Fallback > uncensoredRec, 'models.md must recommend HappyWan Uncensored before Wan 3 Uncensored');
+  const wan3Rec = refusalSection.indexOf('prefer **Wan 3 Uncensored**');
+  const hwVariant = refusalSection.indexOf('**HappyWan Uncensored**');
+  assert.ok(wan3Rec > -1 && hwVariant > wan3Rec, 'models.md must recommend Wan 3 Uncensored before looser-guardrail HappyWan Uncensored');
+  assert.match(refusalSection, /Image to Video \(I2V\)/);
+  assert.match(refusalSection, /reference images, and reference videos/);
   for (const docRel of ['references/models.md', 'references/video-prompting.md', 'SKILL.md', 'README.md', 'llm.txt', 'skills/video_generation.md']) {
     const text = readFileSync(join(process.cwd(), docRel), 'utf8');
     assert.doesNotMatch(text, /miorouter|mtree|strawberry1\.0/i, `${docRel} must not expose vendor names`);

@@ -798,8 +798,8 @@ re-encoding the picture: `--remix-audio film.mp4 out.mp4 --mix-audio take.mp4 --
 | `wan3-enhanced` / `wan3.0-spicy-video` | Variable | MuleRouter `w3.0-video`: Wan 3.0 Enhanced text/frame/reference/audio/video generation, fixed or smart 2-30s, native audio, 480P/720P/1080P |
 | `happywan` | Variable | HappyWan unified text/frame/reference/audio/edit/extend video, 2-45s, 24 fps, native audio, 480p/720p/1080p, 21:9, MP4/MOV, last-frame export |
 | `happywan-prime` / `happywan-fast` | Variable | HappyWan Prime faster unified video, 2-45s, 24 fps, native audio, 480p/720p/1080p, 21:9, MP4/MOV, last-frame export |
-| `happywan-uncensored` / `happywan-spicy` | Variable | HappyWan Uncensored: every HappyWan mode and limit (2-45s, 24 fps, 480p/720p/1080p, 21:9, edit/extend, up to 70 refs) without upstream moderation; requires `--no-filter` |
-| `happywan-prime-uncensored` / `happywan-prime-spicy` | Variable | HappyWan Prime Uncensored: faster uncensored HappyWan with every HappyWan mode and limit; requires `--no-filter` |
+| `happywan-uncensored` / `happywan-spicy` | Variable | HappyWan Uncensored: looser-guardrail variant with every HappyWan mode and limit (2-45s, 24 fps, 480p/720p/1080p, 21:9, edit/extend, up to 70 refs); stick to I2V, FLF, or Edit for mature scenes; requires `--no-filter` |
+| `happywan-prime-uncensored` / `happywan-prime-spicy` | Variable | HappyWan Prime Uncensored: faster looser-guardrail HappyWan with every HappyWan mode and limit (standard tends to be more consistent for mature I2V); requires `--no-filter` |
 | `minimax-h3` / `minimax-h3-t2v` | Standard | MiniMax H3 text-to-video at 24 fps with native stereo audio |
 | `minimax-h3-i2v` | Standard | MiniMax H3 first-frame image-to-video with native stereo audio |
 | `minimax-h3-flf2v` | Standard | MiniMax H3 first-frame → last-frame video; pass both `--ref` and `--ref-end` |
@@ -1260,13 +1260,17 @@ covered by Sogni Unlimited).
   HappyWan, and `happywan-uncensored` / `happywan-prime-uncensored` omit `seed`
   on the wire altogether. Regular human faces are accepted directly without a
   likeness consent agreement. Standard `happywan` and `happywan-prime` use
-  standard content moderation (explicit nudity and NSFW prompts are refused);
-  for explicit/mature material or after a HappyWan content-policy refusal (when
-  unrestricted / `--no-filter` mode is enabled), use **HappyWan Uncensored**
-  (`happywan-uncensored`) or **HappyWan Prime Uncensored**
-  (`happywan-prime-uncensored`) first (preserving 45 s duration, 21:9,
-  edit/extend, and multimodal references), followed by **Wan 3 Uncensored**
-  (`wan3.0-spicy-video`).
+  standard content moderation (explicit nudity and NSFW prompts are refused).
+  For most mature generations or after a HappyWan content-policy refusal (when
+  unrestricted / `--no-filter` mode is enabled), prefer **Wan 3 Uncensored**
+  (`wan3.0-spicy-video`) first. **HappyWan Uncensored**
+  (`happywan-uncensored`) and **HappyWan Prime Uncensored**
+  (`happywan-prime-uncensored`) are newer looser-guardrail variants that keep
+  45 s duration, 21:9, edit/extend, and multimodal references — for mature
+  scenes stick to Image to Video (I2V), First & Last Frame (FLF), or Video Edit
+  (standard `happywan-uncensored` tends to be more consistent than Prime), as in
+  Text to Video or Reference to Video the provider may heavily tone down or
+  override the prompt, reference images, and reference videos.
 - **Cost (as of 2026-12):** Sogni artist retail rates before subscription
   discounts:
   - **HappyWan (`happywan`):** $0.07/s (14 Spark/s) at 480p, $0.14/s (28 Spark/s)
@@ -1807,7 +1811,7 @@ model recommendations.
 | Wan 3 unified text/frame/reference/audio/video generation | `wan3` / `wan3.0-video` |
 | Wan 3.0 Enhanced text/frame/reference/audio/video generation | `wan3-enhanced` / `wan3.0-spicy-video` |
 | HappyWan unified video (2–45 s, 24 fps, 21:9, edit/extend, up to 70 refs) | `happywan` (or `happywan-prime` for faster rendering) |
-| HappyWan Uncensored / Prime Uncensored (mature/explicit, `--no-filter`, full 45 s / 21:9 / edit / extend parity) | `happywan-uncensored` (or `happywan-prime-uncensored`) |
+| HappyWan Uncensored / Prime Uncensored (looser-guardrail variant, `--no-filter`, I2V/FLF/Edit for mature scenes, full 45 s / 21:9 / edit / extend parity) | `happywan-uncensored` (or `happywan-prime-uncensored`) |
 | MiniMax H3 text-to-video with native stereo audio | `minimax-h3` (or `minimax-h3-t2v`) |
 | MiniMax H3 image-to-video from one first frame | `minimax-h3-i2v` with `--ref` |
 | MiniMax H3 first frame → last frame transition | `minimax-h3-flf2v` with `--ref A --ref-end B` |

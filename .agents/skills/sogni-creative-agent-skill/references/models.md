@@ -1673,7 +1673,7 @@ for visible referenced people, objects, scenes, or effects; cite the source
 `<Picture N>` or `<Video N>` in that subject definition. Reserve `<Picture N>`
 for a concrete frame or storyboard relationship, `<Video N>` for a whole-video
 edit, continuation, camera, cut, rhythm, or temporal relationship, and
-`<Audio N>` for a standalone audio asset or an explicitly enabled audio track.
+`<Audio N>` for a standalone audio asset or a reference-video soundtrack.
 
 This mirrors Seedance's loose-reference grammar — same 9 / 3 / 12 shape, same
 "give every reference one explicit job" rule — but the tag form differs: Seedance
@@ -1681,8 +1681,9 @@ uses `@Image1` / `@Video1` / `@Audio1`, H3 uses `<Picture 1>` / `<Video 1>` /
 `<Audio 1>`. Never carry one model's tags into the other's prompt.
 
 Numbering restarts per type, so the first image is `<Picture 1>` even when a
-video was attached before it. A video file does not automatically create an
-`<Audio N>` label merely because it contains sound. Submission order remains
+video was attached before it. Every soundtracked reference video automatically
+contributes an `<Audio N>` ordinal (before any standalone `--ref-audio` files);
+a silent reference video creates no `<Audio N>` label. Submission order remains
 ordinal order; never reorder or drop a reference after writing the prompt.
 
 #### One explicit job per reference

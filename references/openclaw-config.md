@@ -8,8 +8,10 @@ When installed as an OpenClaw plugin, the skill reads defaults from
 `OPENCLAW_CONFIG_PATH`). The supported config schema is defined in
 [`openclaw.plugin.json`](../openclaw.plugin.json).
 
-Example entry (values shown are sample overrides, not schema defaults — the
-CLI defaults are 512×512 images, count 1, spark tokens, prompt-hash seeds):
+Example entry (values shown are sample overrides, not schema defaults — leave
+`videoModels`, `defaultWidth`, and `defaultHeight` unset unless you want fixed
+overrides so automatic mode-specific video routing and `--target-resolution`
+work out of the box):
 
 ```json
 {
@@ -18,20 +20,10 @@ CLI defaults are 512×512 images, count 1, spark tokens, prompt-hash seeds):
       "sogni-creative-agent-skill": {
         "enabled": true,
         "config": {
-          "defaultImageModel": "z_image_turbo_bf16",
+          "defaultImageModel": "krea2_turbo_fp8_scaled",
           "defaultEditModel": "krea2_identity_edit_v2",
           "defaultPhotoboothModel": "coreml-sogniXLturbo_alpha1_ad",
           "defaultMusicModel": "minimax_music3",
-          "videoModels": {
-            "t2v": "ltx25-22b-int8_t2v_distilled",
-            "i2v": "wan_v2.2-14b-fp8_i2v_lightx2v",
-            "s2v": "wan_v2.2-14b-fp8_s2v_lightx2v",
-            "ia2v": "ltx25-22b-int8_ia2v_distilled",
-            "a2v": "ltx25-22b-int8_a2v_distilled",
-            "animate-move": "wan_v2.2-14b-fp8_animate-move_lightx2v",
-            "animate-replace": "wan_v2.2-14b-fp8_animate-replace_lightx2v",
-            "v2v": "ltx25-22b-int8_v2v_distilled"
-          },
           "defaultVideoWorkflow": "t2v",
           "defaultNetwork": "fast",
           "defaultTokenType": "spark",
@@ -48,8 +40,6 @@ CLI defaults are 512×512 images, count 1, spark tokens, prompt-hash seeds):
             "flux1-schnell-fp8": { "steps": 4, "guidance": 3.5 },
             "qwen_image_2512_fp8": { "steps": 20, "guidance": 7.5 }
           },
-          "defaultWidth": 512,
-          "defaultHeight": 512,
           "defaultCount": 1,
           "defaultFps": 16,
           "defaultDurationSec": 5,
@@ -69,6 +59,12 @@ CLI defaults are 512×512 images, count 1, spark tokens, prompt-hash seeds):
 
 Notes:
 
+- Optional `videoModels` (`t2v`, `i2v`, `s2v`, `ia2v`, `a2v`, `v2v`, `animate-move`,
+  `animate-replace`) overrides per-workflow video models, and optional
+  `defaultWidth` / `defaultHeight` override the default image/video canvas. Leave
+  them unset to let the CLI pick mode-specific MiniMax H3 FastH3 / Balanced R2V /
+  H3 Control / LTX 2.5 defaults automatically.
+
 - Seed strategies: `prompt-hash` (deterministic) or `random`.
 - `defaultNetwork` sets the Supernet every local render uses; `--network` overrides
   it for one run. With `relaxed`, a model with no Relaxed workers is refused rather
@@ -80,12 +76,12 @@ Notes:
 - `defaultEditModel` pins one model for every `-c` edit that names no `-m`
   (for example, `krea2_identity_edit_v2` for identity/person restaging or
   `krea2_general_edit_v2` for general instruction edits). Leave it unset to
-  keep the CLI's choice: `krea2_identity_edit_v1_2` for one or two
+  keep the CLI's choice: `krea2_identity_edit_v2` for one or two
   context images, `flux3_image_klein_sd_int8_convrot` for three to ten.
 - `videoModels.i2v` also governs two-image `--ref` + `--ref-end` renders:
-  when set, it overrides the built-in LTX-2.5 first/last-frame default
-  (`ltx25-22b-int8_i2v_distilled`) that otherwise applies to first/last-frame
-  pairs. Unset, single-image i2v defaults to `wan_v2.2-14b-fp8_i2v_lightx2v`.
+  when set, it overrides the built-in MiniMax H3 FastH3 Turbo first/last-frame
+  default (`minimax-h3-fastvideo-int8_flf2v_turbo`). Unset, single-image i2v
+  defaults to `minimax-h3-fastvideo-int8_i2v_turbo`.
 - `defaultCount` is clamped to the CLI's safety cap (16 unless raised with
   `SOGNI_MAX_COUNT`).
 - `mediaInboundDir` defaults to `~/.openclaw/media/inbound`; when unset and

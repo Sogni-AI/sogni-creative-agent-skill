@@ -114,14 +114,35 @@ test('--reel-plan-only --json emits a machine-readable plan', async () => {
   assert.equal(plan.transitions.length, 2);
 });
 
+test('default source reel plans use MiniMax H3 FastH3 Turbo instead of Wan 2.2 or LTX', async () => {
+  const dir = reelDir(2);
+  const r = runCli(['--source-reel', dir, '--reel-plan-only', '--json', '--no-update-check']);
+  assert.equal(r.exitCode, 0, `stderr: ${r.stderr}`);
+  const line = r.stdout.trim().split(/\r?\n/).filter(Boolean).pop();
+  const plan = JSON.parse(line);
+  assert.equal(plan.model, 'minimax-h3-fasth3-turbo');
+  assert.equal(plan.fps, 24);
+  assert.ok(Number.isInteger(plan.imageSeconds) && plan.imageSeconds >= 5, `expected integer H3 imageSeconds >= 5, got ${plan.imageSeconds}`);
+  assert.ok(Number.isInteger(plan.transitionSeconds) && plan.transitionSeconds >= 5, `expected integer H3 transitionSeconds >= 5, got ${plan.transitionSeconds}`);
+  assert.ok(
+    plan.imagePrompt.startsWith('For the target video, at 0.00 seconds into the target video, <Picture 1> (from [Shot 1]) is fully referenced.\n'),
+    `expected official I2V alignment line, got: ${plan.imagePrompt}`,
+  );
+  assert.ok(
+    plan.transitions[0].prompt.startsWith('How the reference pictures align with the target video — Picture 1 (from Shot 1) aligns with the 0.00-second mark of the target video; Picture 2 (from Shot 1) aligns with the 5.17-second mark of the target video.\n'),
+    `expected official FLF2V alignment line with no prepended prose, got: ${plan.transitions[0].prompt}`,
+  );
+  assert.match(plan.imagePrompt, /non_diegetic_music: N\/A$/);
+});
+
 test('Wan 2.2 reels refuse a --reel-target-resolution above 1024', async () => {
   // Wan 2.2 renders at most 1,048,576 pixels per frame (1024x1024), so its short
   // side can never exceed 1024; the reel refuses rather than rendering smaller.
   const dir = reelDir(2);
-  const r = runCli(['--source-reel', dir, '--reel-plan-only', '--reel-target-resolution', '1080', '--no-update-check']);
+  const r = runCli(['--source-reel', dir, '--reel-plan-only', '-m', 'wan_v2.2-14b-fp8_i2v_lightx2v', '--reel-target-resolution', '1080', '--no-update-check']);
   assert.notEqual(r.exitCode, 0);
   assert.match(r.stderr + r.stdout, /Wan 2\.2 cannot render 1080p/);
-  const ok = runCli(['--source-reel', dir, '--reel-plan-only', '--reel-target-resolution', '1024', '--no-update-check']);
+  const ok = runCli(['--source-reel', dir, '--reel-plan-only', '-m', 'wan_v2.2-14b-fp8_i2v_lightx2v', '--reel-target-resolution', '1024', '--no-update-check']);
   assert.equal(ok.exitCode, 0, `stderr: ${ok.stderr}`);
 });
 
@@ -144,4 +165,6 @@ test('--network reaches the child renders a reel starts', async () => {
   );
   const state = JSON.parse(readFileSync(env.SOGNI_AGENT_TEST_STATE_PATH, 'utf8'));
   assert.equal(state.lastVideoProject?.network, 'relaxed');
+  assert.equal(state.lastVideoProject?.modelId, 'minimax-h3-fastvideo-int8_i2v_turbo');
+  assert.equal(state.lastVideoProject?.fps, 24);
 });

@@ -12,12 +12,12 @@
     "properties": {
       "defaultImageModel": {
         "type": "string",
-        "default": "z_image_turbo_bf16",
+        "default": "krea2_turbo_fp8_scaled",
         "description": "Default model for text-to-image."
       },
       "defaultEditModel": {
         "type": "string",
-        "description": "Default model for image editing when context images are provided (e.g. krea2_identity_edit_v2 for identity/person edits or krea2_general_edit_v2 for general instruction edits). Unset: krea2_identity_edit_v1_2 for one or two context images, flux3_image_klein_sd_int8_convrot for three to ten."
+        "description": "Default model for image editing when context images are provided (e.g. krea2_identity_edit_v2 for identity/person edits or krea2_general_edit_v2 for general instruction edits). Unset: krea2_identity_edit_v2 for one or two context images, flux3_image_klein_sd_int8_convrot for three to ten."
       },
       "defaultPhotoboothModel": {
         "type": "string",
@@ -32,16 +32,16 @@
       "videoModels": {
         "type": "object",
         "additionalProperties": false,
-        "description": "Override per-workflow default video models.",
+        "description": "Optional per-workflow default video model overrides. Leave unset so the CLI automatically picks MiniMax H3 FastH3 Turbo (T2V/I2V/FLF2V/IA2V/FLFA2V/A2V), Balanced R2V, MiniMax H3 Control (standard V2V), and LTX 2.5 (outpaint/detailer).",
         "properties": {
-          "t2v": { "type": "string", "default": "ltx25-22b-int8_t2v_distilled" },
-          "i2v": { "type": "string", "default": "wan_v2.2-14b-fp8_i2v_lightx2v" },
-          "s2v": { "type": "string", "default": "wan_v2.2-14b-fp8_s2v_lightx2v" },
-          "ia2v": { "type": "string", "default": "ltx25-22b-int8_ia2v_distilled" },
-          "a2v": { "type": "string", "default": "ltx25-22b-int8_a2v_distilled" },
-          "v2v": { "type": "string", "default": "ltx25-22b-int8_v2v_distilled" },
-          "animate-move": { "type": "string", "default": "wan_v2.2-14b-fp8_animate-move_lightx2v" },
-          "animate-replace": { "type": "string", "default": "wan_v2.2-14b-fp8_animate-replace_lightx2v" }
+          "t2v": { "type": "string" },
+          "i2v": { "type": "string" },
+          "s2v": { "type": "string" },
+          "ia2v": { "type": "string" },
+          "a2v": { "type": "string" },
+          "v2v": { "type": "string" },
+          "animate-move": { "type": "string" },
+          "animate-replace": { "type": "string" }
         }
       },
       "defaultVideoWorkflow": {

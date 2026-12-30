@@ -79,18 +79,41 @@ To split a finished image into editable transparent PNGs, use `sogni-agent --dec
   render, or remove their media, personas or memories.
 - Use paths the user supplied. If an agent host exposes inbound attachments,
   run `sogni-agent-hermes --json --list-media` instead of guessing filenames.
-- Honor an explicitly requested model. Otherwise use the CLI defaults and
-  consult [models.md](references/models.md) only when model selection matters.
+- Honor an explicitly requested model. When the user hasn't chosen one, do
+  **not** default new general work to Wan 2.2, Qwen Image / Qwen Image Edit,
+  SDXL, or LTX (unless requested or required by a dedicated legacy feature
+  such as LTX-2.3 voice identity). If plan coverage is unknown,
+  check `sogni-agent-hermes --json --balance` once. On **Sogni Unlimited**,
+  prefer covered Supernet models: **Krea 2** (`krea2_turbo_fp8_scaled`,
+  `krea2_identity_edit_v2`, `krea2_general_edit_v2`, or
+  `flux3_image_klein_sd_int8_convrot` for type/design/3–10 refs and
+  `--multi-angle`) and **MiniMax
+  H3** (`minimax-h3-fasth3-turbo`, `minimax-h3-fasth3-i2v-turbo`,
+  `minimax-h3-fasth3-flf2v-turbo`, `minimax-h3-fasth3-ia2v-turbo`, or Balanced
+  `minimax-h3-balanced`, `minimax-h3-i2v-balanced`, `minimax-h3-flf2v-balanced`,
+  `minimax-h3-r2v-balanced`), plus **MiniMax Music 3**, **Qwen3-TTS**
+  (`--speech`), and **RTX VSR / RelayVSR**. When **not** on Unlimited — or when
+  the user wants flagship prompt adherence, typography, or multi-reference
+  consistency — recommend modern **Premium vendor** models (Seedream 5.5
+  Standard `seedream-5-5`, `gpt-image-2.6-flare`, `gpt-image-2.6-sunburst`,
+  `seedance2-6`, `seedance2-6-flash`, `happywan`, `wan3`); before any
+  unrequested Premium Spark upgrade, run `--quote` and briefly note the Premium
+  Spark cost (respect an already-authorized budget without re-asking). Check
+  `sogni-agent-hermes --list-models --model-tag popular` and
+  [models.md](references/models.md).
 - Pick an image edit's model from what the request means: a person's likeness or
-  restaging `krea2_identity_edit_v2` (refBoost 2; legacy `krea2_identity_edit_v1_2`
-  remains the `-c` default for one or two images), general instruction edits
+  restaging `krea2_identity_edit_v2` (the `-c` default for one or two images,
+  refBoost 2; active v1.2 `krea2_identity_edit_v1_2` remains available for
+  directional relighting or tighter framing), general instruction edits
   (removals, recolors, relight, swaps, restyle, product shots)
   `krea2_general_edit_v2` (refBoost 4), type or graphic design
   `flux3_image_klein_sd_int8_convrot` (the default for three to ten), NSFW
-  `dark_beast_krea2_identity_edit_v2` / `dark_beast_krea2_general_edit_v2` (or
-  legacy `dark_beast_krea2_identity_edit_v1_2`), and the best result with
-  Premium Spark `gpt-image-2.5-sunburst`. Never choose Qwen Image Edit, an
-  older model, unless the user names it.
+  (with `--no-filter`) `dark_beast_krea2_identity_edit_v2` /
+  `dark_beast_krea2_general_edit_v2` (or active v1.2
+  `dark_beast_krea2_identity_edit_v1_2`), and the best result with Premium
+  Spark `seedream-5-5` / `gpt-image-2.6-flare` / `gpt-image-2.6-sunburst`.
+  Never choose Qwen Image Edit, an older model, unless the user names it or
+  uses `--multi-angle`.
 - Answer capability questions without generating. Stop at text for a writing or
   review request and at a still for a storyboard-image request. Continue through
   a requested images-to-video sequence unless the user requested a review pause.
@@ -121,9 +144,11 @@ sogni-agent-hermes --remove-background ./source.png -o ./cutout.png
 sogni-agent-hermes --music --duration 30 -o ./score.mp3 "instrumental ambient score, 70 BPM, E minor"
 sogni-agent-hermes --speech --speech-voice ryan -o ./speech.wav "Welcome to the story."
 
-# Generate or edit an image
+# Generate or edit an image (Krea 2 Turbo default on Supernet, or Seedream 5.5 Standard on Premium Spark)
 sogni-agent-hermes -o ./image.png "cinematic moonlit mountain lake"
-sogni-agent-hermes -c ./source.png -o ./edited.png "make it night; add fireflies"
+sogni-agent-hermes -m seedream-5-5 -o ./image-premium.png "cinematic moonlit mountain lake"
+sogni-agent-hermes -c ./source.png -m krea2_general_edit_v2 -o ./edited.png "make it night; add fireflies"
+sogni-agent-hermes -c ./person.png -m krea2_identity_edit_v2 -o ./portrait.png "studio editorial headshot, soft key light, same identity"
 sogni-agent-hermes -m seedream-5-0-pro-uncensored -c ./portrait.png -o ./seedream.png "the person in Image 1 on a rooftop at dusk"
 sogni-agent-hermes -m seedream-5-5-uncensored -w 2816 -h 1584 -o ./seedream55.png "a neon street market at night, wide photo"
 
@@ -136,10 +161,11 @@ sogni-agent-hermes --upscale-video ./clip.mp4 --upscale-model relayvsr -o ./clip
 # Promptless RelayVSR video upscale to 4K
 sogni-agent-hermes --upscale-video ./clip.mp4 --upscale-model relayvsr --upscale-resolution 2160 -o ./clip-2160p.mp4
 
-# Generate or animate video
-sogni-agent-hermes --video -o ./video.mp4 "a paper dragon takes flight"
-sogni-agent-hermes --video --ref ./start.png -o ./animated.mp4 "the cyclist stands on the pedals and sprints out of frame as the camera whip-pans to follow"
-sogni-agent-hermes --video --ref ./first.png --ref-end ./last.png -o ./transition.mp4 "A wide shot opens on the dim hallway of the first frame as the camera pushes through the doorway, the overhead lights flickering on one by one across the polished floor, and arrives on the bright room of the final frame while footsteps echo and a switch clicks."
+# Generate or animate video (prefer MiniMax H3 on Supernet, or Seedance 2.6 / HappyWan / Wan 3 on Premium Spark)
+sogni-agent-hermes --video -m minimax-h3-fasth3-t2v-turbo --duration 8 -o ./video.mp4 "<three-field H3 prompt>"
+sogni-agent-hermes --video -m minimax-h3-fasth3-i2v-turbo --ref ./start.png --duration 8 -o ./animated.mp4 "<I2V preamble plus three-field H3 prompt>"
+sogni-agent-hermes --video -m minimax-h3-fasth3-flf2v-turbo --ref ./first.png --ref-end ./last.png --duration 8 -o ./transition.mp4 "<FLF2V preamble plus three-field H3 prompt>"
+sogni-agent-hermes --video -m seedance2-6 --target-resolution 1080 --duration 8 -o ./seedance26.mp4 "<Seedance prompt with time-coded beats>"
 sogni-agent-hermes --video -m minimax-h3-fasth3-ia2v-turbo --ref ./first.png --ref-audio ./voice.m4a --duration 8 -o ./talking.mp4 "<I2V preamble plus three-field H3 prompt>"
 sogni-agent-hermes --video -m seedance2-5 -c ./courier.png --target-resolution 1080 --duration 8 -o ./seedance-1080p.mp4 "A low tracking shot follows a courier sprinting through a rain-soaked night market, stall awnings and paper lanterns whipping past the lens. Use @Image1 for the courier's face and yellow jacket. 0-3s: she vaults the turnstile at the market gate and lands mid-stride, rain spraying off her shoulders as two stall keepers jerk back. 3-6s: she skids around a fruit stall on the wet tiles, one hand slapping the counter to swing her through the turn, and a flock of pigeons bursts up from the crates she clips. 6-8s: she bursts out into the open street, chest heaving, the neon signs behind her smearing into streaks of color as the camera holds level with her. Rain hiss, slapping footsteps, beating wings, a vendor shouting in the distance. Her yellow jacket and face stay the same in every frame."
 sogni-agent-hermes --video -m wan3 --target-resolution 1080 --duration 8 -o ./wan3.mp4 'a presenter says "Welcome" in a detailed studio'
@@ -152,7 +178,8 @@ sogni-agent-hermes --video -m happywan-prime --reference-task-type edit --ref-vi
 # Generate music
 sogni-agent-hermes --music -o ./soundtrack.mp3 "30-second ambient synth theme"
 
-# Inspect state and available media
+# Inspect state, popular models, and available media
+sogni-agent-hermes --list-models --model-tag popular
 sogni-agent-hermes --last --json
 sogni-agent-hermes --json --list-media
 sogni-agent-hermes --help

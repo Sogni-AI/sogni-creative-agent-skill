@@ -1489,11 +1489,11 @@ test('--upscale-video explains the RelayVSR availability refusal', () => {
   assert.match(stderr, /nothing was charged/);
 });
 
-test('a context edit without -m uses Krea 2 Identity Edit, never Qwen Image Edit', () => {
+test('a context edit without -m uses Krea 2 Identity Edit V2, never Qwen Image Edit', () => {
   const { exitCode, state } = runCli(['-c', SCREENSHOT_FIXTURE, 'make the background a beach']);
 
   assert.equal(exitCode, 0);
-  assert.equal(state?.lastEditProject?.modelId, 'krea2_identity_edit_v1_2');
+  assert.equal(state?.lastEditProject?.modelId, 'krea2_identity_edit_v2');
 });
 
 test('a context edit without -m uses FLUX 3 Image Klein for more references than Krea takes', () => {
@@ -1604,7 +1604,7 @@ test('Krea identity edit preserves explicitly supplied execution controls', () =
   assert.equal(state.lastEditProject.scheduler, 'beta');
 });
 
-test('multi-angle edits preserve their configured sampler and scheduler defaults', () => {
+test('multi-angle defaults to FLUX 3 Image Klein without Qwen LoRA and keeps sampler/scheduler defaults', () => {
   const { exitCode, state } = runCli([
     '--multi-angle',
     '-c', SCREENSHOT_FIXTURE,
@@ -1614,8 +1614,24 @@ test('multi-angle edits preserve their configured sampler and scheduler defaults
 
   assert.equal(exitCode, 0);
   assert.ok(state?.lastEditProject, 'createImageEditProject was called');
+  assert.equal(state.lastEditProject.modelId, 'flux3_image_klein_sd_int8_convrot');
   assert.equal(state.lastEditProject.sampler, 'euler');
   assert.equal(state.lastEditProject.scheduler, 'simple');
+  assert.equal(state.lastEditProject.loras, undefined);
+  assert.doesNotMatch(state.lastEditProject.positivePrompt, /<sks>/);
+
+  // Explicit legacy Qwen Image Edit keeps the Multiple Angles <sks> LoRA.
+  const qwenRun = runCli([
+    '--multi-angle',
+    '-m', 'qwen_image_edit_2511_fp8_lightning',
+    '-c', SCREENSHOT_FIXTURE,
+    '--azimuth', 'front-right',
+    'studio portrait',
+  ]);
+  assert.equal(qwenRun.exitCode, 0);
+  assert.equal(qwenRun.state.lastEditProject.modelId, 'qwen_image_edit_2511_fp8_lightning');
+  assert.deepEqual(qwenRun.state.lastEditProject.loras, ['multiple_angles']);
+  assert.match(qwenRun.state.lastEditProject.positivePrompt, /^<sks> /);
 });
 
 test('Dark Beast Krea 2 text generation uses live catalog defaults', () => {
@@ -2563,22 +2579,22 @@ test('t2v rejects reference assets', () => {
 });
 
 test('i2v requires ref and/or ref-end', () => {
-  expectCliError(['--video', '--workflow', 'i2v', 'a cat'], 'i2v requires --ref and/or --ref-end.');
+  expectCliError(['--video', '--workflow', 'i2v', 'a cat'], 'MiniMax H3 i2v requires exactly one endpoint');
 });
 
 test('s2v requires both ref and ref-audio', () => {
-  expectCliError(['--video', '--workflow', 's2v', '--ref', 'screenshot.jpg', 'a cat'], 's2v requires both --ref and --ref-audio.');
+  expectCliError(['--video', '--workflow', 's2v', '--ref', 'screenshot.jpg', 'a cat'], 'ia2v requires --ref and --ref-audio.');
 });
 
 test('ia2v requires both ref and ref-audio', () => {
-  expectCliError(['--video', '--workflow', 'ia2v', '--ref', 'screenshot.jpg', 'a cat'], 'ia2v requires both --ref and --ref-audio.');
+  expectCliError(['--video', '--workflow', 'ia2v', '--ref', 'screenshot.jpg', 'a cat'], 'ia2v requires --ref and --ref-audio.');
 });
 
 test('a2v requires ref-audio only', () => {
   expectCliError(['--video', '--workflow', 'a2v', 'a cat'], 'a2v requires --ref-audio.');
 });
 
-test('audio-only video input infers a2v and LTX audio-to-video default model', () => {
+test('audio-only video input infers a2v and MiniMax H3 FastH3 audio-to-video default model', () => {
   const { exitCode, state } = runCli([
     '--video',
     '--ref-audio', SCREENSHOT_FIXTURE,
@@ -2586,12 +2602,12 @@ test('audio-only video input infers a2v and LTX audio-to-video default model', (
   ]);
   assert.equal(exitCode, 0);
   assert.ok(state?.lastVideoProject, 'createVideoProject was called');
-  assert.equal(state.lastVideoProject.modelId, 'ltx25-22b-int8_a2v_distilled');
+  assert.equal(state.lastVideoProject.modelId, 'minimax-h3-fastvideo-int8_a2v_turbo');
   assert.equal(state.lastVideoProject.referenceAudio != null, true);
   assert.equal(state.lastVideoProject.referenceImage == null, true);
 });
 
-test('image plus audio infers LTX image-audio-to-video instead of WAN s2v by default', () => {
+test('image plus audio infers MiniMax H3 FastH3 image-audio-to-video by default', () => {
   const { exitCode, state } = runCli([
     '--video',
     '--ref', SCREENSHOT_FIXTURE,
@@ -2600,12 +2616,12 @@ test('image plus audio infers LTX image-audio-to-video instead of WAN s2v by def
   ]);
   assert.equal(exitCode, 0);
   assert.ok(state?.lastVideoProject, 'createVideoProject was called');
-  assert.equal(state.lastVideoProject.modelId, 'ltx25-22b-int8_ia2v_distilled');
+  assert.equal(state.lastVideoProject.modelId, 'minimax-h3-fastvideo-int8_ia2v_turbo');
   assert.equal(state.lastVideoProject.referenceImage != null, true);
   assert.equal(state.lastVideoProject.referenceAudio != null, true);
 });
 
-test('lip-sync image plus audio prompt infers WAN s2v', () => {
+test('lip-sync image plus audio prompt defaults to MiniMax H3 FastH3 IA2V (never Wan 2.2)', () => {
   const { exitCode, state } = runCli([
     '--video',
     '--ref', SCREENSHOT_FIXTURE,
@@ -2614,19 +2630,19 @@ test('lip-sync image plus audio prompt infers WAN s2v', () => {
   ]);
   assert.equal(exitCode, 0);
   assert.ok(state?.lastVideoProject, 'createVideoProject was called');
-  assert.equal(state.lastVideoProject.modelId, 'wan_v2.2-14b-fp8_s2v_lightx2v');
+  assert.equal(state.lastVideoProject.modelId, 'minimax-h3-fastvideo-int8_ia2v_turbo');
   assert.equal(state.lastVideoProject.referenceImage != null, true);
   assert.equal(state.lastVideoProject.referenceAudio != null, true);
 });
 
-test('text-to-video defaults to LTX 2.5 for native audio capable generation', () => {
+test('text-to-video defaults to MiniMax H3 FastH3 Turbo for native audio capable generation', () => {
   const { exitCode, state } = runCli([
     '--video',
     'a narrator says "welcome to the story" while ocean waves crash'
   ]);
   assert.equal(exitCode, 0);
   assert.ok(state?.lastVideoProject, 'createVideoProject was called');
-  assert.equal(state.lastVideoProject.modelId, 'ltx25-22b-int8_t2v_distilled');
+  assert.equal(state.lastVideoProject.modelId, 'minimax-h3-fastvideo-int8_t2v_turbo');
   assert.equal(state.lastVideoProject.fps, 24);
 });
 
@@ -3825,7 +3841,7 @@ test('target resolution scales video short side while preserving aspect', () => 
   ]);
   assert.equal(exitCode, 0);
   assert.ok(state?.lastVideoProject, 'createVideoProject was called');
-  assert.equal(state.lastVideoProject.modelId, 'ltx25-22b-int8_t2v_distilled');
+  assert.equal(state.lastVideoProject.modelId, 'minimax-h3-fastvideo-int8_t2v_turbo');
   assert.equal(state.lastVideoProject.width, 1344);
   assert.equal(state.lastVideoProject.height, 768);
 });
@@ -3837,8 +3853,9 @@ test('video preflight infers natural-language duration and bare resolution tier'
   ]);
   assert.equal(exitCode, 0);
   assert.ok(state?.lastVideoProject, 'createVideoProject was called');
-  assert.equal(state.lastVideoProject.duration, 12);
-  assert.equal(state.lastVideoProject.width, 1216);
+  assert.equal(state.lastVideoProject.modelId, 'minimax-h3-fastvideo-int8_t2v_turbo');
+  assert.equal(state.lastVideoProject.frames, 294);
+  assert.equal(state.lastVideoProject.width, 1248);
   assert.equal(state.lastVideoProject.height, 704);
 });
 
@@ -3849,7 +3866,8 @@ test('video preflight infers orientation-qualified resolution pixels', () => {
   ]);
   assert.equal(exitCode, 0);
   assert.ok(state?.lastVideoProject, 'createVideoProject was called');
-  assert.equal(state.lastVideoProject.duration, 12);
+  assert.equal(state.lastVideoProject.modelId, 'minimax-h3-fastvideo-int8_t2v_turbo');
+  assert.equal(state.lastVideoProject.frames, 294);
   assert.equal(state.lastVideoProject.width, 704);
   assert.equal(state.lastVideoProject.height, 1280);
 });
@@ -3861,8 +3879,9 @@ test('video preflight applies explicit aspect ratios after model defaults', () =
   ]);
   assert.equal(exitCode, 0);
   assert.ok(state?.lastVideoProject, 'createVideoProject was called');
-  assert.equal(state.lastVideoProject.width, 1088);
-  assert.equal(state.lastVideoProject.height, 1920);
+  assert.equal(state.lastVideoProject.modelId, 'minimax-h3-fastvideo-int8_t2v_turbo');
+  assert.equal(state.lastVideoProject.width, 736);
+  assert.equal(state.lastVideoProject.height, 1344);
 });
 
 test('literal video prompt bypasses prompt guardrail rewriting', () => {
@@ -4595,11 +4614,11 @@ test('--last-image participates in video workflow inference', () => {
 
   assert.equal(exitCode, 0);
   assert.ok(state?.lastVideoProject, 'createVideoProject was called');
-  assert.equal(state.lastVideoProject.modelId, 'ltx25-22b-int8_i2v_distilled');
+  assert.equal(state.lastVideoProject.modelId, 'minimax-h3-fastvideo-int8_i2v_turbo');
   assert.equal(state.lastVideoProject.referenceImage != null, true);
 });
 
-test('two-image first/last-frame animation defaults to the LTX-2.5 FLF workflow', () => {
+test('two-image first/last-frame animation defaults to MiniMax H3 FastH3 FLF2V', () => {
   const { exitCode, state } = runCli([
     '--video',
     '--ref', SCREENSHOT_FIXTURE,
@@ -4609,7 +4628,7 @@ test('two-image first/last-frame animation defaults to the LTX-2.5 FLF workflow'
 
   assert.equal(exitCode, 0);
   assert.ok(state?.lastVideoProject, 'createVideoProject was called');
-  assert.equal(state.lastVideoProject.modelId, 'ltx25-22b-int8_i2v_distilled');
+  assert.equal(state.lastVideoProject.modelId, 'minimax-h3-fastvideo-int8_flf2v_turbo');
   assert.ok(state.lastVideoProject.referenceImage);
   assert.ok(state.lastVideoProject.referenceImageEnd);
   assert.equal(state.lastVideoProject.loras, undefined);
@@ -5806,84 +5825,77 @@ test('10Eros requires the sensitive-content filter off without a LoRA too', () =
   );
 });
 
-test('10Eros alias forwards DR34ML4Y and its default strength for adult I2V', () => {
+test('retired 10Eros aliases fail cleanly and point to MiniMax H3 Singularity V3', () => {
+  for (const selector of ['10eros', 'ltx23-eros', 'ltx23-22b-10eros-v1.4-fp8mixed_i2v']) {
+    const { exitCode, stderr } = runCli([
+      '--video',
+      '--ref', SCREENSHOT_FIXTURE,
+      '-m', selector,
+      '--no-filter',
+      'Test motion prompt'
+    ]);
+    assert.equal(exitCode, 1, selector);
+    assert.match(stderr, /has been retired on Sogni/i, selector);
+    assert.match(stderr, /minimax-h3-r2v-prism --ref <image> --no-filter/, selector);
+  }
+});
+
+test('-Q quality preset does not break -c image editing', () => {
+  const { exitCode, state } = runCli([
+    '-Q', 'pro',
+    '-c', SCREENSHOT_FIXTURE,
+    'Change the background to a warm studio backdrop'
+  ]);
+  assert.equal(exitCode, 0);
+  assert.equal(state?.lastEditProject?.modelId, 'krea2_identity_edit_v2');
+});
+
+test('bare --ref plus --ref-video routes to MiniMax H3 ControlNet instead of Wan 2.2 animate-move', () => {
   const { exitCode, state } = runCli([
     '--video',
     '--ref', SCREENSHOT_FIXTURE,
-    '-m', '10eros',
-    '--lora', 'dr34ml4y-v3',
-    '--no-filter',
-    'Test motion prompt, d0gg1e'
-  ], {
-    SOGNI_AGENT_TEST_MODEL_TIERS_JSON: JSON.stringify({
-      status: 'success',
-      data: {
-        model: {
-          id: 'ltx23-22b-10eros-v1.4-fp8mixed_i2v',
-          parameters: {
-            steps: { min: 9, max: 9, default: 9 },
-            guidance: { min: 1, max: 1, default: 1 }
-          }
-        }
-      }
-    })
-  });
-
+    '--ref-video', SCREENSHOT_FIXTURE,
+    'Follow the motion in neon studio lighting'
+  ]);
   assert.equal(exitCode, 0);
-  assert.equal(state.lastVideoProject.modelId, 'ltx23-22b-10eros-v1.4-fp8mixed_i2v');
-  assert.equal(state.lastVideoProject.disableNSFWFilter, true);
-  assert.deepEqual(state.lastVideoProject.loras, ['dr34ml4y-v3']);
-  assert.deepEqual(state.lastVideoProject.loraStrengths, [1]);
-  assert.equal(state.lastVideoProject.steps, 9);
-  assert.equal(state.lastVideoProject.guidance, 1);
+  assert.ok(state?.lastVideoProject, 'createVideoProject was called');
+  assert.equal(state.lastVideoProject.modelId, 'minimax-h3-ref2va-fp8_v2v_controlnet');
+  assert.equal(state.lastVideoProject.controlNet?.name, 'pose');
 });
 
-test('10Eros forwards DR34ML4Y without requiring an action token', () => {
-  const { exitCode, state } = runCli([
+test('implicit FastH3 ignores legacy --steps/--guidance and snaps --frames while explicit -m stays strict', () => {
+  const implicit = runCli([
     '--video',
-    '--ref', SCREENSHOT_FIXTURE,
-    '-m', '10eros',
-    '--lora', 'dr34ml4y-v3',
-    '--no-filter',
-    'A continuous mature-theme motion prompt'
+    '--steps', '20',
+    '--guidance', '1',
+    '--frames', '121',
+    'A calm alpine sunrise over mist'
   ]);
+  assert.equal(implicit.exitCode, 0);
+  assert.equal(implicit.state?.lastVideoProject?.modelId, 'minimax-h3-fastvideo-int8_t2v_turbo');
+  assert.equal(implicit.state?.lastVideoProject?.frames, 124);
+  assert.equal(implicit.state?.lastVideoProject?.steps, undefined);
+  assert.match(implicit.stderr, /ignoring --steps and --guidance/i);
+  assert.match(implicit.stderr, /Adjusted --frames from 121 to 124/i);
 
-  assert.equal(exitCode, 0);
-  assert.deepEqual(state.lastVideoProject.loras, ['dr34ml4y-v3']);
-  assert.deepEqual(state.lastVideoProject.loraStrengths, [1]);
+  expectCliError(
+    ['--video', '-m', 'minimax-h3-fasth3-t2v-turbo', '--steps', '20', 'A calm alpine sunrise'],
+    'MiniMax H3 uses fixed sampling settings; omit --steps and --guidance.'
+  );
+  expectCliError(
+    ['--video', '-m', 'minimax-h3-fasth3-t2v-turbo', '--frames', '121', 'A calm alpine sunrise'],
+    'MiniMax H3 frames must be 124 + n×17'
+  );
 });
 
-test('10Eros keyframes do not attach the incompatible transition LoRA', () => {
+test('implicit --video at 1080p routes to FastH3 Two-Stage instead of shrinking to 768p', () => {
   const { exitCode, state } = runCli([
     '--video',
-    '--ref', SCREENSHOT_FIXTURE,
-    '--ref-end', SCREENSHOT_FIXTURE,
-    '-m', '10eros',
-    '--no-filter',
-    'One uninterrupted test motion'
+    '--target-resolution', '1080',
+    'A slow aerial shot over terraced emerald rice fields at dawn'
   ]);
-
   assert.equal(exitCode, 0);
-  assert.equal(state.lastVideoProject.modelId, 'ltx23-22b-10eros-v1.4-fp8mixed_i2v');
-  assert.ok(state.lastVideoProject.referenceImage);
-  assert.ok(state.lastVideoProject.referenceImageEnd);
-  assert.equal(state.lastVideoProject.loras, undefined);
-  assert.doesNotMatch(state.lastVideoProject.positivePrompt, /\bzhuanchang\b/);
-});
-
-test('10Eros supports last-frame-only generation', () => {
-  const { exitCode, state } = runCli([
-    '--video',
-    '--ref-end', SCREENSHOT_FIXTURE,
-    '-m', '10eros',
-    '--no-filter',
-    'The continuous shot resolves precisely into the supplied final frame'
-  ]);
-
-  assert.equal(exitCode, 0);
-  assert.equal(state.lastVideoProject.modelId, 'ltx23-22b-10eros-v1.4-fp8mixed_i2v');
-  assert.equal(state.lastVideoProject.referenceImage, undefined);
-  assert.ok(state.lastVideoProject.referenceImageEnd);
+  assert.equal(state?.lastVideoProject?.modelId, 'minimax-h3-fastvideo-int8_t2v_turbo_2stage');
 });
 
 test('non-Turbo video rejects sampler/scheduler options', () => {
@@ -7146,6 +7158,97 @@ test('live model filter flags require a model discovery action', () => {
   assert.match(stderr, /require --list-models or --search-models/);
 });
 
+test('--list-models filters by popular and audio tags while keeping canonical TSV names', () => {
+  const catalog = testModelCatalog([
+    {
+      id: 'krea2_identity_edit_v2',
+      name: 'Krea 2 Identity Edit V2',
+      media: 'image',
+      workerCount: 200,
+      tags: ['new', 'popular', 'standard', 'uncensored']
+    },
+    {
+      id: 'minimax-h3-fastvideo-int8_i2v_turbo',
+      name: 'MiniMax H3 FastH3 Turbo I2V',
+      media: 'video',
+      workerCount: 300,
+      tags: ['audio', 'fast', 'new', 'popular', 'standard', 'uncensored']
+    },
+    {
+      id: 'qwen_image_edit_2511_fp8',
+      name: 'Qwen Image Edit 2511',
+      media: 'image',
+      workerCount: 20,
+      tags: ['standard']
+    }
+  ]);
+
+  const popularJson = runCli(['--json', '--list-models', '--model-tag', 'popular'], {
+    SOGNI_AGENT_TEST_MODEL_CATALOG_JSON: catalog
+  });
+  assert.equal(popularJson.exitCode, 0);
+  const popularPayload = JSON.parse(popularJson.stdout.trim());
+  assert.deepEqual(
+    popularPayload.models.map(model => model.id),
+    ['minimax-h3-fastvideo-int8_i2v_turbo', 'krea2_identity_edit_v2']
+  );
+
+  const audioJson = runCli(['--json', '--list-models', '--model-tag', 'audio'], {
+    SOGNI_AGENT_TEST_MODEL_CATALOG_JSON: catalog
+  });
+  assert.equal(audioJson.exitCode, 0);
+  assert.deepEqual(
+    JSON.parse(audioJson.stdout.trim()).models.map(model => model.id),
+    ['minimax-h3-fastvideo-int8_i2v_turbo']
+  );
+
+  const tsv = runCli(['--list-models', '--model-tag', 'popular'], {
+    SOGNI_AGENT_TEST_MODEL_CATALOG_JSON: catalog
+  });
+  assert.equal(tsv.exitCode, 0);
+  const lines = tsv.stdout.trim().split('\n');
+  assert.equal(lines[1], 'MEDIA\tWORKERS\tMODEL ID\tTAGS\tNAME');
+  const dataRows = lines.slice(2).map(line => line.split('\t'));
+  assert.equal(dataRows.length, 2);
+  assert.equal(dataRows[0].length, 5);
+  assert.equal(dataRows[0][4], 'MiniMax H3 FastH3 Turbo I2V');
+  assert.equal(dataRows[1][4], 'Krea 2 Identity Edit V2');
+});
+
+test('--search-models audio performs text search even for models without a tags array', () => {
+  const catalog = testModelCatalog([
+    {
+      id: 'seed_audio_1_5_generate',
+      name: 'Seed Audio 1.5 Generate',
+      media: 'audio',
+      workerCount: 4
+    },
+    {
+      id: 'minimax-h3-fastvideo-int8_i2v_turbo',
+      name: 'MiniMax H3 FastH3 Turbo I2V',
+      media: 'video',
+      workerCount: 15,
+      tags: ['popular', 'audio']
+    },
+    {
+      id: 'krea2_turbo_fp8_scaled',
+      name: 'Krea 2 Turbo',
+      media: 'image',
+      workerCount: 30,
+      tags: ['popular']
+    }
+  ]);
+
+  const res = runCli(['--json', '--search-models', 'audio'], {
+    SOGNI_AGENT_TEST_MODEL_CATALOG_JSON: catalog
+  });
+  assert.equal(res.exitCode, 0);
+  const ids = JSON.parse(res.stdout.trim()).models.map(model => model.id);
+  assert.ok(ids.includes('seed_audio_1_5_generate'), `expected untagged audio model in search results, got: ${ids.join(', ')}`);
+  assert.ok(ids.includes('minimax-h3-fastvideo-int8_i2v_turbo'), `expected audio-tagged video model in search results, got: ${ids.join(', ')}`);
+  assert.ok(!ids.includes('krea2_turbo_fp8_scaled'));
+});
+
 const TEST_KREA_MODEL_IDS = [
   'krea2_turbo_fp8_scaled',
   'krea2_identity_edit_v2',
@@ -7974,7 +8077,7 @@ test('--api-workflow applies workflow title to generated durable input', async (
   });
 });
 
-test('--api-workflow storyboard-video defaults to GPT Image 2.5 Sunburst and Seedance 2.5 at 1080p', async () => {
+test('--api-workflow storyboard-video defaults to GPT Image 2.6 Sunburst and Seedance 2.6 at 1080p', async () => {
   await withTestApiServer(async (apiBaseUrl, requests) => {
     const { exitCode, stdout } = await runCliAsync([
       '--api-workflow', 'storyboard-video',
@@ -7995,9 +8098,9 @@ test('--api-workflow storyboard-video defaults to GPT Image 2.5 Sunburst and See
     const payload = JSON.parse(stdout.trim());
     assert.equal(payload.success, true);
     assert.equal(payload.storyboardPlan.frameCount, 3);
-    assert.equal(payload.storyboardPlan.image.model, 'gpt-image-2.5-sunburst');
+    assert.equal(payload.storyboardPlan.image.model, 'gpt-image-2.6-sunburst');
     assert.equal(payload.storyboardPlan.image.quality, 'low');
-    assert.equal(payload.storyboardPlan.video.model, 'seedance2-5');
+    assert.equal(payload.storyboardPlan.video.model, 'seedance2-6');
     assert.equal(payload.storyboardPlan.video.width, 1080);
     assert.equal(payload.storyboardPlan.video.height, 1920);
     assert.equal(payload.storyboardPlan.video.duration, 12);
@@ -8020,7 +8123,7 @@ test('--api-workflow storyboard-video defaults to GPT Image 2.5 Sunburst and See
 
     const [imageStep, videoStep] = requests[1].body.input.steps;
     assert.equal(imageStep.toolName, 'generate_image');
-    assert.equal(imageStep.arguments.model, 'gpt-image-2.5-sunburst');
+    assert.equal(imageStep.arguments.model, 'gpt-image-2.6-sunburst');
     assert.equal(imageStep.arguments.gptImageQuality, 'low');
     assert.equal(imageStep.arguments.outputFormat, 'png');
     assert.equal(imageStep.arguments.numberOfVariations, 1);
@@ -8031,7 +8134,7 @@ test('--api-workflow storyboard-video defaults to GPT Image 2.5 Sunburst and See
     assert.match(imageStep.arguments.prompt, /Target final video aspect ratio: 9:16/);
 
     assert.equal(videoStep.toolName, 'generate_video');
-    assert.equal(videoStep.arguments.videoModel, 'seedance2-5');
+    assert.equal(videoStep.arguments.videoModel, 'seedance2-6');
     assert.equal(videoStep.arguments.targetResolution, 1080);
     assert.equal(videoStep.arguments.expandPrompt, false);
     assert.equal(videoStep.arguments.generateAudio, true);
@@ -8271,19 +8374,15 @@ test('LTX 2.3 video dimensions follow wrapper 2048px cap and 64-multiple rules',
   assert.equal(payload.height, 1152);
 });
 
-test('10Eros and regular LTX 2.3 i2v share compatible portrait sizing without redundant resizing', async () => {
+test('LTX 2.3 i2v keeps compatible portrait sizing without redundant resizing', async () => {
   const { default: sharp } = await import('sharp');
-  const tmp = mkdtempSync(join(tmpdir(), 'sogni-agent-10eros-ref-'));
+  const tmp = mkdtempSync(join(tmpdir(), 'sogni-agent-ltx23-ref-'));
   const refPath = join(tmp, 'ref-832x1216.png');
   await sharp({
     create: { width: 832, height: 1216, channels: 3, background: { r: 0, g: 0, b: 0 } }
   }).png().toFile(refPath);
 
   const models = [
-    {
-      id: 'ltx23-22b-10eros-v1.4-fp8mixed_i2v',
-      args: ['-m', '10eros', '--lora', 'dr34ml4y-v3', '--no-filter']
-    },
     {
       id: 'ltx23-22b-fp8_i2v_distilled',
       args: ['-m', 'ltx23-22b-fp8_i2v_distilled']
@@ -8342,7 +8441,8 @@ test('quoted dialogue auto-extends implicit video duration', () => {
   ]);
   assert.equal(exitCode, 0);
   assert.ok(state?.lastVideoProject, 'createVideoProject was called');
-  assert.equal(state.lastVideoProject.duration, 9);
+  assert.equal(state.lastVideoProject.modelId, 'minimax-h3-fastvideo-int8_t2v_turbo');
+  assert.equal(state.lastVideoProject.frames, 209);
 });
 
 test('reference audio identity uses LTX native voice identity instead of ref-audio', () => {
@@ -8394,22 +8494,20 @@ test('LTX 2.3 i2v forwards first frame and audio identity together', () => {
   assert.ok(state.lastVideoProject.positivePrompt.includes('[SPEECH]'));
 });
 
-test('LTX 2.3 10Eros alias pins its required workflow settings', () => {
-  const { exitCode, state } = runCli([
+test('LTX 2.3 10Eros rejects execution with RETIRED_MODEL pointing to MiniMax H3 Singularity V3', () => {
+  const { exitCode, stdout } = runCli([
     '--video',
     '--workflow', 'i2v',
     '--ref', SCREENSHOT_FIXTURE,
     '-m', 'ltx23-eros',
     '--no-filter',
+    '--json',
     'slow camera push toward the subject'
   ]);
-  assert.equal(exitCode, 0);
-  assert.equal(state.lastVideoProject.modelId, 'ltx23-22b-10eros-v1.4-fp8mixed_i2v');
-  assert.equal(state.lastVideoProject.steps, 9);
-  assert.equal(state.lastVideoProject.guidance, 1);
-  assert.equal(state.lastVideoProject.sampler, 'euler_ancestral');
-  assert.equal(state.lastVideoProject.scheduler, 'manual_sigmas');
-  assert.equal(state.lastVideoProject.disableNSFWFilter, true);
+  assert.equal(exitCode, 1);
+  const payload = JSON.parse(stdout.trim());
+  assert.equal(payload.errorCode, 'RETIRED_MODEL');
+  assert.match(payload.hint || '', /minimax-h3-r2v-prism/);
 });
 
 test('LTX 2.3 10Eros requires explicit content-filter disablement', () => {
@@ -8422,21 +8520,6 @@ test('LTX 2.3 10Eros requires explicit content-filter disablement', () => {
       'slow camera push toward the subject'
     ],
     'LTX-2.3 10Eros is an opt-in mature-theme model and requires --no-filter.'
-  );
-});
-
-test('LTX 2.3 10Eros rejects incompatible fixed settings', () => {
-  expectCliError(
-    [
-      '--video',
-      '--workflow', 'i2v',
-      '--ref', SCREENSHOT_FIXTURE,
-      '-m', 'ltx23-eros',
-      '--no-filter',
-      '--steps', '8',
-      'slow camera push toward the subject'
-    ],
-    'LTX-2.3 10Eros requires --steps 9.'
   );
 });
 
@@ -9191,7 +9274,7 @@ test('a model missing from Fast (4004) does not suggest going to Fast', () => {
 
 test('--estimate-video-cost quotes the chosen network', () => {
   const { exitCode, state } = runCli([
-    '--network', 'relaxed', '--video', '--estimate-video-cost', '--steps', '4', 'a cinematic skyline at dusk'
+    '--network', 'relaxed', '--video', '--estimate-video-cost', 'a cinematic skyline at dusk'
   ]);
   assert.equal(exitCode, 0);
   assert.equal(state?.lastEstimateVideoCost?.network, 'relaxed');
@@ -9199,7 +9282,7 @@ test('--estimate-video-cost quotes the chosen network', () => {
 
 test('--estimate-video-cost --json says which network it quoted', () => {
   const { exitCode, stdout } = runCli([
-    '--json', '--network', 'relaxed', '--video', '--estimate-video-cost', '--steps', '4', 'a cinematic skyline at dusk'
+    '--json', '--network', 'relaxed', '--video', '--estimate-video-cost', 'a cinematic skyline at dusk'
   ]);
   assert.equal(exitCode, 0);
   assert.equal(JSON.parse(stdout.trim()).network, 'relaxed');
@@ -9360,13 +9443,17 @@ test('WAN 2.2 keeps explicit 1280x720 and fits a size it chooses inside 1,048,57
 test('v2v requires --ref-video', () => {
   expectCliError(
     ['--video', '--workflow', 'v2v', '--controlnet-name', 'canny', 'a cat'],
+    'MiniMax H3 Video Control requires --ref-video or a prepared --control-video.'
+  );
+  expectCliError(
+    ['--video', '--workflow', 'v2v', '-m', 'ltx25-v2v', '--controlnet-name', 'canny', 'a cat'],
     'v2v requires --ref-video.'
   );
 });
 
-test('v2v requires --controlnet-name', () => {
+test('LTX v2v requires --controlnet-name', () => {
   expectCliError(
-    ['--video', '--workflow', 'v2v', '--ref-video', 'video.mp4', 'a cat'],
+    ['--video', '--workflow', 'v2v', '-m', 'ltx25-v2v', '--ref-video', 'video.mp4', 'a cat'],
     'v2v requires --controlnet-name'
   );
 });
@@ -9383,12 +9470,16 @@ test('v2v is recognized as a valid workflow', () => {
   const { exitCode, stderr } = runCli(['--video', '--workflow', 'v2v', '--controlnet-name', 'canny', 'a cat']);
   assert.equal(exitCode, 1);
   assert.ok(!stderr.includes('Unknown workflow'), `Should not report unknown workflow, got: ${stderr}`);
-  assert.ok(stderr.includes('v2v requires --ref-video'), `Expected v2v validation error, got: ${stderr}`);
+  assert.ok(stderr.includes('--ref-video'), `Expected v2v validation error, got: ${stderr}`);
 });
 
 test('invalid --controlnet-name returns a validation error', () => {
   expectCliError(
     ['--video', '--workflow', 'v2v', '--ref-video', 'video.mp4', '--controlnet-name', 'invalid', 'a cat'],
+    'supports --control-type'
+  );
+  expectCliError(
+    ['--video', '--workflow', 'v2v', '-m', 'ltx25-v2v', '--ref-video', 'video.mp4', '--controlnet-name', 'invalid', 'a cat'],
     'Unknown --controlnet-name "invalid"'
   );
 });
@@ -9399,7 +9490,7 @@ test('valid --controlnet-name values are accepted (canny)', () => {
   assert.ok(!stderr.includes('Unknown --controlnet-name'), `Should accept canny, got: ${stderr}`);
 });
 
-test('v2v ControlNet applies chat-derived defaults', () => {
+test('v2v ControlNet defaults to MiniMax H3 Video Control (LTX 2.5 remains explicit opt-in)', () => {
   const { exitCode, state } = runCli([
     '--video',
     '--workflow', 'v2v',
@@ -9408,10 +9499,22 @@ test('v2v ControlNet applies chat-derived defaults', () => {
     'stylized edges'
   ]);
   assert.equal(exitCode, 0);
-  assert.equal(state.lastVideoProject.modelId, 'ltx25-22b-int8_v2v_distilled');
+  assert.equal(state.lastVideoProject.modelId, 'minimax-h3-ref2va-fp8_v2v_controlnet');
   assert.equal(state.lastVideoProject.controlNet.name, 'canny');
-  assert.equal(state.lastVideoProject.controlNet.strength, 0.85);
-  assert.equal(state.lastVideoProject.detailerStrength, 0.6);
+
+  const ltxRun = runCli([
+    '--video',
+    '--workflow', 'v2v',
+    '-m', 'ltx25-v2v',
+    '--ref-video', SCREENSHOT_FIXTURE,
+    '--controlnet-name', 'canny',
+    'stylized edges'
+  ]);
+  assert.equal(ltxRun.exitCode, 0);
+  assert.equal(ltxRun.state.lastVideoProject.modelId, 'ltx25-22b-int8_v2v_distilled');
+  assert.equal(ltxRun.state.lastVideoProject.controlNet.name, 'canny');
+  assert.equal(ltxRun.state.lastVideoProject.controlNet.strength, 0.85);
+  assert.equal(ltxRun.state.lastVideoProject.detailerStrength, 0.6);
 });
 
 test('LTX 2.5 pose requires and forwards a subject reference image', () => {
@@ -9542,20 +9645,32 @@ test('LTX v2v inpaint requires a direct CLI mask image', () => {
 });
 
 test('audio and video start offsets are passed to video projects', () => {
-  const audioRun = runCli([
+  const h3AudioRun = runCli([
     '--video',
+    '--ref-audio', SCREENSHOT_FIXTURE,
+    '--audio-start', '3.5',
+    'abstract visualizer'
+  ]);
+  assert.equal(h3AudioRun.exitCode, 0);
+  assert.equal(h3AudioRun.state.lastVideoProject.modelId, 'minimax-h3-fastvideo-int8_a2v_turbo');
+  assert.equal(h3AudioRun.state.lastVideoProject.audioStart, 3.5);
+
+  const ltxAudioRun = runCli([
+    '--video',
+    '-m', 'ltx25-a2v',
     '--ref-audio', SCREENSHOT_FIXTURE,
     '--audio-start', '3.5',
     '--audio-duration', '8',
     'abstract visualizer'
   ]);
-  assert.equal(audioRun.exitCode, 0);
-  assert.equal(audioRun.state.lastVideoProject.audioStart, 3.5);
-  assert.equal(audioRun.state.lastVideoProject.audioDuration, 8);
+  assert.equal(ltxAudioRun.exitCode, 0);
+  assert.equal(ltxAudioRun.state.lastVideoProject.audioStart, 3.5);
+  assert.equal(ltxAudioRun.state.lastVideoProject.audioDuration, 8);
 
   const videoRun = runCli([
     '--video',
     '--workflow', 'v2v',
+    '-m', 'ltx25-v2v',
     '--ref-video', SCREENSHOT_FIXTURE,
     '--ref', SCREENSHOT_FIXTURE,
     '--video-start', '12.25',
@@ -11343,11 +11458,17 @@ test('Seedance 2.5 Uncensored keeps its own model id with every Seedance 2.5 opt
   assert.doesNotMatch(stderr, /Adjusted video duration/);
 });
 
-test('Seedance 2.5 Uncensored friendly names never resolve to seedance-2-5', () => {
-  for (const model of ['Seedance 2.5 Uncensored', 'Seedance Uncensored', 'Seedance 2.5 Spicy', 'seedance-spicy']) {
+test('Seedance Uncensored friendly names resolve to their versioned or 2.6 default uncensored model and never collapse onto censored variants', () => {
+  for (const model of ['Seedance 2.5 Uncensored', 'Seedance 2.5 Spicy']) {
     const { exitCode, state, stderr } = runCli(['--video', '-m', model, '--duration', '20', 'A quiet bookshop.']);
     assert.equal(exitCode, 0, `${model}: ${stderr}`);
     assert.equal(state.lastVideoProject.modelId, 'seedance-2-5-uncensored', model);
+    assert.equal(state.lastVideoProject.duration, 20, model);
+  }
+  for (const model of ['Seedance Uncensored', 'seedance-spicy']) {
+    const { exitCode, state, stderr } = runCli(['--video', '-m', model, '--duration', '20', 'A quiet bookshop.']);
+    assert.equal(exitCode, 0, `${model}: ${stderr}`);
+    assert.equal(state.lastVideoProject.modelId, 'seedance-2-6-uncensored', model);
     assert.equal(state.lastVideoProject.duration, 20, model);
   }
   const plain = runCli(['--video', '-m', 'seedance2-5', 'A quiet bookshop.']);
@@ -11657,8 +11778,9 @@ test('Seedance 2.0 Mini Uncensored names in any word order never resolve to Mini
   }
   for (const [model, modelId] of [
     ['seedance2-mini', 'seedance-2-0-mini'],
-    ['Seedance Uncensored', 'seedance-2-5-uncensored'],
-    ['Seedance Spicy', 'seedance-2-5-uncensored']
+    ['Seedance 2.5 Uncensored', 'seedance-2-5-uncensored'],
+    ['Seedance Uncensored', 'seedance-2-6-uncensored'],
+    ['Seedance Spicy', 'seedance-2-6-uncensored']
   ]) {
     const { state } = runCli(['--video', '-m', model, '--duration', '8', 'A quiet bookshop.']);
     assert.equal(state.lastVideoProject?.modelId, modelId, model);
@@ -13831,4 +13953,59 @@ test('--api-chat preserves structured REST 4078 and 4063 partner-LLM billing err
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
+});
+
+test('implicit --video --steps 8 ignores sampling overrides before live catalog fixed-range validation', () => {
+  const catalogFixture = JSON.stringify({
+    'minimax-h3-fastvideo-int8_t2v_turbo': {
+      steps: { min: 4, max: 4, default: 4 },
+      guidance: { min: 1, max: 1, default: 1 }
+    }
+  });
+  const { exitCode, state, stderr } = runCli([
+    '--video', '--steps', '8', '--guidance', '7', '--json', 'ocean waves at sunset'
+  ], {
+    SOGNI_AGENT_TEST_MODEL_TIERS_JSON: catalogFixture
+  });
+  assert.equal(exitCode, 0, stderr);
+  assert.equal(state.lastVideoProject?.modelId, 'minimax-h3-fastvideo-int8_t2v_turbo');
+  assert.match(stderr, /ignoring --steps and --guidance/);
+});
+
+test('implicit -w 1920 -h 1080 upgrades FastH3 to Two-Stage 1080p half-canvas (960x544) instead of overshooting to 2K', () => {
+  const { exitCode, state, stderr } = runCli([
+    '--video', '-w', '1920', '-h', '1080', '--json', 'a train crossing a misty bridge'
+  ]);
+  assert.equal(exitCode, 0, stderr);
+  assert.equal(state.lastVideoProject?.modelId, 'minimax-h3-fastvideo-int8_t2v_turbo_2stage');
+  assert.equal(state.lastVideoProject?.width, 960);
+  assert.equal(state.lastVideoProject?.height, 544);
+});
+
+test('OpenClaw videoModels and defaultWidth/Height do not defeat dual-frame, detailer, or --target-resolution 1080', () => {
+  const openclawEnv = {
+    OPENCLAW_PLUGIN_CONFIG: JSON.stringify({
+      videoModels: {
+        i2v: 'minimax-h3-fastvideo-int8_i2v_turbo',
+        ia2v: 'minimax-h3-fastvideo-int8_ia2v_turbo',
+        s2v: 'minimax-h3-fastvideo-int8_ia2v_turbo',
+        v2v: 'minimax-h3-ref2va-fp8_v2v_controlnet'
+      },
+      defaultWidth: 512,
+      defaultHeight: 512
+    })
+  };
+  const flf = runCli([
+    '--video', '--ref', SCREENSHOT_FIXTURE, '--ref-end', SCREENSHOT_FIXTURE, '--json', 'smooth transition'
+  ], openclawEnv);
+  assert.equal(flf.exitCode, 0, flf.stderr);
+  assert.equal(flf.state.lastVideoProject?.modelId, 'minimax-h3-fastvideo-int8_flf2v_turbo');
+
+  const highRes = runCli([
+    '--video', '--target-resolution', '1080', '--json', 'sunlight over mountains'
+  ], openclawEnv);
+  assert.equal(highRes.exitCode, 0, highRes.stderr);
+  assert.equal(highRes.state.lastVideoProject?.modelId, 'minimax-h3-fastvideo-int8_t2v_turbo_2stage');
+  assert.equal(highRes.state.lastVideoProject?.width, 960);
+  assert.equal(highRes.state.lastVideoProject?.height, 544);
 });

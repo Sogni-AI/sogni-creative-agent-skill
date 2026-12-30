@@ -60,16 +60,17 @@ helpers report what they find and never change the cut.
 When a user asks to **animate between two images**, use `--ref` (first frame) and `--ref-end` (last frame):
 
 ```bash
-sogni-agent -q --video --ref ./imageA.png --ref-end ./imageB.png -o ./transition.mp4 "<4-8 sentence LTX transition paragraph>"
+sogni-agent -q --video --ref ./imageA.png --ref-end ./imageB.png --duration 6 -o ./transition.mp4 "<FLF2V preamble plus three-field H3 prompt>"
 ```
 
 **Default model:** with both `--ref` and `--ref-end` set and no `-m`, the CLI
-defaults to `ltx25-22b-int8_i2v_distilled` and its dedicated FLF template, so
-write the prompt as an LTX paragraph per
-[`video-prompting.md`](video-prompting.md). Pass
-`-m wan_v2.2-14b-fp8_i2v_lightx2v` only when the user explicitly wants the
-WAN path (silent clip). Plain single-image i2v (one
-`--ref`, no end frame) defaults to `wan_v2.2-14b-fp8_i2v_lightx2v` instead.
+defaults to `minimax-h3-fastvideo-int8_flf2v_turbo` (MiniMax H3 FastH3 FLF2V
+Turbo with native stereo audio), so write the prompt per MiniMax H3's FLF2V
+contract in [`video-prompting.md`](video-prompting.md). Plain single-image i2v
+(one `--ref`, no end frame) defaults to `minimax-h3-fastvideo-int8_i2v_turbo`.
+Pass `-m seedance2-6`, `-m happywan`, or `-m wan3` for approved Premium Spark
+vendor transitions, or legacy `-m ltx25-i2v` / `-m wan_v2.2-14b-fp8_i2v_lightx2v`
+only when explicitly requested.
 
 **Always apply this pattern when:**
 - User says "animate image A to image B" → use `--ref A --ref-end B`
@@ -99,9 +100,9 @@ WAN path (silent clip). Plain single-image i2v (one
    ```
 2. **Generate a new video** using the last frame as `--ref` and the target image as `--ref-end`:
    ```bash
-   sogni-agent -q --video --ref ./lastframe.png --ref-end ./target.png -o ./continuation.mp4 "<4-8 sentence LTX transition paragraph into the target image>"
+   sogni-agent -q --video --ref ./lastframe.png --ref-end ./target.png --duration 6 -o ./continuation.mp4 "<FLF2V preamble plus three-field H3 prompt into the target image>"
    ```
-   (No `-m` needed — the two-frame default is `ltx25-22b-int8_i2v_distilled` with the standard FLF template.)
+   (No `-m` needed — the two-frame default is `minimax-h3-fastvideo-int8_flf2v_turbo`.)
 3. **Concatenate the videos**:
    ```bash
    sogni-agent --concat-videos ./full_sequence.mp4 ./existing.mp4 ./continuation.mp4
@@ -127,8 +128,8 @@ use a pose/edit-controlled workflow or stop before rendering.
 ## Transition Between Two Videos (Bridge Clip)
 
 This recipe transitions between two **finished videos**. To morph between two
-**still images** in a single render, use the LTX-2.5 FLF path (see "Animate
-Between Two Images" above) —
+**still images** in a single render, use the default MiniMax H3 FastH3 FLF2V
+path (see "Animate Between Two Images" above) —
 do not build a bridge clip for that case.
 
 To **create a transition between two existing videos** (A → B), bridge them with a generated clip anchored on both boundary frames:
@@ -138,18 +139,18 @@ To **create a transition between two existing videos** (A → B), bridge them wi
    sogni-agent --extract-last-frame ./videoA.mp4 ./A_last.png
    sogni-agent --extract-first-frame ./videoB.mp4 ./B_first.png
    ```
-2. Generate the transition with i2v, anchoring start→end. Match `--fps` to the surrounding clips:
+2. Generate the transition with the default MiniMax H3 FastH3 FLF2V (or an explicit Premium vendor model like `-m seedance2-6` / `-m happywan`), anchoring start→end at 24 fps:
    ```bash
-   sogni-agent -q --video -m wan_v2.2-14b-fp8_i2v_lightx2v \
-     --ref ./A_last.png --ref-end ./B_first.png --fps 24 \
-     -o ./transition.mp4 "descriptive morph between the two shots"
+   sogni-agent -q --video \
+     --ref ./A_last.png --ref-end ./B_first.png --duration 6 \
+     -o ./transition.mp4 "<FLF2V preamble plus three-field H3 prompt bridging the two shots>"
    ```
 3. Concatenate A → transition → B:
    ```bash
    sogni-agent --concat-videos ./merged.mp4 ./videoA.mp4 ./transition.mp4 ./videoB.mp4
    ```
 
-> **i2v clips are silent and use the model's own frame rate** (often not 24). `--concat-videos` normalizes fps/size and fills silent audio automatically, so mismatched clips stitch correctly — but passing `--fps` to the transition generation keeps things clean from the start. Use `--concat-fps <n>` to force a specific output frame rate.
+> **Frame rate and audio normalization:** MiniMax H3 renders at 24 fps with stereo audio. `--concat-videos` normalizes fps/size and fills silent audio automatically when mixing clips, and `--concat-fps <n>` forces a specific output frame rate.
 
 ## SourceReel: Folder of Images → Loopable Video
 
@@ -227,31 +228,25 @@ Learned on Sogni's own productions (2026-10):
 
 Generate specific camera angles from a single reference image using the Multiple Angles LoRA:
 
-These flags run Qwen Image Edit 2511, the only model with the Multiple Angles
-LoRA. It is an older model that is never a default or a recommendation: use
-`--multi-angle` / `--angles-360` only when the user asks for them (or the
-Multiple Angles LoRA) by name. For an ordinary change of camera angle, edit
-with `-c` on the model SKILL.md's edit-model routing picks (Krea 2 Identity
-Edit for a person, FLUX 3 Image Klein for type or design).
+These flags default to **FLUX 3 Image Klein** (`flux3_image_klein_sd_int8_convrot`) with a natural-language camera-angle prompt (no legacy Qwen `<sks>` trigger or `multiple_angles` LoRA). If a user explicitly passes `-m qwen_image_edit_2511_fp8_lightning` or `-m qwen_image_edit_2511_fp8`, the CLI preserves the legacy `<sks>` + `multiple_angles` LoRA path.
 
 ```bash
-# Single angle
+# Single angle (FLUX 3 Image Klein default)
 sogni-agent --multi-angle -c subject.jpg \
   --azimuth front-right --elevation eye-level --distance medium \
-  --angle-strength 0.9 \
   "studio portrait, same person"
 
 # 360 sweep (8 azimuths)
 sogni-agent --angles-360 -c subject.jpg --distance medium --elevation eye-level \
   "studio portrait, same person"
 
-# 360 sweep video (looping mp4, uses i2v between angles; requires ffmpeg)
+# 360 sweep video (looping mp4, uses MiniMax H3 FastH3 FLF2V Turbo between angles; requires ffmpeg)
 sogni-agent --angles-360 --angles-360-video ./turntable.mp4 \
   -c subject.jpg --distance medium --elevation eye-level \
   "studio portrait, same person"
 ```
 
-The prompt is auto-built with the required `<sks>` token plus the selected camera angle keywords. `--angles-360-video` generates i2v clips between consecutive angles (including last→first) and concatenates them with ffmpeg for a seamless loop. Use `--video-model <id>` to override the i2v model for the clips (e.g. `wan_v2.2-14b-fp8_i2v` for higher quality).
+`--angles-360-video` renders FLF2V clips between consecutive angles (including last→first) on **MiniMax H3 FastH3 FLF2V Turbo** (`minimax-h3-fastvideo-int8_flf2v_turbo`) by default and concatenates them with ffmpeg for a seamless loop. Use `--video-model <id>` to override the transition model (e.g. `minimax-h3-fl2va-fp8_flf2v_balanced`). Legacy `--angle-strength` applies only when Qwen Image Edit is explicitly selected.
 
 ### 360 Video Best Practices
 
@@ -340,7 +335,7 @@ sogni-agent -q --video --workflow v2v -m ltx25-v2v \
 ## Music-to-Video Pipeline
 
 1. Use the provided/generated audio file as `--ref-audio`
-2. If there is also a reference image, omit `--workflow` and let the CLI auto-select LTX 2.5 `ia2v`
-3. If there is no reference image, omit `--workflow` and let the CLI auto-select LTX 2.5 `a2v`
-4. Use `--workflow s2v` only for explicit face lip-sync with a face image
-5. If only part of the song/audio should drive the clip, pass `--audio-start <sec>` and optionally `--audio-duration <sec>`
+2. If there is also a reference image, omit `--workflow` and let the CLI auto-select MiniMax H3 FastH3 `ia2v` (`minimax-h3-fasth3-ia2v-turbo`)
+3. If there is no reference image, omit `--workflow` and let the CLI auto-select MiniMax H3 FastH3 `a2v` (`minimax-h3-fasth3-a2v-turbo`)
+4. Use `--workflow s2v` only for explicit legacy WAN 2.2 face lip-sync with a face image; explicit `-m ltx25-ia2v` / `-m ltx25-a2v` remain opt-in legacy selectors
+5. If only part of the song/audio should drive the clip, pass `--audio-start <sec>` (on FastH3 audio-to-video, the audio window matches the clip length)

@@ -120,3 +120,37 @@ test('quote refusals carry their own error code', () => {
   assert.equal(err.code, QUOTE_UNAVAILABLE);
   assert.equal(err.hint, 'Try another model.');
 });
+
+test('MiniMax H3 Singularity V3 and Prism (V2) quotes and receipts report Unlimited plan coverage', () => {
+  for (const model of [
+    'minimax-h3-singularity-v3-int8_r2v',
+    'minimax-h3-singularity-v3-int8_r2v_2stage',
+    'minimax-h3-prism-int8_r2v',
+    'minimax-h3-prism-int8_r2v_2stage',
+  ]) {
+    const quote = buildQuoteResult({
+      media: 'video',
+      model,
+      network: 'fast',
+      tokenType: 'spark',
+      settings: { width: 1344, height: 768, fps: 24, frames: 124 },
+      estimate: { spark: '36', sogni: '1.8', usd: '0.18' },
+      partnerModel: false,
+      subscription: UNLIMITED,
+      balance: { spark: 200, sogni: 10 },
+      billingMode: undefined,
+    });
+    assert.equal(quote.model, model);
+    assert.equal(quote.partnerModel, false, model);
+    assert.equal(quote.planCovered, true, model);
+    assert.equal('memberPrice' in quote, false, model);
+
+    const receipt = chargeFromProjectRecord({
+      finished: true,
+      paymentModel: 'subscription',
+      costActual: { costInSpark: '36', costInSogni: '1.8', costInUSD: '0.18' },
+    });
+    assert.equal(receipt.charge.paidBy, 'plan', model);
+    assert.deepEqual(receipt.charge.amount, { spark: 0, sogni: 0, usd: 0 }, model);
+  }
+});

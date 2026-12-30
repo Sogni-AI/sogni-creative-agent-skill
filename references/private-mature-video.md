@@ -5,14 +5,18 @@ Use this reference for lawful adult mature-theme video requests.
 ## Routing
 
 As of 2026-12, default to MiniMax H3 Singularity V3 for every lawful adult mature-theme
-video request: `minimax-h3-r2v-prism`, or `minimax-h3-r2v-prism-2stage` for
-1080p or 2K, both with `--no-filter`. That includes a request that starts from
-a supplied photo or still: pass each image as a reference (`--ref`, then `-c`)
-and give it its job in the six-field Ref2VA prompt
-([Ref2VA contract](./video-prompting.md#minimax-h3-reference-to-video-r2v)).
+video request: `minimax-h3-r2v-singularity-v3`, or
+`minimax-h3-r2v-singularity-v3-2stage` for 1080p or 2K, both with `--no-filter`.
+Original MiniMax H3 Prism (Prism V2) is also explicitly selectable as
+`minimax-h3-r2v-prism` (or `minimax-h3-r2v-prism-2stage` for 1080p or 2K), both
+with `--no-filter`, when the creator explicitly asks for Prism, original Prism,
+or Prism V2, or when tighter reference character retention is needed. That
+includes a request that starts from a supplied photo or still: pass each image
+as a reference (`--ref`, then `-c`) and give it its job in the six-field Ref2VA
+prompt ([Ref2VA contract](./video-prompting.md#minimax-h3-reference-to-video-r2v)).
 
-Singularity V3 is reference-to-video, so it pins no first or last frame. Use Balanced,
-with `--no-filter`, only where Singularity V3 cannot do the job:
+Singularity V3 and Prism (V2) are reference-to-video, so they pin no first or
+last frame. Use Balanced, with `--no-filter`, only where neither can do the job:
 
 - No image or video to reference: `minimax-h3-t2v-balanced`.
 - The creator says a photo must be the exact first frame, or the exact first
@@ -48,29 +52,39 @@ Seedance 2.5 Flash Uncensored uses `seedance2-5-flash-uncensored` (SDK ID `seeda
 
 Seedance 2.6 Uncensored (`seedance2-6-uncensored`, SDK ID `seedance-2-6-uncensored`) supports 4–30 seconds at 24 fps in 720p (default), 1080p, or 4K (no 480p) with MP4/MOV, last-frame export, and up to 30 images / 10 videos / 10 audios (50 total). Seedance 2.6 Flash Uncensored (`seedance2-6-flash-uncensored`, SDK ID `seedance-2-6-flash-uncensored`) supports 4–30 seconds at 24 fps in 480p, 720p (default), or 1080p (no 4K) with up to 10 images / 5 videos / 5 audios (20 total). Both use the shared likeness agreement and are selected only when explicitly requested.
 
-## MiniMax H3 Singularity V3
+## MiniMax H3 Singularity V3 and original Prism (V2)
 
-`minimax-h3-r2v-prism` (worker id `minimax-h3-prism-int8_r2v`) is a community
-merge of two MiniMax H3 reference-to-video finetunes that renders adult scenes
-more realistically, the most consistent MiniMax H3 model for mature themes
-and the default here (see [Routing](#routing)); for 1080p or 2K use its
-two-stage form, `minimax-h3-r2v-prism-2stage`. Both require explicit approval to use the filter off (`--no-filter`). It takes
-Balanced R2V's references (up to 9 images, 3 videos and 3 audio clips, 12
-files, at least one image or video), keyframes, LoRAs and six-field Ref2VA
-prompt contract. It renders the 768p class (1344×768 by default,
-5.17-15.08 s) on a recipe fixed in the worker, so pass no
-`--sampler`. It bills Balanced R2V's per-second rate; quote it with
-`--estimate-video-cost`.
+`minimax-h3-r2v-singularity-v3` (worker id `minimax-h3-singularity-v3-int8_r2v`)
+is MiniMax H3 Singularity V3, the default filter-off MiniMax H3
+reference-to-video model for mature themes (see [Routing](#routing)); for 1080p
+or 2K use its two-stage form, `minimax-h3-r2v-singularity-v3-2stage` (worker id
+`minimax-h3-singularity-v3-int8_r2v_2stage`).
 
-`minimax-h3-r2v-prism-2stage` (worker id `minimax-h3-prism-int8_r2v_2stage`)
-sends the same request (references, keyframes, LoRAs, durations and prompt) on
-a half-size canvas and delivers twice it, as `minimax-h3-r2v-balanced-2stage`
+Original MiniMax H3 Prism (Prism V2), `minimax-h3-r2v-prism` (worker id
+`minimax-h3-prism-int8_r2v`), and its two-stage form,
+`minimax-h3-r2v-prism-2stage` (worker id `minimax-h3-prism-int8_r2v_2stage`),
+remain explicitly selectable when the creator asks for Prism, original Prism,
+or Prism V2, or when tighter reference character retention is needed.
+
+All four require explicit approval to use the filter off (`--no-filter`). Both
+models take Balanced R2V's references (up to 9 images, 3 videos and 3 audio
+clips, 12 files total, at least one image or video), keyframes, LoRAs and
+six-field Ref2VA prompt contract. Each one-stage model renders the 768p class
+(1344×768 by default, 24 fps, `124 + n×17` frames `124..362`, 5.17-15.08 s) on a
+fixed 8-step recipe in the worker, so pass no `--sampler`. Both carry Balanced
+R2V pricing and Unlimited coverage; quote them with `--estimate-video-cost` or
+`--quote`.
+
+`minimax-h3-r2v-singularity-v3-2stage` and `minimax-h3-r2v-prism-2stage` send
+the same request (references, keyframes, LoRAs, durations and prompt) on a
+half-size canvas and deliver twice it, as `minimax-h3-r2v-balanced-2stage`
 does. `--target-resolution` names the delivered size: `2K` (or omitted)
 renders 1344×768 → 2688×1536, `1080` renders 960×544 → 1920×1088, and `720`
-renders 672×384 → 1344×768. It bills Balanced Ref2VA Two-Stage's rate for the
-delivered class; quote it with `--estimate-video-cost`.
+renders 672×384 → 1344×768. Both bill Balanced Ref2VA Two-Stage's rate for the
+delivered class and carry Unlimited coverage; quote them with
+`--estimate-video-cost` or `--quote`.
 
-Its climax only works with a still of the climax pinned as a keyframe. Draw
+Their climax only works with a still of the climax pinned as a keyframe. Draw
 that still first (see the Seedance section below for drawing an explicit
 still), then pin it at the moment it shows with `--keyframe <image>@<seconds>`.
 Given only as a plain reference, the same still renders far worse. A keyframe is not a
@@ -80,14 +94,25 @@ prompt names it in the Ref2VA keyframe format (its picture entry, the
 [Intermediate keyframes](./video-prompting.md#intermediate-keyframes)).
 
 ```bash
-sogni-agent --video -m minimax-h3-r2v-prism --no-filter \
+# Default filter-off H3 R2V: Singularity V3 (768p and 1080p Two-Stage)
+sogni-agent --video -m minimax-h3-r2v-singularity-v3 --no-filter \
   --ref ./identity-woman.png -c ./identity-man.png \
   --keyframe ./climax.png@6.5 --duration 8 \
   -o ./scene.mp4 "<six-field Ref2VA prompt>"
-sogni-agent --video -m minimax-h3-r2v-prism-2stage --no-filter \
+sogni-agent --video -m minimax-h3-r2v-singularity-v3-2stage --no-filter \
   --target-resolution 1080 --ref ./identity-woman.png -c ./identity-man.png \
   --keyframe ./climax.png@6.5 --duration 8 \
   -o ./scene-1080p.mp4 "<six-field Ref2VA prompt>"
+
+# Original Prism (V2), explicitly selected for tighter reference character retention
+sogni-agent --video -m minimax-h3-r2v-prism --no-filter \
+  --ref ./identity-woman.png -c ./identity-man.png \
+  --keyframe ./climax.png@6.5 --duration 8 \
+  -o ./scene-prism.mp4 "<six-field Ref2VA prompt>"
+sogni-agent --video -m minimax-h3-r2v-prism-2stage --no-filter \
+  --target-resolution 1080 --ref ./identity-woman.png -c ./identity-man.png \
+  --keyframe ./climax.png@6.5 --duration 8 \
+  -o ./scene-prism-1080p.mp4 "<six-field Ref2VA prompt>"
 ```
 
 ### MiniMax H3 audio direction (MiniMax H3 only)

@@ -4,7 +4,22 @@ import {
   animatePhotoDefinition,
   generateVideoDefinition
 } from '@sogni-ai/sogni-intelligence-client/tools';
-import { getVideoModelConfig } from '@sogni-ai/sogni-intelligence-client/media';
+import {
+  getVideoModelConfig,
+  isMinimaxH3FilterOffModelId,
+  isMinimaxH3KeyframeModelId,
+  isMinimaxH3PrismModelId,
+  isMinimaxH3SingularityV3ModelId,
+  isMinimaxH3TwoStageModelId,
+  MINIMAX_H3_PRISM_MODEL_ID,
+  MINIMAX_H3_PRISM_SELECTOR,
+  MINIMAX_H3_PRISM_TWO_STAGE_MODEL_ID,
+  MINIMAX_H3_PRISM_TWO_STAGE_SELECTOR,
+  MINIMAX_H3_SINGULARITY_V3_MODEL_ID,
+  MINIMAX_H3_SINGULARITY_V3_SELECTOR,
+  MINIMAX_H3_SINGULARITY_V3_TWO_STAGE_MODEL_ID,
+  MINIMAX_H3_SINGULARITY_V3_TWO_STAGE_SELECTOR,
+} from '@sogni-ai/sogni-intelligence-client/media';
 
 import {
   SEEDANCE_STORYBOARD_REFERENCE_PROMPT,
@@ -72,6 +87,48 @@ test('intelligence contracts expose every real MiniMax H3 Turbo mode at fixed 24
   assert.match(generateVideoModel.description, /at least one visual reference \(image or video\)/);
   assert.match(generateVideoModel.description, /audio alone is invalid/);
   assert.match(animatePhotoModel.description, /official mode-specific alignment line/);
+
+  // Filter-off MiniMax H3 models stay out of the filter-on default enum and
+  // match the synced intelligence-client media contracts.
+  for (const selector of [
+    MINIMAX_H3_SINGULARITY_V3_SELECTOR,
+    MINIMAX_H3_SINGULARITY_V3_TWO_STAGE_SELECTOR,
+    MINIMAX_H3_PRISM_SELECTOR,
+    MINIMAX_H3_PRISM_TWO_STAGE_SELECTOR,
+  ]) {
+    assert.ok(!generateModels.includes(selector), `filter-on enum must exclude ${selector}`);
+    assert.ok(!animateModels.includes(selector), `animate_photo enum must exclude ${selector}`);
+  }
+  for (const id of [
+    MINIMAX_H3_SINGULARITY_V3_SELECTOR,
+    MINIMAX_H3_SINGULARITY_V3_TWO_STAGE_SELECTOR,
+    MINIMAX_H3_SINGULARITY_V3_MODEL_ID,
+    MINIMAX_H3_SINGULARITY_V3_TWO_STAGE_MODEL_ID,
+  ]) {
+    assert.equal(isMinimaxH3SingularityV3ModelId(id), true, id);
+    assert.equal(isMinimaxH3PrismModelId(id), false, id);
+    assert.equal(isMinimaxH3FilterOffModelId(id), true, id);
+    assert.equal(isMinimaxH3KeyframeModelId(id), true, id);
+    assert.equal(isMinimaxH3TwoStageModelId(id), id.includes('2stage'), id);
+    assert.equal(formatModelRef(id, 1, 'image'), '<Picture 1>', id);
+    assert.equal(formatModelRef(id, 2, 'video'), '<Video 2>', id);
+    assert.equal(formatModelRef(id, 3, 'audio'), '<Audio 3>', id);
+  }
+  for (const id of [
+    MINIMAX_H3_PRISM_SELECTOR,
+    MINIMAX_H3_PRISM_TWO_STAGE_SELECTOR,
+    MINIMAX_H3_PRISM_MODEL_ID,
+    MINIMAX_H3_PRISM_TWO_STAGE_MODEL_ID,
+  ]) {
+    assert.equal(isMinimaxH3PrismModelId(id), true, id);
+    assert.equal(isMinimaxH3SingularityV3ModelId(id), false, id);
+    assert.equal(isMinimaxH3FilterOffModelId(id), true, id);
+    assert.equal(isMinimaxH3KeyframeModelId(id), true, id);
+    assert.equal(isMinimaxH3TwoStageModelId(id), id.includes('2stage'), id);
+    assert.equal(formatModelRef(id, 1, 'image'), '<Picture 1>', id);
+    assert.equal(formatModelRef(id, 2, 'video'), '<Video 2>', id);
+    assert.equal(formatModelRef(id, 3, 'audio'), '<Audio 3>', id);
+  }
 });
 
 test('runtime exposes public storyboard adapters and skill manifests', () => {

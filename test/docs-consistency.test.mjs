@@ -195,25 +195,33 @@ test('mature-theme video defaults to MiniMax H3 Singularity V3 and 10Eros stays 
   }
 });
 
-test('MiniMax H3 Singularity V3 docs stay discreet and the climax wording stays in the mature reference', () => {
+test('MiniMax H3 Singularity V3 and original Prism (V2) docs stay discreet and the climax wording stays in the mature reference', () => {
   const skill = read('SKILL.md');
   const mature = read('references/private-mature-video.md');
-  assert.match(skill, /Whenever the creator explicitly requests 10Eros or MiniMax H3 Singularity V3/);
-  assert.match(skill, /Sensitive Content Filter off[^\n]*prefer \*\*Singularity V3\*\*[^\n]*`minimax-h3-r2v-prism`[^\n]*require `--no-filter`/);
+  assert.match(skill, /Whenever the creator explicitly requests 10Eros, MiniMax H3 Singularity V3, or original MiniMax H3 Prism/);
+  assert.match(skill, /Sensitive Content Filter off[^\n]*default to \*\*Singularity V3\*\*[^\n]*`minimax-h3-r2v-singularity-v3`[^\n]*`minimax-h3-r2v-prism`[^\n]*require `--no-filter`/);
   for (const docFile of ['references/models.md', 'references/h3-video-loras.md', 'README.md']) {
     const text = read(docFile);
-    assert.match(text, /minimax-h3-r2v-prism/, `${docFile}: missing the Singularity V3 selector`);
-    const row = text.split('\n').find(line => line.includes('minimax-h3-r2v-prism'));
-    assert.ok(row?.includes('--no-filter'), `${docFile}: Singularity V3 row must name --no-filter`);
+    for (const selector of ['minimax-h3-r2v-singularity-v3', 'minimax-h3-r2v-prism']) {
+      assert.match(text, new RegExp(selector), `${docFile}: missing ${selector}`);
+      const row = text.split('\n').find(line => line.startsWith('|') && line.includes(selector));
+      assert.ok(row?.includes('--no-filter'), `${docFile}: ${selector} row must name --no-filter`);
+    }
   }
-  // Singularity V3 Two-Stage carries every Singularity V3 rule, so its rows name --no-filter too.
+  // Two-Stage forms carry every filter-off rule, so their rows name --no-filter too.
   for (const docFile of ['references/models.md', 'README.md']) {
-    const row = read(docFile).split('\n').find(line => line.startsWith('|') && line.includes('minimax-h3-r2v-prism-2stage'));
-    assert.ok(row?.includes('--no-filter'), `${docFile}: Singularity V3 Two-Stage row must name --no-filter`);
+    const text = read(docFile);
+    for (const selector of ['minimax-h3-r2v-singularity-v3-2stage', 'minimax-h3-r2v-prism-2stage']) {
+      const row = text.split('\n').find(line => line.startsWith('|') && line.includes(selector));
+      assert.ok(row?.includes('--no-filter'), `${docFile}: ${selector} row must name --no-filter`);
+    }
   }
-  assert.match(skill, /`minimax-h3-r2v-prism-2stage`[^\n]*requires `--no-filter`/);
-  // Mature 1080p/2K reference-to-video goes to Singularity V3 Two-Stage, not Balanced Two-Stage.
-  assert.match(mature, /for 1080p or 2K use its\s+two-stage form, `minimax-h3-r2v-prism-2stage`/);
+  assert.match(skill, /`minimax-h3-r2v-singularity-v3-2stage`[^\n]*`minimax-h3-r2v-prism-2stage`[^\n]*require `--no-filter`/);
+  // Mature 1080p/2K reference-to-video defaults to Singularity V3 Two-Stage, with Prism V2 Two-Stage explicitly selectable.
+  assert.match(mature, /for 1080p\s+or 2K use its two-stage form, `minimax-h3-r2v-singularity-v3-2stage`/);
+  assert.match(mature, /`minimax-h3-r2v-prism` \(worker id\s+`minimax-h3-prism-int8_r2v`\)/);
+  assert.match(mature, /`minimax-h3-r2v-prism-2stage` \(worker id `minimax-h3-prism-int8_r2v_2stage`\)/);
+  assert.match(mature, /tighter reference character retention/);
   assert.match(mature, /## MiniMax H3 Singularity V3/);
   assert.match(mature, /--keyframe \.\/climax\.png@/);
   // Mark, 2026-11-14: the climax wording applies to every model used with the filter off, not only Singularity V3.

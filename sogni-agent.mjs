@@ -149,7 +149,18 @@ import {
   getSeedanceReferenceAudioMaxDurationSeconds,
   getSeedanceV2VReferenceMaxDurationSeconds,
   calculateVideoDimensions as calculateSharedVideoDimensions,
+  isMinimaxH3FilterOffModelId,
+  isMinimaxH3PrismModelId,
+  isMinimaxH3SingularityV3ModelId,
   isMinimaxH3TwoStageModelId,
+  MINIMAX_H3_PRISM_MODEL_ID,
+  MINIMAX_H3_PRISM_SELECTOR,
+  MINIMAX_H3_PRISM_TWO_STAGE_MODEL_ID,
+  MINIMAX_H3_PRISM_TWO_STAGE_SELECTOR,
+  MINIMAX_H3_SINGULARITY_V3_MODEL_ID,
+  MINIMAX_H3_SINGULARITY_V3_SELECTOR,
+  MINIMAX_H3_SINGULARITY_V3_TWO_STAGE_MODEL_ID,
+  MINIMAX_H3_SINGULARITY_V3_TWO_STAGE_SELECTOR,
   minimaxH3TwoStageCanvasShortEdge,
   minimaxH3TwoStageDeliveredSize,
   prepareSeedanceV2VSourceVideo as prepareSharedSeedanceV2VSourceVideo,
@@ -3849,8 +3860,10 @@ const MINIMAX_H3_MODEL_MODES = new Map([
   ['minimax-h3-fl2va-fp8_i2v_balanced', 'i2v'],
   ['minimax-h3-fl2va-fp8_flf2v_balanced', 'flf2v'],
   ['minimax-h3-ref2va-fp8_r2v_balanced', 'r2v'],
-  ['minimax-h3-prism-int8_r2v', 'r2v'],
-  ['minimax-h3-prism-int8_r2v_2stage', 'r2v'],
+  [MINIMAX_H3_SINGULARITY_V3_MODEL_ID, 'r2v'],
+  [MINIMAX_H3_SINGULARITY_V3_TWO_STAGE_MODEL_ID, 'r2v'],
+  [MINIMAX_H3_PRISM_MODEL_ID, 'r2v'],
+  [MINIMAX_H3_PRISM_TWO_STAGE_MODEL_ID, 'r2v'],
   ['minimax-h3-ref2va-fp8_r2v_2stage', 'r2v'],
   ['minimax-h3-ref2va-fp8_r2v_balanced_2stage', 'r2v'],
   [MINIMAX_H3_CONTROL_MODEL_ID, 'v2v'],
@@ -3937,20 +3950,26 @@ const MINIMAX_H3_TURBO_SAMPLER_SET = new Set(MINIMAX_H3_TURBO_SAMPLERS);
 const MINIMAX_H3_R2V_MODEL_ID = 'minimax-h3-ref2va-fp8_r2v';
 const MINIMAX_H3_R2V_TURBO_MODEL_ID = 'minimax-h3-ref2va-fp8_r2v_turbo';
 const MINIMAX_H3_R2V_BALANCED_MODEL_ID = 'minimax-h3-ref2va-fp8_r2v_balanced';
-// MiniMax H3 Prism: an optional reference-to-video model for mature themes on
-// Balanced R2V's graph, with its recipe fixed in the worker (8 Euler steps), so
-// the CLI sends no steps or sampler, as for Balanced. 768p class, Balanced's
-// references, keyframes and LoRAs. It requires --no-filter and is never a
-// default, a fallback or what a family alias picks.
-const MINIMAX_H3_R2V_PRISM_MODEL_ID = 'minimax-h3-prism-int8_r2v';
-const MINIMAX_H3_R2V_PRISM_SELECTOR = 'minimax-h3-r2v-prism';
-// Prism Two-Stage: the Prism request on its own id, rendered on the Ref2VA
-// Two-Stage canvas and delivered at exactly twice it, as Balanced Two-Stage is.
-// Every Prism rule applies. The pinned Intelligence Client does not list it yet
-// (MINIMAX_H3_PRISM_TWO_STAGE_SELECTOR), so the CLI adds its id and selector
-// until the pin carries them.
-const MINIMAX_H3_R2V_PRISM_TWO_STAGE_MODEL_ID = 'minimax-h3-prism-int8_r2v_2stage';
-const MINIMAX_H3_R2V_PRISM_TWO_STAGE_SELECTOR = 'minimax-h3-r2v-prism-2stage';
+// MiniMax H3 Singularity V3 (default filter-off R2V) and original Prism (V2,
+// explicitly selectable for tighter reference character retention or explicit
+// Prism requests): opt-in reference-to-video models on Balanced R2V's graph,
+// with their recipe fixed in the worker (8 Euler steps), so the CLI sends no
+// steps or sampler, as for Balanced. 768p class (or Ref2VA Two-Stage canvas
+// delivered at twice it for the -2stage variants), Balanced's references,
+// keyframes, LoRAs, and Unlimited coverage. Both require --no-filter and are
+// never what a bare family alias picks.
+const MINIMAX_H3_R2V_SINGULARITY_V3_MODEL_ID = MINIMAX_H3_SINGULARITY_V3_MODEL_ID;
+const MINIMAX_H3_R2V_SINGULARITY_V3_SELECTOR = MINIMAX_H3_SINGULARITY_V3_SELECTOR;
+const MINIMAX_H3_R2V_SINGULARITY_V3_TWO_STAGE_MODEL_ID = MINIMAX_H3_SINGULARITY_V3_TWO_STAGE_MODEL_ID;
+const MINIMAX_H3_R2V_SINGULARITY_V3_TWO_STAGE_SELECTOR = MINIMAX_H3_SINGULARITY_V3_TWO_STAGE_SELECTOR;
+const MINIMAX_H3_R2V_SINGULARITY_V3_TWO_STAGE_SELECTIONS = new Set([
+  MINIMAX_H3_R2V_SINGULARITY_V3_TWO_STAGE_MODEL_ID,
+  MINIMAX_H3_R2V_SINGULARITY_V3_TWO_STAGE_SELECTOR
+]);
+const MINIMAX_H3_R2V_PRISM_MODEL_ID = MINIMAX_H3_PRISM_MODEL_ID;
+const MINIMAX_H3_R2V_PRISM_SELECTOR = MINIMAX_H3_PRISM_SELECTOR;
+const MINIMAX_H3_R2V_PRISM_TWO_STAGE_MODEL_ID = MINIMAX_H3_PRISM_TWO_STAGE_MODEL_ID;
+const MINIMAX_H3_R2V_PRISM_TWO_STAGE_SELECTOR = MINIMAX_H3_PRISM_TWO_STAGE_SELECTOR;
 const MINIMAX_H3_R2V_PRISM_TWO_STAGE_SELECTIONS = new Set([
   MINIMAX_H3_R2V_PRISM_TWO_STAGE_MODEL_ID,
   MINIMAX_H3_R2V_PRISM_TWO_STAGE_SELECTOR
@@ -4209,8 +4228,21 @@ function resolveSkillVideoModelAlias(
   if (normalized === 'minimax-h3-r2v-balanced') {
     return MINIMAX_H3_R2V_BALANCED_MODEL_ID;
   }
-  if (normalized === MINIMAX_H3_R2V_PRISM_SELECTOR) return MINIMAX_H3_R2V_PRISM_MODEL_ID;
-  if (normalized === MINIMAX_H3_R2V_PRISM_TWO_STAGE_SELECTOR) return MINIMAX_H3_R2V_PRISM_TWO_STAGE_MODEL_ID;
+  if (normalized === MINIMAX_H3_R2V_SINGULARITY_V3_SELECTOR || normalized === MINIMAX_H3_R2V_SINGULARITY_V3_MODEL_ID) {
+    return MINIMAX_H3_R2V_SINGULARITY_V3_MODEL_ID;
+  }
+  if (
+    normalized === MINIMAX_H3_R2V_SINGULARITY_V3_TWO_STAGE_SELECTOR
+    || normalized === MINIMAX_H3_R2V_SINGULARITY_V3_TWO_STAGE_MODEL_ID
+  ) {
+    return MINIMAX_H3_R2V_SINGULARITY_V3_TWO_STAGE_MODEL_ID;
+  }
+  if (normalized === MINIMAX_H3_R2V_PRISM_SELECTOR || normalized === MINIMAX_H3_R2V_PRISM_MODEL_ID) {
+    return MINIMAX_H3_R2V_PRISM_MODEL_ID;
+  }
+  if (normalized === MINIMAX_H3_R2V_PRISM_TWO_STAGE_SELECTOR || normalized === MINIMAX_H3_R2V_PRISM_TWO_STAGE_MODEL_ID) {
+    return MINIMAX_H3_R2V_PRISM_TWO_STAGE_MODEL_ID;
+  }
   if (normalized === 'minimax-h3-r2v-2stage') return MINIMAX_H3_R2V_TWO_STAGE_MODEL_ID;
   if (normalized === 'minimax-h3-r2v-balanced-2stage') return MINIMAX_H3_R2V_BALANCED_TWO_STAGE_MODEL_ID;
   if (normalized === 'minimax-h3-fasth3-r2v-turbo') return MINIMAX_H3_FASTH3_R2V_MODEL_ID;
@@ -4233,6 +4265,7 @@ function isMiniMaxH3TwoStageModel(modelId) {
   return isMinimaxH3TwoStageModelId(modelId)
     || MINIMAX_H3_AUDIO_GUIDE_TWO_STAGE_SELECTIONS.has(normalized)
     || MINIMAX_H3_FASTH3_R2V_TWO_STAGE_SELECTIONS.has(normalized)
+    || MINIMAX_H3_R2V_SINGULARITY_V3_TWO_STAGE_SELECTIONS.has(normalized)
     || MINIMAX_H3_R2V_PRISM_TWO_STAGE_SELECTIONS.has(normalized);
 }
 
@@ -4281,6 +4314,8 @@ function isMiniMaxH3R2vModel(modelId) {
   return normalized === MINIMAX_H3_R2V_MODEL_ID
     || normalized === MINIMAX_H3_R2V_TURBO_MODEL_ID
     || normalized === MINIMAX_H3_R2V_BALANCED_MODEL_ID
+    || normalized === MINIMAX_H3_R2V_SINGULARITY_V3_MODEL_ID
+    || normalized === MINIMAX_H3_R2V_SINGULARITY_V3_TWO_STAGE_MODEL_ID
     || normalized === MINIMAX_H3_R2V_PRISM_MODEL_ID
     || normalized === MINIMAX_H3_R2V_PRISM_TWO_STAGE_MODEL_ID
     || normalized === MINIMAX_H3_R2V_TWO_STAGE_MODEL_ID
@@ -4289,26 +4324,50 @@ function isMiniMaxH3R2vModel(modelId) {
 }
 
 // The Intelligence Client selector for a Ref2VA Two-Stage selector or id. FastH3
-// Reference Two-Stage and Prism Two-Stage render the same 384/544/768 px
-// canvases, so they size on the Balanced table until the pinned client carries
-// their own selectors.
+// Reference Two-Stage, Singularity V3 Two-Stage, and Prism Two-Stage render the
+// same 384/544/768 px canvases, so they size on the Balanced table until the
+// pinned client carries their own size-table entries.
 function miniMaxH3R2vTwoStageSelector(modelId) {
   const normalized = String(modelId || '').trim().toLowerCase();
   return normalized === 'minimax-h3-r2v-balanced-2stage'
     || normalized === MINIMAX_H3_R2V_BALANCED_TWO_STAGE_MODEL_ID
     || MINIMAX_H3_FASTH3_R2V_TWO_STAGE_SELECTIONS.has(normalized)
+    || MINIMAX_H3_R2V_SINGULARITY_V3_TWO_STAGE_SELECTIONS.has(normalized)
     || MINIMAX_H3_R2V_PRISM_TWO_STAGE_SELECTIONS.has(normalized)
     ? 'minimax-h3-r2v-balanced-2stage'
     : 'minimax-h3-r2v-2stage';
 }
 
-// MiniMax H3 Prism or Prism Two-Stage by selector or worker id: the models that
-// need --no-filter.
+// MiniMax H3 Singularity V3 or Prism (V2) (one- or two-stage) by selector or
+// worker id: the filter-off R2V models that require --no-filter.
+function isMiniMaxH3SingularityV3SelectionLocal(modelId) {
+  return isMinimaxH3SingularityV3ModelId(modelId);
+}
+
 function isMiniMaxH3PrismSelectionLocal(modelId) {
-  const normalized = String(modelId || '').trim().toLowerCase();
-  return normalized === MINIMAX_H3_R2V_PRISM_SELECTOR
-    || normalized === MINIMAX_H3_R2V_PRISM_MODEL_ID
-    || MINIMAX_H3_R2V_PRISM_TWO_STAGE_SELECTIONS.has(normalized);
+  return isMinimaxH3PrismModelId(modelId);
+}
+
+function isMiniMaxH3FilterOffSelectionLocal(modelId) {
+  return isMinimaxH3FilterOffModelId(modelId);
+}
+
+function miniMaxH3FilterOffDisplayName(modelId) {
+  return isMiniMaxH3SingularityV3SelectionLocal(modelId)
+    ? 'MiniMax H3 Singularity V3'
+    : 'MiniMax H3 Prism';
+}
+
+function miniMaxH3FilterOffRetrySelector(modelId) {
+  const twoStage = isMiniMaxH3TwoStageModel(modelId);
+  if (isMiniMaxH3SingularityV3SelectionLocal(modelId)) {
+    return twoStage
+      ? MINIMAX_H3_R2V_SINGULARITY_V3_TWO_STAGE_SELECTOR
+      : MINIMAX_H3_R2V_SINGULARITY_V3_SELECTOR;
+  }
+  return twoStage
+    ? MINIMAX_H3_R2V_PRISM_TWO_STAGE_SELECTOR
+    : MINIMAX_H3_R2V_PRISM_SELECTOR;
 }
 
 function isMiniMaxH3R2vTurboSelectionLocal(modelId, workflow = null) {
@@ -4370,7 +4429,10 @@ function isMiniMaxH3ModelSelectionLocal(modelId) {
     || normalized === 'minimax-h3-i2v-balanced'
     || normalized === 'minimax-h3-flf2v-balanced'
     || normalized === 'minimax-h3-r2v-balanced'
+    || normalized === MINIMAX_H3_R2V_SINGULARITY_V3_SELECTOR
+    || normalized === MINIMAX_H3_R2V_SINGULARITY_V3_TWO_STAGE_SELECTOR
     || normalized === MINIMAX_H3_R2V_PRISM_SELECTOR
+    || normalized === MINIMAX_H3_R2V_PRISM_TWO_STAGE_SELECTOR
     || normalized === 'minimax-h3-r2v-2stage'
     || normalized === 'minimax-h3-r2v-balanced-2stage'
     || normalized === 'minimax-h3-fasth3-r2v-turbo'
@@ -4418,6 +4480,8 @@ function miniMaxH3ModeFromModelId(modelId) {
   if (normalized === 'minimax-h3-i2v-balanced') return 'i2v';
   if (normalized === 'minimax-h3-flf2v-balanced') return 'flf2v';
   if (normalized === 'minimax-h3-r2v-balanced') return 'r2v';
+  if (normalized === MINIMAX_H3_R2V_SINGULARITY_V3_SELECTOR) return 'r2v';
+  if (normalized === MINIMAX_H3_R2V_SINGULARITY_V3_TWO_STAGE_SELECTOR) return 'r2v';
   if (normalized === MINIMAX_H3_R2V_PRISM_SELECTOR) return 'r2v';
   if (normalized === MINIMAX_H3_R2V_PRISM_TWO_STAGE_SELECTOR) return 'r2v';
   if (normalized === 'minimax-h3-r2v-2stage') return 'r2v';
@@ -7002,12 +7066,21 @@ state negatives in the structured prompt.):
   minimax-h3-i2v-balanced           Balanced I2VA (--ref) or L2VA (--ref-end)
   minimax-h3-flf2v-balanced         Balanced first-frame -> last-frame (--ref plus --ref-end)
   minimax-h3-r2v-balanced           Balanced Ref2VA with loose image/video/audio references; with the filter
-                                     off, use minimax-h3-r2v-prism instead
-  minimax-h3-r2v-prism              Singularity V3 Ref2VA, the reference-to-video model whenever the filter is off (any
-                                     theme), on Balanced's graph: 768p class, Balanced's references, keyframes
-                                     and LoRAs; requires --no-filter
-  minimax-h3-r2v-prism-2stage       Singularity V3 Two-Stage: the minimax-h3-r2v-prism request, delivered at twice the
-                                     canvas like minimax-h3-r2v-balanced-2stage; requires --no-filter
+                                     off, default to minimax-h3-r2v-singularity-v3 (or minimax-h3-r2v-prism
+                                     for original Prism V2)
+  minimax-h3-r2v-singularity-v3     Singularity V3 Ref2VA, the default reference-to-video model whenever the
+                                     filter is off (any theme), on Balanced's graph: 768p class, 8 fixed steps,
+                                     Balanced's references, keyframes and LoRAs; requires --no-filter
+  minimax-h3-r2v-singularity-v3-2stage
+                                    Singularity V3 Two-Stage: the minimax-h3-r2v-singularity-v3 request,
+                                     delivered at twice the canvas like minimax-h3-r2v-balanced-2stage;
+                                     requires --no-filter
+  minimax-h3-r2v-prism              Original Prism (V2) Ref2VA on Balanced's graph (explicitly selectable for
+                                     tighter reference character retention or explicit Prism requests): 768p
+                                     class, 8 fixed steps, Balanced's references, keyframes and LoRAs;
+                                     requires --no-filter
+  minimax-h3-r2v-prism-2stage       Original Prism (V2) Two-Stage: the minimax-h3-r2v-prism request, delivered
+                                     at twice the canvas like minimax-h3-r2v-balanced-2stage; requires --no-filter
   minimax-h3-r2v-2stage             Ref2VA Two-Stage: the minimax-h3-r2v request (20 steps), delivered at twice the
                                      canvas, 2K by default (1344x768 -> 2688x1536); --target-resolution 1080 or 720
   minimax-h3-r2v-balanced-2stage    Balanced Ref2VA Two-Stage: the minimax-h3-r2v-balanced request (8 steps),
@@ -7569,9 +7642,9 @@ if (options.video) {
       { code: 'INVALID_ARGUMENT' }
     );
   }
-  if (isMiniMaxH3PrismSelectionLocal(options.model) && !options.noFilter) {
+  if (isMiniMaxH3FilterOffSelectionLocal(options.model) && !options.noFilter) {
     fatalCliError(
-      'MiniMax H3 Singularity V3 is an opt-in mature-theme model and requires --no-filter.',
+      `${miniMaxH3FilterOffDisplayName(options.model)} is an opt-in mature-theme model and requires --no-filter.`,
       { code: 'INVALID_ARGUMENT' }
     );
   }
@@ -8086,14 +8159,13 @@ if (options.music) {
   }
   options.model = resolveVideoModelAlias(options.model, options.videoWorkflow);
   // A configured default (OpenClaw videoModels) reaches here without the -m
-  // check above, so Prism's --no-filter requirement is checked again.
-  if (isMiniMaxH3PrismSelectionLocal(options.model) && !options.noFilter) {
-    fatalCliError('MiniMax H3 Singularity V3 requires explicit --no-filter acknowledgement.', {
+  // check above, so Singularity V3 and Prism's --no-filter requirement is
+  // checked again.
+  if (isMiniMaxH3FilterOffSelectionLocal(options.model) && !options.noFilter) {
+    fatalCliError(`${miniMaxH3FilterOffDisplayName(options.model)} requires explicit --no-filter acknowledgement.`, {
       code: 'INVALID_ARGUMENT',
       details: { model: options.model, requiredFlag: '--no-filter' },
-      hint: `Retry with --video -m ${isMiniMaxH3TwoStageModel(options.model)
-        ? MINIMAX_H3_R2V_PRISM_TWO_STAGE_SELECTOR
-        : MINIMAX_H3_R2V_PRISM_SELECTOR} --ref <image> --no-filter`
+      hint: `Retry with --video -m ${miniMaxH3FilterOffRetrySelector(options.model)} --ref <image> --no-filter`
     });
   }
   try {
@@ -8170,8 +8242,10 @@ if (options.music) {
     fatalCliError(`--target-resolution 2K is the MiniMax H3 Two-Stage delivered size; ${options.model} takes a short side in pixels.`, {
       code: 'INVALID_ARGUMENT',
       details: { flag: '--target-resolution', value: '2K', model: options.model },
-      hint: isMiniMaxH3PrismSelectionLocal(options.model)
-        ? `Use -m ${MINIMAX_H3_R2V_PRISM_TWO_STAGE_SELECTOR} --no-filter for 2K MiniMax H3 Singularity V3, or pass the short side in pixels.`
+      hint: isMiniMaxH3FilterOffSelectionLocal(options.model)
+        ? `Use -m ${isMiniMaxH3SingularityV3SelectionLocal(options.model)
+          ? MINIMAX_H3_R2V_SINGULARITY_V3_TWO_STAGE_SELECTOR
+          : MINIMAX_H3_R2V_PRISM_TWO_STAGE_SELECTOR} --no-filter for 2K ${miniMaxH3FilterOffDisplayName(options.model)}, or pass the short side in pixels.`
         : isMiniMaxH3R2vModel(options.model)
           ? 'Use -m minimax-h3-fasth3-r2v-turbo-2stage for 2K MiniMax H3 reference-to-video, or pass the short side in pixels.'
           : 'Use -m minimax-h3-fasth3-turbo-2stage for 2K MiniMax H3 video, or pass the short side in pixels.'

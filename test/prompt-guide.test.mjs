@@ -205,3 +205,26 @@ test('prompt-guide resolves Seed TTS 3.0 and Seed Audio 1.5 models and modes', (
   assert.equal(audio.mode, 'separate');
   assert.deepEqual(audio.modes, ['scene', 'video', 'separate']);
 });
+
+test('prompt-guide resolves MiniMax H3 Singularity V3 and original Prism (V2) selectors and worker ids to Ref2VA', () => {
+  for (const [input, expectedResolvedModel] of [
+    ['minimax-h3-r2v-singularity-v3', 'minimax-h3-singularity-v3-int8_r2v'],
+    ['minimax-h3-r2v-singularity-v3-2stage', 'minimax-h3-singularity-v3-int8_r2v_2stage'],
+    ['minimax-h3-singularity-v3-int8_r2v', 'minimax-h3-singularity-v3-int8_r2v'],
+    ['minimax-h3-singularity-v3-int8_r2v_2stage', 'minimax-h3-singularity-v3-int8_r2v_2stage'],
+    ['minimax-h3-r2v-prism', 'minimax-h3-prism-int8_r2v'],
+    ['minimax-h3-r2v-prism-2stage', 'minimax-h3-prism-int8_r2v_2stage'],
+    ['minimax-h3-prism-int8_r2v', 'minimax-h3-prism-int8_r2v'],
+    ['minimax-h3-prism-int8_r2v_2stage', 'minimax-h3-prism-int8_r2v_2stage'],
+  ]) {
+    const { exitCode, stdout, stderr, usedSdk } = runPromptGuide([input, '--json']);
+    assert.equal(exitCode, 0, `${input}: ${stderr}`);
+    assert.equal(usedSdk, false, input);
+    const payload = JSON.parse(stdout);
+    assert.equal(payload.success, true, input);
+    assert.equal(payload.resolvedModel, expectedResolvedModel, input);
+    assert.equal(payload.family, 'minimax-h3', input);
+    assert.equal(payload.mode, 'r2v', input);
+    assert.deepEqual(payload.guide, JSON.parse(JSON.stringify(MODEL_PROMPT_GUIDES['minimax-h3'].r2v)), input);
+  }
+});

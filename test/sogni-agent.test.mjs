@@ -3177,84 +3177,154 @@ test('bare MiniMax H3 Balanced selector infers frame modes and accepts explicit 
   assert.equal(r2v.state.lastVideoProject.height, 768);
 });
 
-test('MiniMax H3 Singularity V3 resolves to its own reference-to-video id with --no-filter', () => {
-  for (const model of ['minimax-h3-r2v-prism', 'minimax-h3-prism-int8_r2v', 'MINIMAX-H3-R2V-PRISM']) {
-    const { exitCode, state, stderr } = runCli([
-      '--video', '-m', model, '--no-filter', '--duration', '5', '-c', SCREENSHOT_FIXTURE,
+test('MiniMax H3 Singularity V3 and original Prism (V2) resolve to their own reference-to-video ids with --no-filter', () => {
+  const cases = [
+    {
+      label: 'Singularity V3',
+      inputs: ['minimax-h3-r2v-singularity-v3', 'minimax-h3-singularity-v3-int8_r2v', 'MINIMAX-H3-R2V-SINGULARITY-V3', 'MINIMAX-H3-SINGULARITY-V3-INT8_R2V'],
+      selector: 'minimax-h3-r2v-singularity-v3',
+      modelId: 'minimax-h3-singularity-v3-int8_r2v'
+    },
+    {
+      label: 'Prism (V2)',
+      inputs: ['minimax-h3-r2v-prism', 'minimax-h3-prism-int8_r2v', 'MINIMAX-H3-R2V-PRISM', 'MINIMAX-H3-PRISM-INT8_R2V'],
+      selector: 'minimax-h3-r2v-prism',
+      modelId: 'minimax-h3-prism-int8_r2v'
+    }
+  ];
+  for (const { inputs, selector, modelId } of cases) {
+    for (const model of inputs) {
+      const { exitCode, state, stderr } = runCli([
+        '--video', '-m', model, '--no-filter', '--duration', '5', '-c', SCREENSHOT_FIXTURE,
+        'Use <Picture 1> for identity.'
+      ], {
+        SOGNI_AGENT_FRAMEWORK: 'codex',
+        SOGNI_AGENT_SURFACE: 'cli'
+      });
+      assert.equal(exitCode, 0, `${model}: ${stderr}`);
+      const project = state.lastVideoProject;
+      assert.equal(project.modelId, modelId, model);
+      assert.equal(project.width, 1344, model);
+      assert.equal(project.height, 768, model);
+      assert.equal(project.frames, 124, model);
+      assert.equal(project.fps, 24, model);
+      // The worker fixes the 8-step recipe, as for Balanced: the CLI sends no steps or sampler.
+      assert.equal(project.steps, undefined, model);
+      assert.equal(project.sampler, undefined, model);
+      assert.equal(project.disableNSFWFilter, true, model);
+      assert.equal(project.attribution?.agentFramework, 'codex', model);
+      assert.equal(project.attribution?.agentSurface, 'cli', model);
+    }
+    const longest = runCli([
+      '--video', '-m', selector, '--no-filter', '--duration', '15', '--ref', SCREENSHOT_FIXTURE,
       'Use <Picture 1> for identity.'
     ]);
-    assert.equal(exitCode, 0, stderr);
-    const project = state.lastVideoProject;
-    assert.equal(project.modelId, 'minimax-h3-prism-int8_r2v', model);
-    assert.equal(project.width, 1344, model);
-    assert.equal(project.height, 768, model);
-    assert.equal(project.frames, 124, model);
-    assert.equal(project.fps, 24, model);
-    // The worker fixes Singularity V3's recipe, as for Balanced: the CLI sends no steps or sampler.
-    assert.equal(project.steps, undefined, model);
-    assert.equal(project.sampler, undefined, model);
-    assert.equal(project.disableNSFWFilter, true, model);
+    assert.equal(longest.exitCode, 0, longest.stderr);
+    assert.equal(longest.state.lastVideoProject.modelId, modelId);
+    assert.equal(longest.state.lastVideoProject.frames, 362);
+
+    const quote = runCli([
+      '--quote', '--json', '--video', '-m', selector, '--no-filter', '--duration', '5',
+      '-c', SCREENSHOT_FIXTURE, 'Use <Picture 1> for identity.'
+    ], {
+      SOGNI_AGENT_TEST_SUBSCRIPTION_JSON: JSON.stringify({ active: true, status: 'active', tier: 'unlimited' })
+    });
+    assert.equal(quote.exitCode, 0, quote.stderr);
+    const quotePayload = JSON.parse(quote.stdout.trim().split('\n').pop());
+    assert.equal(quotePayload.model, modelId);
+    assert.equal(quotePayload.partnerModel, false);
+    assert.equal(quotePayload.planCovered, true);
   }
-  const longest = runCli([
-    '--video', '-m', 'minimax-h3-r2v-prism', '--no-filter', '--duration', '15', '--ref', SCREENSHOT_FIXTURE,
-    'Use <Picture 1> for identity.'
-  ]);
-  assert.equal(longest.exitCode, 0, longest.stderr);
-  assert.equal(longest.state.lastVideoProject.frames, 362);
 });
 
-test('MiniMax H3 Singularity V3 requires --no-filter, from -m and from a configured default', () => {
-  for (const model of ['minimax-h3-r2v-prism', 'minimax-h3-prism-int8_r2v']) {
-    const { exitCode, state, stderr } = runCli(['--video', '-m', model, '-c', SCREENSHOT_FIXTURE, 'Use <Picture 1>.']);
-    assert.equal(exitCode, 1, model);
-    assert.match(stderr, /MiniMax H3 Singularity V3 is an opt-in mature-theme model and requires --no-filter/, model);
-    assert.equal(state?.lastVideoProject ?? null, null, model);
+test('MiniMax H3 Singularity V3 and Prism (V2) require --no-filter, from -m and from a configured default', () => {
+  const cases = [
+    {
+      displayName: 'MiniMax H3 Singularity V3',
+      selector: 'minimax-h3-r2v-singularity-v3',
+      workerId: 'minimax-h3-singularity-v3-int8_r2v'
+    },
+    {
+      displayName: 'MiniMax H3 Prism',
+      selector: 'minimax-h3-r2v-prism',
+      workerId: 'minimax-h3-prism-int8_r2v'
+    }
+  ];
+  for (const { displayName, selector, workerId } of cases) {
+    for (const model of [selector, workerId]) {
+      const { exitCode, state, stderr } = runCli(['--video', '-m', model, '-c', SCREENSHOT_FIXTURE, 'Use <Picture 1>.']);
+      assert.equal(exitCode, 1, model);
+      assert.match(stderr, new RegExp(`${displayName} is an opt-in mature-theme model and requires --no-filter`), model);
+      assert.equal(state?.lastVideoProject ?? null, null, model);
+    }
+    for (const configuredModel of [workerId, selector]) {
+      const configured = runCli(['--video', 'A quiet room.'], {
+        OPENCLAW_PLUGIN_CONFIG: JSON.stringify({ videoModels: { t2v: configuredModel } })
+      });
+      assert.equal(configured.exitCode, 1, configuredModel);
+      assert.match(configured.stderr, new RegExp(`${displayName} requires explicit --no-filter acknowledgement`), configuredModel);
+      assert.match(
+        configured.stderr,
+        new RegExp(`Retry with --video -m ${selector} --ref <image> --no-filter`),
+        configuredModel
+      );
+      assert.equal(configured.state?.lastVideoProject ?? null, null, configuredModel);
+    }
   }
-  const configured = runCli(['--video', 'A quiet room.'], {
-    OPENCLAW_PLUGIN_CONFIG: JSON.stringify({ videoModels: { t2v: 'minimax-h3-prism-int8_r2v' } })
-  });
-  assert.equal(configured.exitCode, 1);
-  assert.match(configured.stderr, /MiniMax H3 Singularity V3 requires explicit --no-filter acknowledgement/);
-  assert.equal(configured.state?.lastVideoProject ?? null, null);
 });
 
-test('MiniMax H3 Singularity V3 is reference-to-video only: one-stage, no sampler, keyframes allowed', () => {
-  const twoK = runCli([
-    '--video', '-m', 'minimax-h3-r2v-prism', '--no-filter', '--target-resolution', '2K',
-    '-c', SCREENSHOT_FIXTURE, 'Use <Picture 1>.'
-  ]);
-  assert.equal(twoK.exitCode, 1);
-  assert.match(twoK.stderr, /--target-resolution 2K is the MiniMax H3 Two-Stage delivered size/);
-  assert.match(twoK.stderr, /Use -m minimax-h3-r2v-prism-2stage --no-filter for 2K MiniMax H3 Singularity V3/);
-  assert.equal(twoK.state?.lastVideoProject ?? null, null);
+test('MiniMax H3 Singularity V3 and Prism (V2) are reference-to-video only: one-stage, no sampler, keyframes allowed', () => {
+  for (const { displayName, selector, twoStageSelector, modelId } of [
+    {
+      displayName: 'MiniMax H3 Singularity V3',
+      selector: 'minimax-h3-r2v-singularity-v3',
+      twoStageSelector: 'minimax-h3-r2v-singularity-v3-2stage',
+      modelId: 'minimax-h3-singularity-v3-int8_r2v'
+    },
+    {
+      displayName: 'MiniMax H3 Prism',
+      selector: 'minimax-h3-r2v-prism',
+      twoStageSelector: 'minimax-h3-r2v-prism-2stage',
+      modelId: 'minimax-h3-prism-int8_r2v'
+    }
+  ]) {
+    const twoK = runCli([
+      '--video', '-m', selector, '--no-filter', '--target-resolution', '2K',
+      '-c', SCREENSHOT_FIXTURE, 'Use <Picture 1>.'
+    ]);
+    assert.equal(twoK.exitCode, 1, selector);
+    assert.match(twoK.stderr, /--target-resolution 2K is the MiniMax H3 Two-Stage delivered size/);
+    assert.match(twoK.stderr, new RegExp(`Use -m ${twoStageSelector} --no-filter for 2K ${displayName}`));
+    assert.equal(twoK.state?.lastVideoProject ?? null, null);
 
-  const sampler = runCli([
-    '--video', '-m', 'minimax-h3-r2v-prism', '--no-filter', '--sampler', 'euler',
-    '-c', SCREENSHOT_FIXTURE, 'Use <Picture 1>.'
-  ]);
-  assert.equal(sampler.exitCode, 1);
-  assert.match(sampler.stderr, /--sampler is supported for video only with MiniMax H3 Turbo/);
+    const sampler = runCli([
+      '--video', '-m', selector, '--no-filter', '--sampler', 'euler',
+      '-c', SCREENSHOT_FIXTURE, 'Use <Picture 1>.'
+    ]);
+    assert.equal(sampler.exitCode, 1, selector);
+    assert.match(sampler.stderr, /--sampler is supported for video only with MiniMax H3 Turbo/);
 
-  const otherWorkflow = runCli([
-    '--video', '-m', 'minimax-h3-r2v-prism', '--no-filter', '--workflow', 'i2v', '--ref', SCREENSHOT_FIXTURE, 'x'
-  ]);
-  assert.equal(otherWorkflow.exitCode, 1);
-  assert.match(otherWorkflow.stderr, /Workflow "i2v" does not match model "minimax-h3-prism-int8_r2v"/);
+    const otherWorkflow = runCli([
+      '--video', '-m', selector, '--no-filter', '--workflow', 'i2v', '--ref', SCREENSHOT_FIXTURE, 'x'
+    ]);
+    assert.equal(otherWorkflow.exitCode, 1, selector);
+    assert.match(otherWorkflow.stderr, new RegExp(`Workflow "i2v" does not match model "${modelId}"`));
 
-  const noReference = runCli(['--video', '-m', 'minimax-h3-r2v-prism', '--no-filter', 'x']);
-  assert.equal(noReference.exitCode, 1);
-  assert.match(noReference.stderr, /needs at least one visual reference/);
+    const noReference = runCli(['--video', '-m', selector, '--no-filter', 'x']);
+    assert.equal(noReference.exitCode, 1, selector);
+    assert.match(noReference.stderr, /needs at least one visual reference/);
 
-  const keyframed = runCli([
-    '--video', '-m', 'minimax-h3-r2v-prism', '--no-filter', '--duration', '8', '--ref', SCREENSHOT_FIXTURE,
-    '--keyframe', `${SCREENSHOT_FIXTURE}@2.5`, 'Use <Picture 1>; the keyframe is <Picture 2>.'
-  ]);
-  assert.equal(keyframed.exitCode, 0, keyframed.stderr);
-  assert.equal(keyframed.state.lastVideoProject.modelId, 'minimax-h3-prism-int8_r2v');
-  assert.equal(keyframed.state.lastVideoProject.keyframes.length, 1);
+    const keyframed = runCli([
+      '--video', '-m', selector, '--no-filter', '--duration', '8', '--ref', SCREENSHOT_FIXTURE,
+      '--keyframe', `${SCREENSHOT_FIXTURE}@2.5`, 'Use <Picture 1>; the keyframe is <Picture 2>.'
+    ]);
+    assert.equal(keyframed.exitCode, 0, keyframed.stderr);
+    assert.equal(keyframed.state.lastVideoProject.modelId, modelId);
+    assert.equal(keyframed.state.lastVideoProject.keyframes.length, 1);
+  }
 });
 
-test('no family selector or default resolves to MiniMax H3 Singularity V3', () => {
+test('no family selector or default resolves to MiniMax H3 Singularity V3 or Prism', () => {
   for (const [args, expected] of [
     [['-m', 'minimax-h3', '--workflow', 'r2v', '-c', SCREENSHOT_FIXTURE], 'minimax-h3-fastvideo-omni-int8_r2v_turbo'],
     [['-m', 'minimax-h3-balanced', '--workflow', 'r2v', '-c', SCREENSHOT_FIXTURE], 'minimax-h3-ref2va-fp8_r2v_balanced'],
@@ -3270,156 +3340,208 @@ test('no family selector or default resolves to MiniMax H3 Singularity V3', () =
   }
 });
 
-test('MiniMax H3 Singularity V3 Two-Stage sends the Singularity V3 request on its 2stage id with --no-filter', () => {
-  for (const model of ['minimax-h3-r2v-prism-2stage', 'minimax-h3-prism-int8_r2v_2stage', 'MINIMAX-H3-R2V-PRISM-2STAGE']) {
-    const { exitCode, state, stderr } = runCli([
-      '--video', '-m', model, '--no-filter', '--duration', '5', '--ref', SCREENSHOT_FIXTURE, '-c', SCREENSHOT_FIXTURE,
-      '<Picture 1> controls identity. <Picture 2> controls wardrobe.'
-    ]);
-    assert.equal(exitCode, 0, `${model}: ${stderr}`);
-    const project = state.lastVideoProject;
-    assert.equal(project.modelId, 'minimax-h3-prism-int8_r2v_2stage', model);
-    assert.ok(project.referenceImage, model);
-    assert.equal(project.contextImages.length, 1, model);
-    // Omitted --target-resolution is 2K: the 768p canvas, delivered at twice it.
-    assert.deepEqual([project.width, project.height], [1344, 768], model);
-    assert.equal(project.frames, 124, model);
-    assert.equal(project.fps, 24, model);
-    // Singularity V3's recipe is fixed in the worker: no steps, guidance or sampler sent.
-    assert.equal(project.steps, undefined, model);
-    assert.equal(project.guidance, undefined, model);
-    assert.equal(project.sampler, undefined, model);
-    assert.equal(project.disableNSFWFilter, true, model);
-    assert.equal('outputScale' in project, false, model);
-    assert.match(stderr, /Generating video \(r2v\)/, model);
-    assert.match(stderr, /MiniMax H3 Ref2VA Two-Stage: delivered at 2688x1536 \(twice the 1344x768 canvas\)/, model);
-  }
-
-  // The same request as one-stage Singularity V3: only the id differs (the prompt-hash
-  // seed and per-run attribution vary with it).
-  const oneStage = runCli(['--video', '-m', 'minimax-h3-r2v-prism', '--no-filter', '-c', SCREENSHOT_FIXTURE, 'Use <Picture 1>.']);
-  const twoStage = runCli(['--video', '-m', 'minimax-h3-r2v-prism-2stage', '--no-filter', '-c', SCREENSHOT_FIXTURE, 'Use <Picture 1>.']);
-  assert.equal(oneStage.exitCode, 0, oneStage.stderr);
-  assert.equal(twoStage.exitCode, 0, twoStage.stderr);
-  const { modelId: oneStageId, attribution: _a, seed: _c, ...oneStageRest } = oneStage.state.lastVideoProject;
-  const { modelId: twoStageId, attribution: _b, seed: _d, ...twoStageRest } = twoStage.state.lastVideoProject;
-  assert.equal(oneStageId, 'minimax-h3-prism-int8_r2v');
-  assert.equal(twoStageId, 'minimax-h3-prism-int8_r2v_2stage');
-  assert.deepEqual(twoStageRest, oneStageRest);
-  assert.doesNotMatch(oneStage.stderr, /Two-Stage/);
-});
-
-test('MiniMax H3 Singularity V3 Two-Stage requires --no-filter, from -m and from a configured default', () => {
-  for (const model of ['minimax-h3-r2v-prism-2stage', 'minimax-h3-prism-int8_r2v_2stage']) {
-    const { exitCode, state, stderr } = runCli(['--video', '-m', model, '-c', SCREENSHOT_FIXTURE, 'Use <Picture 1>.']);
-    assert.equal(exitCode, 1, model);
-    assert.match(stderr, /MiniMax H3 Singularity V3 is an opt-in mature-theme model and requires --no-filter/, model);
-    assert.equal(state?.lastVideoProject ?? null, null, model);
-  }
-  // A configured default is not resolved by the CLI's selector table, so both
-  // spellings must trip the guard.
-  for (const configuredModel of ['minimax-h3-prism-int8_r2v_2stage', 'minimax-h3-r2v-prism-2stage']) {
-    const configured = runCli(['--video', 'A quiet room.'], {
-      OPENCLAW_PLUGIN_CONFIG: JSON.stringify({ videoModels: { t2v: configuredModel } })
-    });
-    assert.equal(configured.exitCode, 1, configuredModel);
-    assert.match(configured.stderr, /MiniMax H3 Singularity V3 requires explicit --no-filter acknowledgement/, configuredModel);
-    assert.match(
-      configured.stderr,
-      /Retry with --video -m minimax-h3-r2v-prism-2stage --ref <image> --no-filter/,
-      configuredModel
-    );
-    assert.equal(configured.state?.lastVideoProject ?? null, null, configuredModel);
-  }
-});
-
-test('--target-resolution picks the Singularity V3 Two-Stage delivered class, and estimates quote its 2stage id', () => {
-  for (const [value, canvas, delivered] of [
-    ['720', [672, 384], [1344, 768]],
-    ['1080', [960, 544], [1920, 1088]],
-    ['2K', [1344, 768], [2688, 1536]],
-    ['1440', [1344, 768], [2688, 1536]]
+test('MiniMax H3 Singularity V3 and Prism (V2) Two-Stage send their requests on their 2stage ids with --no-filter', () => {
+  for (const { oneStageSelector, twoStageSelector, oneStageId, twoStageId, inputs } of [
+    {
+      oneStageSelector: 'minimax-h3-r2v-singularity-v3',
+      twoStageSelector: 'minimax-h3-r2v-singularity-v3-2stage',
+      oneStageId: 'minimax-h3-singularity-v3-int8_r2v',
+      twoStageId: 'minimax-h3-singularity-v3-int8_r2v_2stage',
+      inputs: ['minimax-h3-r2v-singularity-v3-2stage', 'minimax-h3-singularity-v3-int8_r2v_2stage', 'MINIMAX-H3-R2V-SINGULARITY-V3-2STAGE']
+    },
+    {
+      oneStageSelector: 'minimax-h3-r2v-prism',
+      twoStageSelector: 'minimax-h3-r2v-prism-2stage',
+      oneStageId: 'minimax-h3-prism-int8_r2v',
+      twoStageId: 'minimax-h3-prism-int8_r2v_2stage',
+      inputs: ['minimax-h3-r2v-prism-2stage', 'minimax-h3-prism-int8_r2v_2stage', 'MINIMAX-H3-R2V-PRISM-2STAGE']
+    }
   ]) {
-    const render = runCli([
-      '--json', '--video', '-m', 'minimax-h3-r2v-prism-2stage', '--no-filter', '--target-resolution', value,
-      '-c', SCREENSHOT_FIXTURE, 'Use <Picture 1>.'
-    ]);
-    assert.equal(render.exitCode, 0, `${value}: ${render.stderr}`);
-    const project = render.state.lastVideoProject;
-    assert.equal(project.modelId, 'minimax-h3-prism-int8_r2v_2stage', value);
-    assert.deepEqual([project.width, project.height], canvas, value);
-    const output = JSON.parse(render.stdout.trim().split('\n').pop());
-    assert.equal(output.workflow, 'r2v', value);
-    assert.deepEqual([output.width, output.height], canvas, value);
-    assert.deepEqual([output.deliveredWidth, output.deliveredHeight], delivered, value);
-  }
+    for (const model of inputs) {
+      const { exitCode, state, stderr } = runCli([
+        '--video', '-m', model, '--no-filter', '--duration', '5', '--ref', SCREENSHOT_FIXTURE, '-c', SCREENSHOT_FIXTURE,
+        '<Picture 1> controls identity. <Picture 2> controls wardrobe.'
+      ]);
+      assert.equal(exitCode, 0, `${model}: ${stderr}`);
+      const project = state.lastVideoProject;
+      assert.equal(project.modelId, twoStageId, model);
+      assert.ok(project.referenceImage, model);
+      assert.equal(project.contextImages.length, 1, model);
+      // Omitted --target-resolution is 2K: the 768p canvas, delivered at twice it.
+      assert.deepEqual([project.width, project.height], [1344, 768], model);
+      assert.equal(project.frames, 124, model);
+      assert.equal(project.fps, 24, model);
+      // The 8-step recipe is fixed in the worker: no steps, guidance or sampler sent.
+      assert.equal(project.steps, undefined, model);
+      assert.equal(project.guidance, undefined, model);
+      assert.equal(project.sampler, undefined, model);
+      assert.equal(project.disableNSFWFilter, true, model);
+      assert.equal('outputScale' in project, false, model);
+      assert.match(stderr, /Generating video \(r2v\)/, model);
+      assert.match(stderr, /MiniMax H3 Ref2VA Two-Stage: delivered at 2688x1536 \(twice the 1344x768 canvas\)/, model);
+    }
 
-  for (const value of ['768', '480']) {
-    const { exitCode, state, stderr } = runCli([
-      '--video', '-m', 'minimax-h3-r2v-prism-2stage', '--no-filter', '--target-resolution', value,
-      '-c', SCREENSHOT_FIXTURE, 'Use <Picture 1>.'
-    ]);
-    assert.equal(exitCode, 1, value);
-    assert.match(stderr, /targetResolution must be 720, 1080, or 1440/, value);
-    assert.equal(state?.lastVideoProject ?? null, null, value);
+    // The same request as one-stage: only the id differs (the prompt-hash
+    // seed and per-run attribution vary with it).
+    const oneStage = runCli(['--video', '-m', oneStageSelector, '--no-filter', '-c', SCREENSHOT_FIXTURE, 'Use <Picture 1>.']);
+    const twoStage = runCli(['--video', '-m', twoStageSelector, '--no-filter', '-c', SCREENSHOT_FIXTURE, 'Use <Picture 1>.']);
+    assert.equal(oneStage.exitCode, 0, oneStage.stderr);
+    assert.equal(twoStage.exitCode, 0, twoStage.stderr);
+    const { modelId: actualOneStageId, attribution: _a, seed: _c, ...oneStageRest } = oneStage.state.lastVideoProject;
+    const { modelId: actualTwoStageId, attribution: _b, seed: _d, ...twoStageRest } = twoStage.state.lastVideoProject;
+    assert.equal(actualOneStageId, oneStageId);
+    assert.equal(actualTwoStageId, twoStageId);
+    assert.deepEqual(twoStageRest, oneStageRest);
+    assert.doesNotMatch(oneStage.stderr, /Two-Stage/);
   }
+});
 
-  // The estimate prices the 2stage id on the canvas it renders, with the live
-  // card's steps; the CLI quotes it and never carries a price of its own.
-  const estimate = runCli([
-    '--json', '--video', '-m', 'minimax-h3-r2v-prism-2stage', '--no-filter', '--target-resolution', '1080',
-    '--duration', '8', '--estimate-video-cost', '--ref', SCREENSHOT_FIXTURE, '-c', SCREENSHOT_FIXTURE, 'Use <Picture 1>.'
-  ], {
-    SOGNI_AGENT_TEST_MODEL_TIERS_JSON: JSON.stringify({
-      data: {
-        model: {
-          id: 'minimax-h3-prism-int8_r2v_2stage',
-          parameters: {
-            steps: { min: 8, max: 8, default: 8 },
-            width: { min: 384, max: 1344, step: 32, default: 1344 },
-            height: { min: 384, max: 1344, step: 32, default: 768 },
-            defaultSize: '1344x768'
+test('MiniMax H3 Singularity V3 and Prism (V2) Two-Stage require --no-filter, from -m and from a configured default', () => {
+  for (const { displayName, selector, workerId } of [
+    {
+      displayName: 'MiniMax H3 Singularity V3',
+      selector: 'minimax-h3-r2v-singularity-v3-2stage',
+      workerId: 'minimax-h3-singularity-v3-int8_r2v_2stage'
+    },
+    {
+      displayName: 'MiniMax H3 Prism',
+      selector: 'minimax-h3-r2v-prism-2stage',
+      workerId: 'minimax-h3-prism-int8_r2v_2stage'
+    }
+  ]) {
+    for (const model of [selector, workerId]) {
+      const { exitCode, state, stderr } = runCli(['--video', '-m', model, '-c', SCREENSHOT_FIXTURE, 'Use <Picture 1>.']);
+      assert.equal(exitCode, 1, model);
+      assert.match(stderr, new RegExp(`${displayName} is an opt-in mature-theme model and requires --no-filter`), model);
+      assert.equal(state?.lastVideoProject ?? null, null, model);
+    }
+    // A configured default is not resolved by the CLI's selector table, so both
+    // spellings must trip the guard.
+    for (const configuredModel of [workerId, selector]) {
+      const configured = runCli(['--video', 'A quiet room.'], {
+        OPENCLAW_PLUGIN_CONFIG: JSON.stringify({ videoModels: { t2v: configuredModel } })
+      });
+      assert.equal(configured.exitCode, 1, configuredModel);
+      assert.match(configured.stderr, new RegExp(`${displayName} requires explicit --no-filter acknowledgement`), configuredModel);
+      assert.match(
+        configured.stderr,
+        new RegExp(`Retry with --video -m ${selector} --ref <image> --no-filter`),
+        configuredModel
+      );
+      assert.equal(configured.state?.lastVideoProject ?? null, null, configuredModel);
+    }
+  }
+});
+
+test('--target-resolution picks the Singularity V3 and Prism (V2) Two-Stage delivered classes, and estimates quote their 2stage ids', () => {
+  for (const { selector, workerId } of [
+    { selector: 'minimax-h3-r2v-singularity-v3-2stage', workerId: 'minimax-h3-singularity-v3-int8_r2v_2stage' },
+    { selector: 'minimax-h3-r2v-prism-2stage', workerId: 'minimax-h3-prism-int8_r2v_2stage' }
+  ]) {
+    for (const [value, canvas, delivered] of [
+      ['720', [672, 384], [1344, 768]],
+      ['1080', [960, 544], [1920, 1088]],
+      ['2K', [1344, 768], [2688, 1536]],
+      ['1440', [1344, 768], [2688, 1536]]
+    ]) {
+      const render = runCli([
+        '--json', '--video', '-m', selector, '--no-filter', '--target-resolution', value,
+        '-c', SCREENSHOT_FIXTURE, 'Use <Picture 1>.'
+      ]);
+      assert.equal(render.exitCode, 0, `${selector} ${value}: ${render.stderr}`);
+      const project = render.state.lastVideoProject;
+      assert.equal(project.modelId, workerId, `${selector} ${value}`);
+      assert.deepEqual([project.width, project.height], canvas, `${selector} ${value}`);
+      const output = JSON.parse(render.stdout.trim().split('\n').pop());
+      assert.equal(output.workflow, 'r2v', `${selector} ${value}`);
+      assert.deepEqual([output.width, output.height], canvas, `${selector} ${value}`);
+      assert.deepEqual([output.deliveredWidth, output.deliveredHeight], delivered, `${selector} ${value}`);
+    }
+
+    for (const value of ['768', '480']) {
+      const { exitCode, state, stderr } = runCli([
+        '--video', '-m', selector, '--no-filter', '--target-resolution', value,
+        '-c', SCREENSHOT_FIXTURE, 'Use <Picture 1>.'
+      ]);
+      assert.equal(exitCode, 1, `${selector} ${value}`);
+      assert.match(stderr, /targetResolution must be 720, 1080, or 1440/, `${selector} ${value}`);
+      assert.equal(state?.lastVideoProject ?? null, null, `${selector} ${value}`);
+    }
+
+    // The estimate prices the 2stage id on the canvas it renders, with the live
+    // card's steps; the CLI quotes it and never carries a price of its own.
+    const estimate = runCli([
+      '--json', '--video', '-m', selector, '--no-filter', '--target-resolution', '1080',
+      '--duration', '8', '--estimate-video-cost', '--ref', SCREENSHOT_FIXTURE, '-c', SCREENSHOT_FIXTURE, 'Use <Picture 1>.'
+    ], {
+      SOGNI_AGENT_TEST_MODEL_TIERS_JSON: JSON.stringify({
+        data: {
+          model: {
+            id: workerId,
+            parameters: {
+              steps: { min: 8, max: 8, default: 8 },
+              width: { min: 384, max: 1344, step: 32, default: 1344 },
+              height: { min: 384, max: 1344, step: 32, default: 768 },
+              defaultSize: '1344x768'
+            }
           }
         }
-      }
-    })
-  });
-  assert.equal(estimate.exitCode, 0, estimate.stderr);
-  const params = estimate.state.lastEstimateVideoCost;
-  assert.equal(params.modelId, 'minimax-h3-prism-int8_r2v_2stage');
-  assert.deepEqual([params.width, params.height], [960, 544]);
-  assert.equal(params.steps, 8);
-  assert.equal(params.referenceImageCount, 2);
-  const report = JSON.parse(estimate.stdout.trim().split('\n').pop());
-  assert.equal(report.model, 'minimax-h3-prism-int8_r2v_2stage');
-  assert.deepEqual([report.deliveredWidth, report.deliveredHeight], [1920, 1088]);
+      })
+    });
+    assert.equal(estimate.exitCode, 0, estimate.stderr);
+    const params = estimate.state.lastEstimateVideoCost;
+    assert.equal(params.modelId, workerId);
+    assert.deepEqual([params.width, params.height], [960, 544]);
+    assert.equal(params.steps, 8);
+    assert.equal(params.referenceImageCount, 2);
+    const report = JSON.parse(estimate.stdout.trim().split('\n').pop());
+    assert.equal(report.model, workerId);
+    assert.deepEqual([report.deliveredWidth, report.deliveredHeight], [1920, 1088]);
+
+    const quote = runCli([
+      '--quote', '--json', '--video', '-m', selector, '--no-filter', '--target-resolution', '1080',
+      '--duration', '8', '--ref', SCREENSHOT_FIXTURE, '-c', SCREENSHOT_FIXTURE, 'Use <Picture 1>.'
+    ], {
+      SOGNI_AGENT_TEST_SUBSCRIPTION_JSON: JSON.stringify({ active: true, status: 'active', tier: 'unlimited' })
+    });
+    assert.equal(quote.exitCode, 0, quote.stderr);
+    const quotePayload = JSON.parse(quote.stdout.trim().split('\n').pop());
+    assert.equal(quotePayload.model, workerId);
+    assert.equal(quotePayload.partnerModel, false);
+    assert.equal(quotePayload.planCovered, true);
+  }
 });
 
-test('MiniMax H3 Singularity V3 Two-Stage keeps every Singularity V3 rule: r2v only, no sampler, keyframes allowed', () => {
-  expectCliError(
-    ['--video', '-m', 'minimax-h3-r2v-prism-2stage', '--no-filter', '--sampler', 'euler', '-c', SCREENSHOT_FIXTURE, 'Use <Picture 1>.'],
-    '--sampler is supported for video only with MiniMax H3 Turbo.'
-  );
-  expectCliError(
-    ['--video', '-m', 'minimax-h3-r2v-prism-2stage', '--no-filter', '--workflow', 'i2v', '--ref', SCREENSHOT_FIXTURE, 'x'],
-    'Workflow "i2v" does not match model "minimax-h3-prism-int8_r2v_2stage"'
-  );
-  expectCliError(
-    ['--video', '-m', 'minimax-h3-r2v-prism-2stage', '--no-filter', '--ref-audio', 'voice.m4a', 'Use <Audio 1> for the voice.'],
-    'needs at least one visual reference'
-  );
+test('MiniMax H3 Singularity V3 and Prism (V2) Two-Stage keep every R2V rule: r2v only, no sampler, keyframes allowed', () => {
+  for (const { selector, workerId } of [
+    { selector: 'minimax-h3-r2v-singularity-v3-2stage', workerId: 'minimax-h3-singularity-v3-int8_r2v_2stage' },
+    { selector: 'minimax-h3-r2v-prism-2stage', workerId: 'minimax-h3-prism-int8_r2v_2stage' }
+  ]) {
+    expectCliError(
+      ['--video', '-m', selector, '--no-filter', '--sampler', 'euler', '-c', SCREENSHOT_FIXTURE, 'Use <Picture 1>.'],
+      '--sampler is supported for video only with MiniMax H3 Turbo.'
+    );
+    expectCliError(
+      ['--video', '-m', selector, '--no-filter', '--workflow', 'i2v', '--ref', SCREENSHOT_FIXTURE, 'x'],
+      `Workflow "i2v" does not match model "${workerId}"`
+    );
+    expectCliError(
+      ['--video', '-m', selector, '--no-filter', '--ref-audio', 'voice.m4a', 'Use <Audio 1> for the voice.'],
+      'needs at least one visual reference'
+    );
 
-  const keyframed = runCli([
-    '--video', '-m', 'minimax-h3-r2v-prism-2stage', '--no-filter', '--target-resolution', '1080', '--duration', '8',
-    '--ref', SCREENSHOT_FIXTURE, '--keyframe', `${SCREENSHOT_FIXTURE}@2.5`,
-    'Use <Picture 1>; the keyframe is <Picture 2>.'
-  ]);
-  assert.equal(keyframed.exitCode, 0, keyframed.stderr);
-  const project = keyframed.state.lastVideoProject;
-  assert.equal(project.modelId, 'minimax-h3-prism-int8_r2v_2stage');
-  assert.deepEqual([project.width, project.height], [960, 544]);
-  assert.equal(project.keyframes.length, 1);
-  assert.match(keyframed.stderr, /delivered at 1920x1088 \(twice the 960x544 canvas\)/);
+    const keyframed = runCli([
+      '--video', '-m', selector, '--no-filter', '--target-resolution', '1080', '--duration', '8',
+      '--ref', SCREENSHOT_FIXTURE, '--keyframe', `${SCREENSHOT_FIXTURE}@2.5`,
+      'Use <Picture 1>; the keyframe is <Picture 2>.'
+    ]);
+    assert.equal(keyframed.exitCode, 0, keyframed.stderr);
+    const project = keyframed.state.lastVideoProject;
+    assert.equal(project.modelId, workerId);
+    assert.deepEqual([project.width, project.height], [960, 544]);
+    assert.equal(project.keyframes.length, 1);
+    assert.match(keyframed.stderr, /delivered at 1920x1088 \(twice the 960x544 canvas\)/);
+  }
 });
 
 test('MiniMax H3 Turbo backend tiers reject off-grid explicit frame counts', () => {
@@ -9963,12 +10085,20 @@ test('new utility flags appear in --help output', () => {
   assert.ok(stdout.includes('minimax-h3-t2v-balanced'), 'Help should include the MiniMax H3 Balanced selectors');
   assert.ok(stdout.includes('minimax-h3-r2v-balanced'), 'Help should include the MiniMax H3 Ref2VA Balanced selector');
   assert.ok(
-    /minimax-h3-r2v-prism\s+Singularity V3 Ref2VA, the reference-to-video model whenever the filter is off[\s\S]{0,200}requires --no-filter/.test(stdout),
+    /minimax-h3-r2v-singularity-v3\s+Singularity V3 Ref2VA, the default reference-to-video model whenever the[\s\S]{0,320}requires --no-filter/.test(stdout),
     'Help should list MiniMax H3 Singularity V3 with its --no-filter requirement'
   );
   assert.ok(
-    /minimax-h3-r2v-prism-2stage\s+Singularity V3 Two-Stage[\s\S]{0,160}requires --no-filter/.test(stdout),
+    /minimax-h3-r2v-singularity-v3-2stage\s+Singularity V3 Two-Stage[\s\S]{0,260}requires --no-filter/.test(stdout),
     'Help should list MiniMax H3 Singularity V3 Two-Stage with its --no-filter requirement'
+  );
+  assert.ok(
+    /minimax-h3-r2v-prism\s+Original Prism \(V2\) Ref2VA[\s\S]{0,360}requires --no-filter/.test(stdout),
+    'Help should list Original MiniMax H3 Prism (V2) with its --no-filter requirement'
+  );
+  assert.ok(
+    /minimax-h3-r2v-prism-2stage\s+Original Prism \(V2\) Two-Stage[\s\S]{0,260}requires --no-filter/.test(stdout),
+    'Help should list Original MiniMax H3 Prism (V2) Two-Stage with its --no-filter requirement'
   );
   assert.ok(stdout.includes('minimax-h3-r2v-2stage'), 'Help should include the MiniMax H3 Ref2VA Two-Stage selector');
   assert.ok(stdout.includes('minimax-h3-r2v-balanced-2stage'), 'Help should include the MiniMax H3 Balanced Ref2VA Two-Stage selector');

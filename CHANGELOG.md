@@ -1,3 +1,9 @@
+## [3.84.0] - 2026-12-30
+
+- Choose between MiniMax H3 Singularity V3 (`minimax-h3-r2v-singularity-v3` / `minimax-h3-singularity-v3-int8_r2v`, the filter-off reference-to-video default) and original MiniMax H3 Prism (`minimax-h3-r2v-prism` / `minimax-h3-prism-int8_r2v`) in single-stage and two-stage (`-2stage`) modes when you want tighter reference-character retention.
+- Updated `sogni-agent` CLI flags, hosted creative-agent runtime, prompt guides, Hermes Skills Hub bundle, and model docs so Singularity V3 and original Prism V2 are both selectable when `--no-filter` is set, while filter-on runs continue blocking filter-off-only models cleanly.
+- Use Sogni SDK 5.118.0 and intelligence-client 4.52.0.
+
 ## [3.83.0] - 2026-12-28
 
 - Power your CLI, Hermes Agent, and OpenClaw creative workflows with DeepSeek V4.1 Flash, Qwen 4, GPT-6.3 Astra, Claude Opus 5.6, and Gemini 4 Neon through one Sogni API key — with step-by-step setup examples in the README, [Agent LLM Setup guide](https://docs.sogni.ai/sogni-intelligence/agent-llm-setup/), and [launch article](https://blog.sogni.ai/blogs/creative-agent-llms/).

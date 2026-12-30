@@ -8,7 +8,7 @@ tool_names:
 
 # Video generation
 
-Text-to-video synthesis on Sogni. Honor any model the user names and their budget. When no model is named, prefer **MiniMax H3** (hosted `minimax-h3-fasth3-t2v-turbo`, `minimax-h3-t2v-balanced`, `minimax-h3-r2v-balanced`; CLI `-m minimax-h3-fasth3-t2v-turbo`, `-m minimax-h3-t2v-balanced`, `-m minimax-h3-r2v-balanced`) on Sogni Unlimited / Supernet, or modern Premium vendor models (`seedance2-6`, `seedance2-5`, `happywan`, hosted `wan3.0-video` / CLI `-m wan3`) for the most reliable "just works" experience (especially when not on Unlimited — quote and briefly explain Premium Spark cost before an unrequested paid upgrade). Do not route new general work to older WAN 2.2 or LTX models unless requested. Use when the user wants a new video clip generated from a prompt or a loose multimodal reference set.
+Text-to-video synthesis on Sogni. Honor any model the user names and their budget. When no model is named, prefer **MiniMax H3** (hosted `minimax-h3-fasth3-t2v-turbo`, `minimax-h3-t2v-balanced`, `minimax-h3-r2v-balanced`; CLI `-m minimax-h3-fasth3-t2v-turbo`, `-m minimax-h3-t2v-balanced`, `-m minimax-h3-r2v-balanced`) on Sogni Unlimited / Supernet, or modern Premium vendor models (`seedance2-6`, `seedance2-6-flash`, `happywan`, hosted `wan3.0-video` / CLI `-m wan3`) for flagship motion consistency, multi-shot coherence, and native audio (especially when not on Unlimited — quote and briefly explain Premium Spark cost before an unrequested paid upgrade). Do not route new general work to older WAN 2.2 or LTX models unless requested. Use when the user wants a new video clip generated from a prompt or a loose multimodal reference set.
 
 ## Tools
 

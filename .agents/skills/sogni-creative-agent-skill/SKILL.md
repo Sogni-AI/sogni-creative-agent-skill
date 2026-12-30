@@ -81,23 +81,24 @@ To split a finished image into editable transparent PNGs, use `sogni-agent --dec
   run `sogni-agent-hermes --json --list-media` instead of guessing filenames.
 - Honor an explicitly requested model. When the user hasn't chosen one, do
   **not** default new general work to Wan 2.2, Qwen Image / Qwen Image Edit,
-  SDXL, or LTX (unless requested or required by a model-specific feature like
-  `--multi-angle` or LTX-2.3 voice identity). If plan coverage is unknown,
+  SDXL, or LTX (unless requested or required by a dedicated legacy feature
+  such as LTX-2.3 voice identity). If plan coverage is unknown,
   check `sogni-agent-hermes --json --balance` once. On **Sogni Unlimited**,
   prefer covered Supernet models: **Krea 2** (`krea2_turbo_fp8_scaled`,
   `krea2_identity_edit_v2`, `krea2_general_edit_v2`, or
-  `flux3_image_klein_sd_int8_convrot` for type/design/3–10 refs) and **MiniMax
+  `flux3_image_klein_sd_int8_convrot` for type/design/3–10 refs and
+  `--multi-angle`) and **MiniMax
   H3** (`minimax-h3-fasth3-turbo`, `minimax-h3-fasth3-i2v-turbo`,
   `minimax-h3-fasth3-flf2v-turbo`, `minimax-h3-fasth3-ia2v-turbo`, or Balanced
   `minimax-h3-balanced`, `minimax-h3-i2v-balanced`, `minimax-h3-flf2v-balanced`,
   `minimax-h3-r2v-balanced`), plus **MiniMax Music 3**, **Qwen3-TTS**
   (`--speech`), and **RTX VSR / RelayVSR**. When **not** on Unlimited — or when
-  the user wants the most reliable, "just works" result — recommend modern
-  **Premium vendor** models (Seedream 5.5 Standard `seedream-5-5`,
-  `gpt-image-2.6-flare`, `gpt-image-2.6-sunburst`, `seedance2-6`, `seedance2-5`,
-  `happywan`, `wan3`); before any unrequested Premium Spark upgrade, run
-  `--quote` and briefly note the Premium Spark cost (respect an
-  already-authorized budget without re-asking). Check
+  the user wants flagship prompt adherence, typography, or multi-reference
+  consistency — recommend modern **Premium vendor** models (Seedream 5.5
+  Standard `seedream-5-5`, `gpt-image-2.6-flare`, `gpt-image-2.6-sunburst`,
+  `seedance2-6`, `seedance2-6-flash`, `happywan`, `wan3`); before any
+  unrequested Premium Spark upgrade, run `--quote` and briefly note the Premium
+  Spark cost (respect an already-authorized budget without re-asking). Check
   `sogni-agent-hermes --list-models --model-tag popular` and
   [models.md](references/models.md).
 - Pick an image edit's model from what the request means: a person's likeness or

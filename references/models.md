@@ -65,17 +65,17 @@ selected network are returned. Discovery does not require an API key.
 Honor any model the user explicitly names and their budget. When the user
 hasn't picked one — especially on a first generation — do **not** route new
 general work to older models such as Wan 2.2, Qwen Image / Qwen Image Edit,
-SDXL, or LTX (keep them for explicit requests or dedicated workflows that
-require them, such as `--multi-angle` Qwen LoRA or LTX-2.3 voice identity).
+SDXL, or LTX (keep them for explicit requests or dedicated legacy features
+such as LTX-2.3 voice identity).
 
 If plan coverage is unknown, check `sogni-agent --json --balance` once. On
 **Sogni Unlimited**, prefer covered Supernet models. When **not** on Unlimited
-— or when the user wants the most reliable, "just works" result — recommend
-modern **Premium vendor** models; before any unrequested paid upgrade, run
-`--quote` and briefly explain the Premium Spark cost (respect an
-already-authorized budget without re-asking).
+— or when the user wants flagship prompt adherence, typography, or
+multi-reference consistency — recommend modern **Premium vendor** models;
+before any unrequested paid upgrade, run `--quote` and briefly explain the
+Premium Spark cost (respect an already-authorized budget without re-asking).
 
-| Need | Supernet (Unlimited / standard Spark) | Premium vendor ("just works", Premium Spark) |
+| Need | Supernet (Unlimited / standard Spark) | Premium vendor (flagship reliability, Premium Spark) |
 |------|---------------------------------------|----------------------------------------------|
 | Text-to-image | `krea2_turbo_fp8_scaled` (default); `flux3_image_klein_sd_int8_convrot` (type & design) | Seedream 5.5 Standard (`seedream-5-5`), `gpt-image-2.6-flare`, `gpt-image-2.6-sunburst` |
 | Image editing | `krea2_identity_edit_v2` (default for 1–2 refs; people/likeness/headshots), `krea2_general_edit_v2` (general edits), `flux3_image_klein_sd_int8_convrot` (type/design/3–10 refs), `dark_beast_krea2_identity_edit_v2` / `dark_beast_krea2_general_edit_v2` (`--no-filter` NSFW) | Seedream 5.5 Standard (`seedream-5-5`, up to 10 refs), `gpt-image-2.6-flare`, `gpt-image-2.6-sunburst`, `gpt-image-2.5-sunburst` (up to 16 refs) |
@@ -901,11 +901,11 @@ here.
 | `seedance2-mini-uncensored`, `seedance2-mini-uncensored-t2v`, `seedance-mini-uncensored`, `seedance-mini-spicy` | `seedance-2-0-mini-uncensored` (Seedance 2.0 Mini Uncensored; never `seedance-2-0-mini`) |
 | `seedance2-fast`, `seedance2-fast-t2v` | `seedance-2-0-fast` |
 | `seedance2-5`, `seedance2-5-t2v`, `seedance2-5-ia2v`, `seedance2-5-v2v` | `seedance-2-5` (suffix picks the workflow) |
-| `seedance2-5-uncensored`, `seedance2-5-uncensored-t2v`, `seedance2-5-uncensored-ia2v`, `seedance2-5-uncensored-v2v`, `seedance-uncensored`, `seedance-spicy` | `seedance-2-5-uncensored` (Seedance 2.5 Uncensored; never `seedance-2-5`) |
+| `seedance2-5-uncensored`, `seedance2-5-uncensored-t2v`, `seedance2-5-uncensored-ia2v`, `seedance2-5-uncensored-v2v`, `seedance-2-5-spicy` | `seedance-2-5-uncensored` (Seedance 2.5 Uncensored; never `seedance-2-5`) |
 | `seedance2-5-flash`, `seedance2-5-flash-t2v`, `seedance2-5-flash-ia2v`, `seedance2-5-flash-v2v` | `seedance-2-5-flash` (Seedance 2.5 Flash with provider moderation) |
 | `seedance2-5-flash-uncensored`, `seedance2-5-flash-uncensored-t2v`, `seedance2-5-flash-uncensored-ia2v`, `seedance2-5-flash-uncensored-v2v` | `seedance-2-5-flash-uncensored` (Seedance 2.5 Flash Uncensored; never `seedance-2-5-flash`) |
 | `seedance2-6`, `seedance2-6-t2v`, `seedance2-6-ia2v`, `seedance2-6-v2v` | `seedance-2-6` (Seedance 2.6; 720p/1080p/4K, no 480p) |
-| `seedance2-6-uncensored`, `seedance2-6-uncensored-t2v`, `seedance2-6-uncensored-ia2v`, `seedance2-6-uncensored-v2v` | `seedance-2-6-uncensored` (Seedance 2.6 Uncensored; never `seedance-2-6`) |
+| `seedance2-6-uncensored`, `seedance2-6-uncensored-t2v`, `seedance2-6-uncensored-ia2v`, `seedance2-6-uncensored-v2v`, `seedance-uncensored`, `seedance-spicy` | `seedance-2-6-uncensored` (Seedance 2.6 Uncensored; default for bare uncensored/spicy; never `seedance-2-6`) |
 | `seedance2-6-flash`, `seedance2-6-flash-t2v`, `seedance2-6-flash-ia2v`, `seedance2-6-flash-v2v` | `seedance-2-6-flash` (Seedance 2.6 Flash; 480p/720p/1080p, no 4K) |
 | `seedance2-6-flash-uncensored`, `seedance2-6-flash-uncensored-t2v`, `seedance2-6-flash-uncensored-ia2v`, `seedance2-6-flash-uncensored-v2v` | `seedance-2-6-flash-uncensored` (Seedance 2.6 Flash Uncensored; never `seedance-2-6-flash`) |
 
@@ -1109,9 +1109,9 @@ references, the 30 / 10 / 10 / 50 reference budget and Premium Spark only. It
 comes at a premium rate above Seedance 2.5; quote a render with
 `--estimate-video-cost`.
 
-- **Names**: `-m seedance2-5-uncensored`, or the friendly names "Seedance 2.5
-  Uncensored", "Seedance Uncensored", "Seedance 2.5 Spicy" and "Seedance
-  Spicy". It is a separate model id: a request for it is never sent as
+- **Names**: `-m seedance2-5-uncensored`, or the explicit versioned names "Seedance 2.5
+  Uncensored" and "Seedance 2.5 Spicy" (bare "Seedance Uncensored" / "Seedance
+  Spicy" now default to `seedance-2-6-uncensored`). It is a separate model id: a request for it is never sent as
   `seedance-2-5`, and plain `seedance2-5` never becomes the uncensored model.
 - **When to use**: only when the user asks for Seedance 2.5 Uncensored or for
   uncensored Seedance output. Among uncensored video options, list Seedance 2.5
@@ -1797,7 +1797,7 @@ model recommendations.
 | Need | Recommended selector |
 |------|----------------------|
 | Default Supernet text-to-image | `krea2_turbo_fp8_scaled` |
-| Most reliable "just works" Premium Spark images & edits | Seedream 5.5 Standard (`seedream-5-5`), `gpt-image-2.6-flare`, `gpt-image-2.6-sunburst`, or `gpt-image-2.5-sunburst` (older `gpt-image-2` only when requested) |
+| Flagship Premium Spark images & edits (strong prompt adherence, typography, multi-reference consistency) | Seedream 5.5 Standard (`seedream-5-5`), `gpt-image-2.6-flare`, `gpt-image-2.6-sunburst`, or `gpt-image-2.5-sunburst` (older `gpt-image-2` only when requested) |
 | Older Qwen Image 2512 (only when explicitly requested) | `qwen_image_2512_fp8` (prefer Krea 2 Turbo, FLUX 3 Image Klein, Seedream 5.5 Standard, or GPT Image 2.6 for general new work) |
 | Image editing, chosen by what the request means (never Qwen Image Edit) | a person's likeness / restaging / ordinary headshots: `krea2_identity_edit_v2` (V2, refBoost 2; default `-c` for 1–2 refs) or active v1.2 `krea2_identity_edit_v1_2` (10 steps, refBoost 4; often stronger for directional relighting and tighter framing); general instruction edits (removals, recolors, relight, swaps, restyle, product shots): `krea2_general_edit_v2` (V2, refBoost 4); type, logos and graphic design: `flux3_image_klein_sd_int8_convrot` (default for 3–10 refs); NSFW (with `--no-filter`): `dark_beast_krea2_identity_edit_v2` / `dark_beast_krea2_general_edit_v2` (or active v1.2 `dark_beast_krea2_identity_edit_v1_2` for object-in-hand / removals); approved Premium Spark upgrades: `seedream-5-5`, `gpt-image-2.6-flare`, `gpt-image-2.6-sunburst`, or `gpt-image-2.5-sunburst` |
 | Dark Beast Krea 2 images (`--no-filter`) | `dark_beast_krea2_fp8` |

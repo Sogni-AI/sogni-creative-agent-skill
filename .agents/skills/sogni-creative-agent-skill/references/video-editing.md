@@ -228,31 +228,25 @@ Learned on Sogni's own productions (2026-10):
 
 Generate specific camera angles from a single reference image using the Multiple Angles LoRA:
 
-These flags run Qwen Image Edit 2511, the only model with the Multiple Angles
-LoRA. It is an older model that is never a default or a recommendation: use
-`--multi-angle` / `--angles-360` only when the user asks for them (or the
-Multiple Angles LoRA) by name. For an ordinary change of camera angle, edit
-with `-c` on the model SKILL.md's edit-model routing picks (Krea 2 Identity
-Edit for a person, FLUX 3 Image Klein for type or design).
+These flags default to **FLUX 3 Image Klein** (`flux3_image_klein_sd_int8_convrot`) with a natural-language camera-angle prompt (no legacy Qwen `<sks>` trigger or `multiple_angles` LoRA). If a user explicitly passes `-m qwen_image_edit_2511_fp8_lightning` or `-m qwen_image_edit_2511_fp8`, the CLI preserves the legacy `<sks>` + `multiple_angles` LoRA path.
 
 ```bash
-# Single angle
+# Single angle (FLUX 3 Image Klein default)
 sogni-agent --multi-angle -c subject.jpg \
   --azimuth front-right --elevation eye-level --distance medium \
-  --angle-strength 0.9 \
   "studio portrait, same person"
 
 # 360 sweep (8 azimuths)
 sogni-agent --angles-360 -c subject.jpg --distance medium --elevation eye-level \
   "studio portrait, same person"
 
-# 360 sweep video (looping mp4, uses i2v between angles; requires ffmpeg)
+# 360 sweep video (looping mp4, uses MiniMax H3 FastH3 FLF2V Turbo between angles; requires ffmpeg)
 sogni-agent --angles-360 --angles-360-video ./turntable.mp4 \
   -c subject.jpg --distance medium --elevation eye-level \
   "studio portrait, same person"
 ```
 
-The prompt is auto-built with the required `<sks>` token plus the selected camera angle keywords. `--angles-360-video` generates i2v clips between consecutive angles (including last→first) and concatenates them with ffmpeg for a seamless loop. Use `--video-model <id>` to override the i2v model for the clips (e.g. `wan_v2.2-14b-fp8_i2v` for higher quality).
+`--angles-360-video` renders FLF2V clips between consecutive angles (including last→first) on **MiniMax H3 FastH3 FLF2V Turbo** (`minimax-h3-fastvideo-int8_flf2v_turbo`) by default and concatenates them with ffmpeg for a seamless loop. Use `--video-model <id>` to override the transition model (e.g. `minimax-h3-fl2va-fp8_flf2v_balanced`). Legacy `--angle-strength` applies only when Qwen Image Edit is explicitly selected.
 
 ### 360 Video Best Practices
 
@@ -341,7 +335,7 @@ sogni-agent -q --video --workflow v2v -m ltx25-v2v \
 ## Music-to-Video Pipeline
 
 1. Use the provided/generated audio file as `--ref-audio`
-2. If there is also a reference image, omit `--workflow` and let the CLI auto-select LTX 2.5 `ia2v`
-3. If there is no reference image, omit `--workflow` and let the CLI auto-select LTX 2.5 `a2v`
-4. Use `--workflow s2v` only for explicit face lip-sync with a face image
-5. If only part of the song/audio should drive the clip, pass `--audio-start <sec>` and optionally `--audio-duration <sec>`
+2. If there is also a reference image, omit `--workflow` and let the CLI auto-select MiniMax H3 FastH3 `ia2v` (`minimax-h3-fasth3-ia2v-turbo`)
+3. If there is no reference image, omit `--workflow` and let the CLI auto-select MiniMax H3 FastH3 `a2v` (`minimax-h3-fasth3-a2v-turbo`)
+4. Use `--workflow s2v` only for explicit legacy WAN 2.2 face lip-sync with a face image; explicit `-m ltx25-ia2v` / `-m ltx25-a2v` remain opt-in legacy selectors
+5. If only part of the song/audio should drive the clip, pass `--audio-start <sec>` (on FastH3 audio-to-video, the audio window matches the clip length)

@@ -2842,8 +2842,6 @@ const SEEDANCE_25_UNCENSORED_MODEL_SELECTIONS = new Set([
   'seedance2-5-uncensored-t2v',
   'seedance2-5-uncensored-ia2v',
   'seedance2-5-uncensored-v2v',
-  'seedance-uncensored',
-  'seedance-spicy',
   // The friendly name "Seedance 2.5 Spicy", normalized.
   'seedance-2-5-spicy',
 ]);
@@ -2887,6 +2885,11 @@ const SEEDANCE_26_REGULAR_MODEL_SELECTIONS = new Set([
   'seedance2-6-t2v',
   'seedance2-6-ia2v',
   'seedance2-6-v2v',
+  // Bare unversioned Seedance aliases default to the newest generation (2.6).
+  'seedance',
+  'seedance-t2v',
+  'seedance-ia2v',
+  'seedance-v2v',
 ]);
 const SEEDANCE_26_UNCENSORED_MODEL_SELECTIONS = new Set([
   SEEDANCE_26_UNCENSORED_MODEL_ID,
@@ -2895,6 +2898,9 @@ const SEEDANCE_26_UNCENSORED_MODEL_SELECTIONS = new Set([
   'seedance2-6-uncensored-ia2v',
   'seedance2-6-uncensored-v2v',
   'seedance-2-6-spicy',
+  // Bare unversioned uncensored/spicy aliases default to the newest Seedance generation (2.6).
+  'seedance-uncensored',
+  'seedance-spicy',
 ]);
 const SEEDANCE_26_FLASH_MODEL_SELECTIONS = new Set([
   SEEDANCE_26_FLASH_MODEL_ID,
@@ -2902,6 +2908,7 @@ const SEEDANCE_26_FLASH_MODEL_SELECTIONS = new Set([
   'seedance2-6-flash-t2v',
   'seedance2-6-flash-ia2v',
   'seedance2-6-flash-v2v',
+  'seedance-flash',
 ]);
 const SEEDANCE_26_FLASH_UNCENSORED_MODEL_SELECTIONS = new Set([
   SEEDANCE_26_FLASH_UNCENSORED_MODEL_ID,
@@ -2910,6 +2917,8 @@ const SEEDANCE_26_FLASH_UNCENSORED_MODEL_SELECTIONS = new Set([
   'seedance2-6-flash-uncensored-ia2v',
   'seedance2-6-flash-uncensored-v2v',
   'seedance-2-6-flash-spicy',
+  'seedance-flash-uncensored',
+  'seedance-flash-spicy',
 ]);
 const SEEDANCE_26_ALL_MODEL_SELECTIONS = new Set([
   ...SEEDANCE_26_REGULAR_MODEL_SELECTIONS,
@@ -4483,13 +4492,22 @@ function normalizeMultiAngleValue(value, aliases, allowedKeys, label) {
   return aliased;
 }
 
-function buildMultiAnglePrompt({ azimuth, elevation, distance, description }) {
+function buildMultiAnglePrompt({ azimuth, elevation, distance, description, modelId }) {
   const azimuthPrompt = MULTI_ANGLE_AZIMUTHS.find((a) => a.key === azimuth)?.prompt;
   const elevationPrompt = MULTI_ANGLE_ELEVATIONS.find((e) => e.key === elevation)?.prompt;
   const distancePrompt = MULTI_ANGLE_DISTANCES.find((d) => d.key === distance)?.prompt;
-  const parts = ['<sks>', azimuthPrompt, elevationPrompt, distancePrompt].filter(Boolean);
-  if (description) parts.push(description);
-  return parts.join(' ');
+  const angleParts = [azimuthPrompt, elevationPrompt, distancePrompt].filter(Boolean);
+  if (isQwenImageEdit2511ModelSelection(modelId)) {
+    const parts = ['<sks>', ...angleParts];
+    if (description) parts.push(description);
+    return parts.join(' ');
+  }
+  const cleanDescription = typeof description === 'string'
+    ? description.replace(/^\s*<sks>\s*/i, '').trim()
+    : '';
+  const angleClause = angleParts.join(', ');
+  const subjectNote = cleanDescription ? ` Subject and scene details: ${cleanDescription}.` : '';
+  return `Rephotograph the exact same subject, outfit, hairstyle, expression, lighting, and background from the first image from a new camera angle: ${angleClause}.${subjectNote} Maintain exact likeness, framing scale, clothing details, and scene continuity with zero extra subjects or artifacts.`;
 }
 
 function normalizeVideoControlNetName(value) {
@@ -6536,14 +6554,14 @@ Image Options:
   -s, --seed <num>      Use specific seed
   --last-seed           Reuse seed from previous render
   --seed-strategy <s>   Seed strategy: random|prompt-hash
-  --multi-angle         Multiple angles LoRA mode (Qwen Image Edit)
+  --multi-angle         Multi-angle re-photograph mode (defaults to FLUX 3 Image Klein; explicit Qwen keeps <sks> LoRA)
   --angles-360          Generate 8 azimuths (front -> front-left)
   --angles-360-video [path]  Assemble a looping 360 mp4 using flf2v between angles (requires ffmpeg)
   --video-model <id>    Override transition model for 360 video (default: minimax-h3-fasth3-flf2v-turbo)
   --azimuth <key>       front|front-right|right|back-right|back|back-left|left|front-left
   --elevation <key>     low-angle|eye-level|elevated|high-angle
   --distance <key>      close-up|medium|wide
-  --angle-strength <n>  LoRA strength for multiple_angles (default: 0.9)
+  --angle-strength <n>  LoRA strength for multiple_angles (explicit legacy Qwen only; default: 0.9)
   --angle-description <text>  Optional subject description
   --output-format <f>   Images: png|jpg|webp|gif (GIF: GPT Image 2.6); video: mp4|mov (MOV: Seedance 2.5/2.6, HappyWan)
   --no-prompt-metadata  Omit prompt/settings metadata from worker image outputs
@@ -6563,7 +6581,7 @@ Image Options:
   --lora-strength <n>   LoRA strength (repeatable)
   --lora-strengths <n>  Comma-separated LoRA strengths
   -c, --context <path>  Context image for editing (can use multiple); without -m edits with
-                        krea2_identity_edit_v1_2, or flux3_image_klein_sd_int8_convrot for 3-10 images
+                        krea2_identity_edit_v2, or flux3_image_klein_sd_int8_convrot for 3-10 images
   --last-image          Use last generated image as context
   --segment <path|url>  SAM 3 object selection; returns one original-size PNG mask
   --segment-point <x,y> Include point, normalized 0–1; repeat to refine
@@ -6995,8 +7013,9 @@ Seedance Video Model Selectors:
   seedance2-5-v2v                   Seedance 2.5 video-to-video, editing, and extension, no ControlNet
   seedance2-5-flash                 Seedance 2.5 Flash with provider moderation: 4-30s clips at 480p/720p, native audio
   seedance2-5-flash-uncensored      Seedance 2.5 Flash Uncensored, with the shared likeness agreement. Uses Flash limits and a premium rate.
-  seedance2-5-uncensored            Seedance 2.5 Uncensored (also "Seedance Uncensored", "Seedance Spicy",
+  seedance2-5-uncensored            Seedance 2.5 Uncensored (also "Seedance 2.5 Spicy",
                                      seedance-2-5-uncensored): every Seedance 2.5 mode, limit, and option above.
+                                     (Bare "Seedance Uncensored" / "Seedance Spicy" default to seedance-2-6-uncensored.)
                                      Use it only when asked for. Each account first accepts a one-time
                                      likeness and consent agreement in the Sogni app; until then jobs fail
                                      with error 4103 (not retryable)
@@ -7126,7 +7145,7 @@ Examples:
   sogni-agent --api-chat "Create a 4-shot product video concept for a red sneaker"
   sogni-agent --api-workflow --video-prompt "slow push-in as it comes alive" "a graphite robot sketch"
   sogni-agent --api-workflow --workflow-input @workflow.json
-  sogni-agent --api-workflow storyboard-video --storyboard-frames 6 "Create a 12s 9:16 bakery launch video with GPT Image 2.5 Sunburst and Seedance 2.5 at 1080p"
+  sogni-agent --api-workflow storyboard-video --storyboard-frames 6 "Create a 12s 9:16 bakery launch video with GPT Image 2.6 Sunburst and Seedance 2.6 at 1080p"
   sogni-agent --video --last-image "<I2V preamble plus three-field H3 prompt>"
   sogni-agent -c photo.jpg -m krea2_general_edit_v2 "make the background a beach"
   sogni-agent -c person.jpg -m krea2_identity_edit_v2 "editorial headshot, same identity, studio key light"
@@ -7434,17 +7453,12 @@ if (options.multiAngle) {
   options.elevation = normalizeMultiAngleValue(options.elevation, MULTI_ANGLE_ELEVATION_ALIASES, elevationKeys, 'elevation');
   options.distance = normalizeMultiAngleValue(options.distance, MULTI_ANGLE_DISTANCE_ALIASES, distanceKeys, 'distance');
 
-  if (options.model && !isQwenImageEdit2511ModelSelection(options.model)) {
-    fatalCliError('--multi-angle requires a Qwen Image Edit 2511 model.', {
-      code: 'INVALID_ARGUMENT',
-      details: { model: options.model }
-    });
-  }
   if (!options.model) {
-    options.model = 'qwen_image_edit_2511_fp8_lightning';
+    options.model = 'flux3_image_klein_sd_int8_convrot';
   }
+  const isLegacyQwenMultiAngle = isQwenImageEdit2511ModelSelection(options.model);
   if (!options.outputFormat) {
-    options.outputFormat = 'jpg';
+    options.outputFormat = isLegacyQwenMultiAngle ? 'jpg' : 'png';
   }
   if (!options.sampler) {
     options.sampler = 'euler';
@@ -7455,39 +7469,41 @@ if (options.multiAngle) {
   if (!options.angleDescription && options.prompt) {
     options.angleDescription = options.prompt;
   }
-  if (options.loras.length === 0 && options.loraStrengths.length > 0) {
-    if (options.loraStrengths.length > 1) {
-      fatalCliError('--lora-strengths requires explicit --loras when using --multi-angle.', {
-        code: 'INVALID_ARGUMENT'
-      });
+  if (isLegacyQwenMultiAngle) {
+    if (options.loras.length === 0 && options.loraStrengths.length > 0) {
+      if (options.loraStrengths.length > 1) {
+        fatalCliError('--lora-strengths requires explicit --loras when using --multi-angle.', {
+          code: 'INVALID_ARGUMENT'
+        });
+      }
+      if (options.angleStrength === null || options.angleStrength === undefined) {
+        options.angleStrength = options.loraStrengths[0];
+      }
+      options.loraStrengths = [];
+    }
+    if (!cliSet.guidance && (options.guidance === null || options.guidance === undefined)) {
+      options.guidance = isLightningImageModelSelection(options.model) ? 1.0 : 4.0;
     }
     if (options.angleStrength === null || options.angleStrength === undefined) {
-      options.angleStrength = options.loraStrengths[0];
+      options.angleStrength = 0.9;
     }
-    options.loraStrengths = [];
-  }
-  if (!cliSet.guidance && (options.guidance === null || options.guidance === undefined)) {
-    options.guidance = isLightningImageModelSelection(options.model) ? 1.0 : 4.0;
-  }
-  if (options.angleStrength === null || options.angleStrength === undefined) {
-    options.angleStrength = 0.9;
-  }
 
-  const multiAngleStrength = options.angleStrength;
-  let multiAngleIndex = options.loras.indexOf('multiple_angles');
-  if (multiAngleIndex === -1) {
-    options.loras.push('multiple_angles');
-    multiAngleIndex = options.loras.length - 1;
-    if (options.loraStrengths.length > 0) {
-      options.loraStrengths.push(multiAngleStrength);
+    const multiAngleStrength = options.angleStrength;
+    let multiAngleIndex = options.loras.indexOf('multiple_angles');
+    if (multiAngleIndex === -1) {
+      options.loras.push('multiple_angles');
+      multiAngleIndex = options.loras.length - 1;
+      if (options.loraStrengths.length > 0) {
+        options.loraStrengths.push(multiAngleStrength);
+      }
     }
-  }
 
-  if (options.loraStrengths.length === 0 && options.loras.length > 0) {
-    options.loraStrengths = options.loras.map((id) => (id === 'multiple_angles' ? multiAngleStrength : 1.0));
-  } else if (options.loraStrengths.length === options.loras.length) {
-    if (options.loraStrengths[multiAngleIndex] === undefined || options.loraStrengths[multiAngleIndex] === null) {
-      options.loraStrengths[multiAngleIndex] = multiAngleStrength;
+    if (options.loraStrengths.length === 0 && options.loras.length > 0) {
+      options.loraStrengths = options.loras.map((id) => (id === 'multiple_angles' ? multiAngleStrength : 1.0));
+    } else if (options.loraStrengths.length === options.loras.length) {
+      if (options.loraStrengths[multiAngleIndex] === undefined || options.loraStrengths[multiAngleIndex] === null) {
+        options.loraStrengths[multiAngleIndex] = multiAngleStrength;
+      }
     }
   }
 }
@@ -12150,6 +12166,19 @@ function normalizeSeedance25StoryboardPlanDimensions(plan, targetResolution) {
   return plan;
 }
 
+function defaultStoryboardVideoTargetResolution(videoModel) {
+  const normalized = normalizeSeedanceModelSelectionLocal(videoModel);
+  if (
+    normalized.includes('mini')
+    || normalized.includes('fast')
+    || SEEDANCE_FLASH_MODEL_SELECTIONS.has(normalized)
+    || SEEDANCE_FLASH_UNCENSORED_MODEL_SELECTIONS.has(normalized)
+  ) {
+    return 720;
+  }
+  return 1080;
+}
+
 function storyboardWorkflowInputFromParsedValue(parsed) {
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
   if (Array.isArray(parsed.steps)) return parsed;
@@ -12165,11 +12194,14 @@ function storyboardWorkflowInputFromParsedValue(parsed) {
   const explicitCliVideoModel = options.videoModel
     || (cliSet.model && isSeedanceModelSelection(options.model) ? options.model : undefined);
   const explicitCliImageModel = cliSet.model && !isSeedanceModelSelection(options.model) ? options.model : undefined;
+  const resolvedStoryboardVideoModel = typeof parsed.videoModel === 'string'
+    ? parsed.videoModel
+    : explicitCliVideoModel ?? 'seedance2-6';
   const storyboardVideoTargetResolution = Number.isFinite(parsed.videoTargetResolution)
     ? parsed.videoTargetResolution
     : cliSet.targetResolution && Number.isFinite(options.targetResolution)
       ? options.targetResolution
-      : 1080;
+      : defaultStoryboardVideoTargetResolution(resolvedStoryboardVideoModel);
 
   return normalizeSeedance25StoryboardPlanDimensions(buildStoryboardVideoHostedToolSequenceInput({
     storyline,
@@ -12192,7 +12224,7 @@ function storyboardWorkflowInputFromParsedValue(parsed) {
     videoTargetResolution: storyboardVideoTargetResolution,
     imageModel: typeof parsed.imageModel === 'string'
       ? parsed.imageModel
-      : explicitCliImageModel ?? 'gpt-image-2.5-sunburst',
+      : explicitCliImageModel ?? 'gpt-image-2.6-sunburst',
     imageQuality: typeof parsed.imageQuality === 'string'
       ? parsed.imageQuality
       : typeof parsed.gptImageQuality === 'string'
@@ -12205,9 +12237,7 @@ function storyboardWorkflowInputFromParsedValue(parsed) {
         : cliSet.outputFormat
           ? options.outputFormat
           : undefined,
-    videoModel: typeof parsed.videoModel === 'string'
-      ? parsed.videoModel
-      : explicitCliVideoModel ?? 'seedance2-5',
+    videoModel: resolvedStoryboardVideoModel,
     generateAudio: typeof parsed.generateAudio === 'boolean' ? parsed.generateAudio : options.apiGenerateAudio ?? undefined,
   }), storyboardVideoTargetResolution);
 }
@@ -12215,7 +12245,7 @@ function storyboardWorkflowInputFromParsedValue(parsed) {
 function buildStoryboardStorylineMessages() {
   const durationLine = cliSet.duration && Number.isFinite(options.duration)
     ? `Target duration: ${options.duration} seconds.`
-    : 'Target duration: infer a Seedance 2.5-safe duration between 4 and 30 seconds from the request.';
+    : 'Target duration: infer a Seedance 2.6-safe duration between 4 and 30 seconds from the request.';
   const frameLine = Number.isFinite(options.storyboardFrames)
     ? `Storyboard beat count: exactly ${options.storyboardFrames}.`
     : 'Storyboard beat count: infer a compact 4-8 beat plan unless the user asks otherwise.';
@@ -12223,13 +12253,13 @@ function buildStoryboardStorylineMessages() {
     ? `Video target short-side resolution: ${options.targetResolution}p.`
     : '';
   const system = [
-    'You write production-ready video storyboard storylines for a GPT Image 2.5 Sunburst storyboard sheet that will be rendered into a Seedance 2.5 video at 1080p.',
+    'You write production-ready video storyboard storylines for a GPT Image 2.6 Sunburst storyboard sheet that will be rendered into a Seedance 2.6 video at 1080p.',
     'Return only the storyline/script. Do not call tools, do not ask follow-up questions, and do not include markdown fences.',
     'Use this exact plain-text structure so downstream compilers can parse it: Project Title, Total Duration, then one SCENE NN - Title block per beat.',
     'Each scene block must put each field on its own line: TIME, PURPOSE, VISUAL, ACTION, CAMERA, LIGHTING/STYLE, TRANSITION, DIALOGUE/VO, AUDIO/SFX, MUSIC, VISIBLE TEXT.',
     'When there is no spoken dialogue or voiceover, write DIALOGUE/VO: [no dialogue]. Do not write None, N/A, or leave it blank.',
     'If the user requires exact visible text, repeat that exact text only in the relevant VISIBLE TEXT field and preserve spelling exactly.',
-    'Keep it concise enough for one GPT Image 2.5 Sunburst storyboard image and one Seedance 2.5 video prompt, while preserving cause-and-effect story progression.',
+    'Keep it concise enough for one GPT Image 2.6 Sunburst storyboard image and one Seedance 2.6 video prompt, while preserving cause-and-effect story progression.',
   ].join(' ');
   const user = [
     'Original user request:',
@@ -12299,9 +12329,10 @@ async function buildStoryboardVideoWorkflowInput(apiKey) {
   const explicitCliVideoModel = options.videoModel
     || (cliSet.model && isSeedanceModelSelection(options.model) ? options.model : undefined);
   const explicitCliImageModel = cliSet.model && !isSeedanceModelSelection(options.model) ? options.model : undefined;
+  const resolvedStoryboardVideoModel = explicitCliVideoModel ?? 'seedance2-6';
   const storyboardVideoTargetResolution = cliSet.targetResolution && Number.isFinite(options.targetResolution)
     ? options.targetResolution
-    : 1080;
+    : defaultStoryboardVideoTargetResolution(resolvedStoryboardVideoModel);
   const plan = normalizeSeedance25StoryboardPlanDimensions(buildStoryboardVideoHostedToolSequenceInput({
     storyline,
     userIntentText: options.prompt,
@@ -12309,10 +12340,10 @@ async function buildStoryboardVideoWorkflowInput(apiKey) {
     frameCount: options.storyboardFrames ?? undefined,
     videoDurationSec: cliSet.duration && Number.isFinite(options.duration) ? options.duration : undefined,
     videoTargetResolution: storyboardVideoTargetResolution,
-    imageModel: explicitCliImageModel ?? 'gpt-image-2.5-sunburst',
+    imageModel: explicitCliImageModel ?? 'gpt-image-2.6-sunburst',
     imageQuality: storyboardWorkflowImageQualityFromCli(),
     imageOutputFormat: cliSet.outputFormat ? options.outputFormat : undefined,
-    videoModel: explicitCliVideoModel ?? 'seedance2-5',
+    videoModel: resolvedStoryboardVideoModel,
     generateAudio: options.apiGenerateAudio ?? undefined,
   }), storyboardVideoTargetResolution);
   return { plan, planningRaw: raw };
@@ -16826,6 +16857,105 @@ async function runMultiAngleFlow(client, log) {
     }
   }
 
+  // Pre-resolve the 360° video model, pixel budget, and H3 minimum segment
+  // duration BEFORE paying for the angle stills so --strict-size fails fast
+  // and oversized canvases auto-fit cleanly to the video model's pixel cap.
+  let preResolved360Video = null;
+  if (videoOutputPath) {
+    const plannedSegmentCount = azimuths.length;
+    const requestedSegmentDuration = cliSet.duration
+      ? Math.max(1, Math.round(options.duration / plannedSegmentCount))
+      : null;
+    const default360Model = CLI_DEFAULT_VIDEO_MODELS.flf2v;
+    const configured360Model = openclawConfig?.videoModels?.i2v;
+    const normalizedConfigured360 =
+      configured360Model && /_i2v_/.test(configured360Model) && isMiniMaxH3Model(configured360Model)
+        ? configured360Model.replace('_i2v_', '_flf2v_')
+        : configured360Model;
+    const plannedVideoModelId = resolveVideoModelAlias(
+      resolveSkillVideoModelAlias(
+        options.videoModel || normalizedConfigured360 || default360Model,
+        'i2v',
+        true,
+        true
+      ),
+      'i2v'
+    );
+    const plannedIsH3Orbit = isMiniMaxH3Model(plannedVideoModelId);
+    const plannedVideoDefaults = getModelDefaults(plannedVideoModelId, openclawConfig);
+    const plannedVideoDimensionRules = videoDimensionRulesFromDefaults(plannedVideoDefaults, plannedVideoModelId);
+    let orbitClipWidth = options.width;
+    let orbitClipHeight = options.height;
+    if (
+      Number.isFinite(plannedVideoDimensionRules.maxPixels)
+      && plannedVideoDimensionRules.maxPixels > 0
+      && orbitClipWidth * orbitClipHeight > plannedVideoDimensionRules.maxPixels
+    ) {
+      const fitted = predictVideoRefPreResizeDims(orbitClipWidth, orbitClipHeight, plannedVideoDimensionRules);
+      if ((cliSet.width || cliSet.height) && options.strictSize) {
+        fatalCliError(
+          `360 video size ${orbitClipWidth}x${orbitClipHeight} (${orbitClipWidth * orbitClipHeight} px) exceeds ` +
+          `${plannedVideoModelId}'s ${plannedVideoDimensionRules.maxPixels}-pixel cap.`,
+          {
+            code: 'INVALID_VIDEO_SIZE',
+            details: {
+              modelId: plannedVideoModelId,
+              requested: { width: orbitClipWidth, height: orbitClipHeight },
+              maxPixels: plannedVideoDimensionRules.maxPixels,
+              suggested: fitted
+            },
+            hint: fitted
+              ? `Try: --width ${fitted.width} --height ${fitted.height} (or omit --strict-size)`
+              : 'Reduce --width / --height to fit within the model pixel cap'
+          }
+        );
+      }
+      if (fitted) {
+        orbitClipWidth = fitted.width;
+        orbitClipHeight = fitted.height;
+        if (!options.quiet) {
+          console.error(
+            `Auto-fitted 360 video clip size from ${options.width}x${options.height} to ` +
+            `${orbitClipWidth}x${orbitClipHeight} to stay within ${plannedVideoModelId}'s pixel budget.`
+          );
+        }
+      }
+    }
+    let plannedSegmentDuration = options.duration;
+    let plannedSegmentFrames = null;
+    if (plannedIsH3Orbit) {
+      const { min: minFrames, max: maxFrames, step: frameStep, fps: h3Fps } = MINIMAX_H3_FRAME_GRID;
+      const targetFrames = options.frames
+        ? Math.round(options.frames / plannedSegmentCount)
+        : Math.round((requestedSegmentDuration ?? 5.17) * h3Fps);
+      const gridSteps = Math.max(0, Math.round((targetFrames - minFrames) / frameStep));
+      plannedSegmentFrames = Math.min(maxFrames, Math.max(minFrames, minFrames + gridSteps * frameStep));
+      if (cliSet.duration && Number.isFinite(options.duration)) {
+        const actualTotalSec = Number(((plannedSegmentFrames * plannedSegmentCount) / h3Fps).toFixed(1));
+        if (actualTotalSec - options.duration > 1 && !options.quiet) {
+          console.error(
+            `Note: ${plannedVideoModelId} has a 5.17s minimum per segment; ${plannedSegmentCount} transitions will render ` +
+            `~${actualTotalSec}s total (pass --video-model ltx25-i2v if shorter legacy clips are explicitly required).`
+          );
+        }
+      }
+    } else if (options.frames) {
+      plannedSegmentFrames = Math.max(17, Math.round(options.frames / plannedSegmentCount));
+    } else {
+      plannedSegmentDuration = Math.max(1, Math.round(options.duration / plannedSegmentCount));
+    }
+    preResolved360Video = {
+      videoModelId: plannedVideoModelId,
+      isH3Orbit: plannedIsH3Orbit,
+      videoDefaults: plannedVideoDefaults,
+      videoDimensionRules: plannedVideoDimensionRules,
+      orbitClipWidth,
+      orbitClipHeight,
+      segmentDuration: plannedSegmentDuration,
+      segmentFrames: plannedSegmentFrames,
+    };
+  }
+
   const angleResults = [];
   const videoFrames = [];
   for (const azimuth of azimuths) {
@@ -16833,7 +16963,8 @@ async function runMultiAngleFlow(client, log) {
       azimuth,
       elevation: options.elevation,
       distance: options.distance,
-      description: options.angleDescription
+      description: options.angleDescription,
+      modelId: options.model
     });
     const editConfig = {
       modelId: options.model,
@@ -16936,47 +17067,14 @@ async function runMultiAngleFlow(client, log) {
       throw err;
     }
     const clipDir = createTrackedTempDir('sogni-angles-clips-');
-    const segmentCount = videoFrames.length;
-    const requestedSegmentDuration = cliSet.duration
-      ? Math.max(1, Math.round(options.duration / segmentCount))
-      : null;
-    const default360Model =
-      requestedSegmentDuration !== null && requestedSegmentDuration < 5
-        ? LTX25_DISTILLED_WORKFLOW_MODELS.i2v
-        : CLI_DEFAULT_VIDEO_MODELS.flf2v;
-    const configured360Model = openclawConfig?.videoModels?.i2v;
-    const normalizedConfigured360 =
-      configured360Model && /_i2v_/.test(configured360Model) && isMiniMaxH3Model(configured360Model)
-        ? configured360Model.replace('_i2v_', '_flf2v_')
-        : configured360Model;
-    videoModelId = resolveVideoModelAlias(
-      resolveSkillVideoModelAlias(
-        options.videoModel || normalizedConfigured360 || default360Model,
-        'i2v',
-        true,
-        true
-      ),
-      'i2v'
-    );
-    const isH3Orbit = isMiniMaxH3Model(videoModelId);
-    const videoDefaults = getModelDefaults(videoModelId, openclawConfig);
-    const videoDimensionRules = videoDimensionRulesFromDefaults(videoDefaults, videoModelId);
+    videoModelId = preResolved360Video.videoModelId;
+    const isH3Orbit = preResolved360Video.isH3Orbit;
+    const videoDefaults = preResolved360Video.videoDefaults;
+    const videoDimensionRules = preResolved360Video.videoDimensionRules;
     const videoSteps = isH3Orbit ? null : (options.steps ?? videoDefaults?.steps);
     const videoGuidance = isH3Orbit ? null : (options.guidance ?? videoDefaults?.guidance);
-    let segmentDuration = options.duration;
-    let segmentFrames = null;
-    if (isH3Orbit) {
-      const { min: minFrames, max: maxFrames, step: frameStep, fps: h3Fps } = MINIMAX_H3_FRAME_GRID;
-      const targetFrames = options.frames
-        ? Math.round(options.frames / segmentCount)
-        : Math.round((requestedSegmentDuration ?? 5.17) * h3Fps);
-      const gridSteps = Math.max(0, Math.round((targetFrames - minFrames) / frameStep));
-      segmentFrames = Math.min(maxFrames, Math.max(minFrames, minFrames + gridSteps * frameStep));
-    } else if (options.frames) {
-      segmentFrames = Math.max(17, Math.round(options.frames / segmentCount));
-    } else {
-      segmentDuration = Math.max(1, Math.round(options.duration / segmentCount));
-    }
+    const segmentDuration = preResolved360Video.segmentDuration;
+    const segmentFrames = preResolved360Video.segmentFrames;
     const rawVideoPrompt = options.angleDescription || options.prompt || 'smooth camera rotation';
     const videoPrompt = isH3Orbit
       ? formatSourceReelH3Prompt(rawVideoPrompt, 'flf2v', segmentFrames / MINIMAX_H3_FRAME_GRID.fps)
@@ -16991,8 +17089,8 @@ async function runMultiAngleFlow(client, log) {
       let startBuffer = readFileSync(startPath);
       let endBuffer = readFileSync(endPath);
       const startDims = getImageDimensionsFromBuffer(startBuffer);
-      let clipWidth = options.width;
-      let clipHeight = options.height;
+      let clipWidth = preResolved360Video.orbitClipWidth;
+      let clipHeight = preResolved360Video.orbitClipHeight;
       let needsResize = false;
 
       if (startDims?.width && startDims?.height) {

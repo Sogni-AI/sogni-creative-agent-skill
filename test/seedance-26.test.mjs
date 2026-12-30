@@ -51,7 +51,7 @@ const VARIANTS = [
   {
     selector: 'seedance2-6',
     canonicalId: 'seedance-2-6',
-    friendlyNames: ['Seedance 2.6', 'seedance-2-6', 'seedance2-6-t2v'],
+    friendlyNames: ['Seedance 2.6', 'seedance-2-6', 'seedance2-6-t2v', 'seedance'],
     allowedResolutions: [720, 1080, 2160],
     rejectedResolutions: [480],
     maxImages: 30,
@@ -59,7 +59,7 @@ const VARIANTS = [
   {
     selector: 'seedance2-6-uncensored',
     canonicalId: 'seedance-2-6-uncensored',
-    friendlyNames: ['Seedance 2.6 Uncensored', 'seedance-2-6-uncensored', 'seedance2-6-uncensored-t2v'],
+    friendlyNames: ['Seedance 2.6 Uncensored', 'seedance-2-6-uncensored', 'seedance2-6-uncensored-t2v', 'seedance-uncensored'],
     allowedResolutions: [720, 1080, 2160],
     rejectedResolutions: [480],
     maxImages: 30,
@@ -67,7 +67,7 @@ const VARIANTS = [
   {
     selector: 'seedance2-6-flash',
     canonicalId: 'seedance-2-6-flash',
-    friendlyNames: ['Seedance 2.6 Flash', 'seedance-2-6-flash', 'seedance2-6-flash-t2v'],
+    friendlyNames: ['Seedance 2.6 Flash', 'seedance-2-6-flash', 'seedance2-6-flash-t2v', 'seedance-flash'],
     allowedResolutions: [480, 720, 1080],
     rejectedResolutions: [2160],
     maxImages: 10,
@@ -75,7 +75,7 @@ const VARIANTS = [
   {
     selector: 'seedance2-6-flash-uncensored',
     canonicalId: 'seedance-2-6-flash-uncensored',
-    friendlyNames: ['Seedance 2.6 Flash Uncensored', 'seedance-2-6-flash-uncensored', 'seedance2-6-flash-uncensored-t2v'],
+    friendlyNames: ['Seedance 2.6 Flash Uncensored', 'seedance-2-6-flash-uncensored', 'seedance2-6-flash-uncensored-t2v', 'seedance-flash-uncensored'],
     allowedResolutions: [480, 720, 1080],
     rejectedResolutions: [2160],
     maxImages: 10,
@@ -148,15 +148,18 @@ test('Seedance 2.6 and 2.6 Flash enforce per-model reference image caps before s
   }
 });
 
-test('Seedance 2.6 help output lists all 4 selectors and preserves Seedance Uncensored 2.5 routing', () => {
+test('Seedance 2.6 help output lists all 4 selectors and routes bare Seedance Uncensored to 2.6 while keeping explicit 2.5 Uncensored', () => {
   const help = runCli(['--help']);
   assert.equal(help.exitCode, 0);
   for (const variant of VARIANTS) {
     assert.match(help.stdout, new RegExp(variant.selector));
   }
-  const existing = runCli(['--video', '-m', 'Seedance Uncensored', 'A quiet bookshop.']);
-  assert.equal(existing.exitCode, 0, existing.stderr);
-  assert.equal(existing.state.lastVideoProject.modelId, 'seedance-2-5-uncensored');
+  const bare = runCli(['--video', '-m', 'Seedance Uncensored', 'A quiet bookshop.']);
+  assert.equal(bare.exitCode, 0, bare.stderr);
+  assert.equal(bare.state.lastVideoProject.modelId, 'seedance-2-6-uncensored');
+  const explicit25 = runCli(['--video', '-m', 'Seedance 2.5 Uncensored', 'A quiet bookshop.']);
+  assert.equal(explicit25.exitCode, 0, explicit25.stderr);
+  assert.equal(explicit25.state.lastVideoProject.modelId, 'seedance-2-5-uncensored');
 });
 
 function makeVideoProbeFixture({ width, height, duration = 8, rotation = null }) {

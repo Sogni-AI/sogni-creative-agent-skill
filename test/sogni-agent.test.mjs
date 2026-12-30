@@ -1604,7 +1604,7 @@ test('Krea identity edit preserves explicitly supplied execution controls', () =
   assert.equal(state.lastEditProject.scheduler, 'beta');
 });
 
-test('multi-angle edits preserve their configured sampler and scheduler defaults', () => {
+test('multi-angle defaults to FLUX 3 Image Klein without Qwen LoRA and keeps sampler/scheduler defaults', () => {
   const { exitCode, state } = runCli([
     '--multi-angle',
     '-c', SCREENSHOT_FIXTURE,
@@ -1614,8 +1614,24 @@ test('multi-angle edits preserve their configured sampler and scheduler defaults
 
   assert.equal(exitCode, 0);
   assert.ok(state?.lastEditProject, 'createImageEditProject was called');
+  assert.equal(state.lastEditProject.modelId, 'flux3_image_klein_sd_int8_convrot');
   assert.equal(state.lastEditProject.sampler, 'euler');
   assert.equal(state.lastEditProject.scheduler, 'simple');
+  assert.equal(state.lastEditProject.loras, undefined);
+  assert.doesNotMatch(state.lastEditProject.positivePrompt, /<sks>/);
+
+  // Explicit legacy Qwen Image Edit keeps the Multiple Angles <sks> LoRA.
+  const qwenRun = runCli([
+    '--multi-angle',
+    '-m', 'qwen_image_edit_2511_fp8_lightning',
+    '-c', SCREENSHOT_FIXTURE,
+    '--azimuth', 'front-right',
+    'studio portrait',
+  ]);
+  assert.equal(qwenRun.exitCode, 0);
+  assert.equal(qwenRun.state.lastEditProject.modelId, 'qwen_image_edit_2511_fp8_lightning');
+  assert.deepEqual(qwenRun.state.lastEditProject.loras, ['multiple_angles']);
+  assert.match(qwenRun.state.lastEditProject.positivePrompt, /^<sks> /);
 });
 
 test('Dark Beast Krea 2 text generation uses live catalog defaults', () => {
@@ -8061,7 +8077,7 @@ test('--api-workflow applies workflow title to generated durable input', async (
   });
 });
 
-test('--api-workflow storyboard-video defaults to GPT Image 2.5 Sunburst and Seedance 2.5 at 1080p', async () => {
+test('--api-workflow storyboard-video defaults to GPT Image 2.6 Sunburst and Seedance 2.6 at 1080p', async () => {
   await withTestApiServer(async (apiBaseUrl, requests) => {
     const { exitCode, stdout } = await runCliAsync([
       '--api-workflow', 'storyboard-video',
@@ -8082,9 +8098,9 @@ test('--api-workflow storyboard-video defaults to GPT Image 2.5 Sunburst and See
     const payload = JSON.parse(stdout.trim());
     assert.equal(payload.success, true);
     assert.equal(payload.storyboardPlan.frameCount, 3);
-    assert.equal(payload.storyboardPlan.image.model, 'gpt-image-2.5-sunburst');
+    assert.equal(payload.storyboardPlan.image.model, 'gpt-image-2.6-sunburst');
     assert.equal(payload.storyboardPlan.image.quality, 'low');
-    assert.equal(payload.storyboardPlan.video.model, 'seedance2-5');
+    assert.equal(payload.storyboardPlan.video.model, 'seedance2-6');
     assert.equal(payload.storyboardPlan.video.width, 1080);
     assert.equal(payload.storyboardPlan.video.height, 1920);
     assert.equal(payload.storyboardPlan.video.duration, 12);
@@ -8107,7 +8123,7 @@ test('--api-workflow storyboard-video defaults to GPT Image 2.5 Sunburst and See
 
     const [imageStep, videoStep] = requests[1].body.input.steps;
     assert.equal(imageStep.toolName, 'generate_image');
-    assert.equal(imageStep.arguments.model, 'gpt-image-2.5-sunburst');
+    assert.equal(imageStep.arguments.model, 'gpt-image-2.6-sunburst');
     assert.equal(imageStep.arguments.gptImageQuality, 'low');
     assert.equal(imageStep.arguments.outputFormat, 'png');
     assert.equal(imageStep.arguments.numberOfVariations, 1);
@@ -8118,7 +8134,7 @@ test('--api-workflow storyboard-video defaults to GPT Image 2.5 Sunburst and See
     assert.match(imageStep.arguments.prompt, /Target final video aspect ratio: 9:16/);
 
     assert.equal(videoStep.toolName, 'generate_video');
-    assert.equal(videoStep.arguments.videoModel, 'seedance2-5');
+    assert.equal(videoStep.arguments.videoModel, 'seedance2-6');
     assert.equal(videoStep.arguments.targetResolution, 1080);
     assert.equal(videoStep.arguments.expandPrompt, false);
     assert.equal(videoStep.arguments.generateAudio, true);
@@ -11442,11 +11458,17 @@ test('Seedance 2.5 Uncensored keeps its own model id with every Seedance 2.5 opt
   assert.doesNotMatch(stderr, /Adjusted video duration/);
 });
 
-test('Seedance 2.5 Uncensored friendly names never resolve to seedance-2-5', () => {
-  for (const model of ['Seedance 2.5 Uncensored', 'Seedance Uncensored', 'Seedance 2.5 Spicy', 'seedance-spicy']) {
+test('Seedance Uncensored friendly names resolve to their versioned or 2.6 default uncensored model and never collapse onto censored variants', () => {
+  for (const model of ['Seedance 2.5 Uncensored', 'Seedance 2.5 Spicy']) {
     const { exitCode, state, stderr } = runCli(['--video', '-m', model, '--duration', '20', 'A quiet bookshop.']);
     assert.equal(exitCode, 0, `${model}: ${stderr}`);
     assert.equal(state.lastVideoProject.modelId, 'seedance-2-5-uncensored', model);
+    assert.equal(state.lastVideoProject.duration, 20, model);
+  }
+  for (const model of ['Seedance Uncensored', 'seedance-spicy']) {
+    const { exitCode, state, stderr } = runCli(['--video', '-m', model, '--duration', '20', 'A quiet bookshop.']);
+    assert.equal(exitCode, 0, `${model}: ${stderr}`);
+    assert.equal(state.lastVideoProject.modelId, 'seedance-2-6-uncensored', model);
     assert.equal(state.lastVideoProject.duration, 20, model);
   }
   const plain = runCli(['--video', '-m', 'seedance2-5', 'A quiet bookshop.']);
@@ -11756,8 +11778,9 @@ test('Seedance 2.0 Mini Uncensored names in any word order never resolve to Mini
   }
   for (const [model, modelId] of [
     ['seedance2-mini', 'seedance-2-0-mini'],
-    ['Seedance Uncensored', 'seedance-2-5-uncensored'],
-    ['Seedance Spicy', 'seedance-2-5-uncensored']
+    ['Seedance 2.5 Uncensored', 'seedance-2-5-uncensored'],
+    ['Seedance Uncensored', 'seedance-2-6-uncensored'],
+    ['Seedance Spicy', 'seedance-2-6-uncensored']
   ]) {
     const { state } = runCli(['--video', '-m', model, '--duration', '8', 'A quiet bookshop.']);
     assert.equal(state.lastVideoProject?.modelId, modelId, model);

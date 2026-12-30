@@ -695,7 +695,7 @@ sogni-agent --api-workflow --ref https://cdn.example.com/sketch.png \
 # Exact durable workflow input
 sogni-agent --api-workflow --workflow-input @workflow.json
 
-# Storyline -> GPT Image 2.5 Sunburst storyboard sheet -> Seedance 2.5 1080p video
+# Storyline -> GPT Image 2.6 Sunburst storyboard sheet -> Seedance 2.6 1080p video
 sogni-agent --api-workflow storyboard-video --storyboard-frames 6 --duration 12 -Q hq \
   "Create a 9:16 bakery launch video with a neon street-window reveal"
 
@@ -812,7 +812,7 @@ Bare CLI commands default to current Supernet models (**Krea 2 Turbo** for image
 | Need | Recommended selector |
 |------|----------------------|
 | Default Supernet images | `krea2_turbo_fp8_scaled` |
-| Premium vendor images & edits ("just works", Premium Spark) | Seedream 5.5 Standard (`seedream-5-5`), `gpt-image-2.6-flare`, `gpt-image-2.6-sunburst`, `gpt-image-2.5-sunburst` (legacy `gpt-image-2` only when named) |
+| Premium vendor images & edits (strong prompt adherence, typography, multi-reference consistency; Premium Spark) | Seedream 5.5 Standard (`seedream-5-5`), `gpt-image-2.6-flare`, `gpt-image-2.6-sunburst`, `gpt-image-2.5-sunburst` (legacy `gpt-image-2` only when named) |
 | Image editing, chosen by what the request means (never Qwen Image Edit unless the user names it) | a person's likeness / restaging / ordinary headshots: `krea2_identity_edit_v2` (V2, refBoost 2; default `-c` for 1–2 refs) or active v1.2 `krea2_identity_edit_v1_2` (10 steps, refBoost 4; often stronger for directional relighting and tighter framing); general instruction edits (removals, recolors, relight, swaps, restyle, product shots): `krea2_general_edit_v2` (V2, refBoost 4); type, logos and graphic design: `flux3_image_klein_sd_int8_convrot` (default for 3–10 refs); NSFW (`--no-filter`): `dark_beast_krea2_identity_edit_v2` / `dark_beast_krea2_general_edit_v2` (or active v1.2 `dark_beast_krea2_identity_edit_v1_2` for object-in-hand / removals); approved Premium Spark upgrades: `seedream-5-5`, `gpt-image-2.6-flare`, `gpt-image-2.6-sunburst`, `gpt-image-2.5-sunburst` |
 | Deterministic image upscaling through 16K | `rtx_vsr_pro` via `--upscale` |
 | Promptless video upscaling to 1080p/1440p | `flashvsr_v1.1_tiny_long_bf16` via `--upscale-video` |
@@ -863,9 +863,9 @@ Bare CLI commands default to current Supernet models (**Krea 2 Turbo** for image
 | Seedance 2.5 single clip up to 30s (480p/720p/1080p/4K, MP4/MOV and last-frame export) | `seedance2-5` (`seedance2-5-ia2v` / `seedance2-5-v2v` for image+audio and v2v/editing) |
 | Seedance 2.5 Flash with provider moderation at 480p or 720p | `seedance2-5-flash` |
 | Seedance 2.5 Flash Uncensored, when explicitly selected for 480p or 720p | `seedance2-5-flash-uncensored` |
-| Seedance 2.5 Uncensored, only when the user asks for it ("Seedance Uncensored", "Seedance Spicy") | `seedance2-5-uncensored` |
+| Seedance 2.5 Uncensored, when explicitly selected ("Seedance 2.5 Uncensored") | `seedance2-5-uncensored` |
 | Seedance 2.6 single clip up to 30s (720p/1080p/4K, no 480p, MP4/MOV and last-frame export) | `seedance2-6` (`seedance2-6-ia2v` / `seedance2-6-v2v` for image+audio and v2v/editing) |
-| Seedance 2.6 Uncensored, only when the user asks for it (720p/1080p/4K, no 480p, shared likeness agreement) | `seedance2-6-uncensored` |
+| Seedance 2.6 Uncensored, only when the user asks for it ("Seedance Uncensored", "Seedance Spicy", "Seedance 2.6 Uncensored"; 720p/1080p/4K, no 480p, shared likeness agreement) | `seedance2-6-uncensored` |
 | Seedance 2.6 Flash at 480p, 720p or 1080p (no 4K, up to 10 img / 5 vid / 5 aud, 20 total) | `seedance2-6-flash` |
 | Seedance 2.6 Flash Uncensored, when explicitly selected for 480p, 720p or 1080p (shared likeness agreement) | `seedance2-6-flash-uncensored` |
 | Seedance 2.0 Mini Uncensored, only when the user asks for it ("Seedance Mini Uncensored", "Uncensored Seedance Mini") | `seedance2-mini-uncensored` |
@@ -967,7 +967,7 @@ Uses SDXL Turbo (`coreml-sogniXLturbo_alpha1_ad`) at 1024×1024 by default. The 
 
 `--photobooth` is face-reference generation, not full-image editing. If the request is "same image, different style" — for example an anime version that must keep the same face, pose, clothing, background, framing, and composition — use context editing with `-c/--context` instead (Krea 2 Identity Edit, `-m krea2_identity_edit_v1_2`, keeps the person recognizable).
 
-Multi-angle mode (`--multi-angle` / `--angles-360`) auto-builds the `<sks>` prompt and applies the `multiple_angles` LoRA. It runs on Qwen Image Edit 2511, the only model with that LoRA, so use it only when asked for by name; an ordinary change of camera angle is a `-c` edit on the routed model. `--angles-360-video` generates i2v clips between consecutive angles (including last → first) and concatenates them with `ffmpeg` into a seamless loop.
+Multi-angle mode (`--multi-angle` / `--angles-360`) defaults to **FLUX 3 Image Klein** (`flux3_image_klein_sd_int8_convrot`) with natural-language camera angle prompts (preserving identity, clothing, and lighting without LoRA artifacts). Passing an explicit Qwen Image Edit selector (`-m qwen_image_edit_2511_fp8_lightning` or `-m qwen_image_edit_2511_fp8`) opts back into the legacy `<sks>` + `multiple_angles` LoRA pipeline. `--angles-360-video` defaults to **MiniMax H3 FastH3 FLF2V Turbo** (`minimax-h3-fasth3-flf2v-turbo`) for smooth native-audio transitions between consecutive angles (including last → first) and concatenates them with `ffmpeg` into a seamless loop (pass `--video-model ltx25-i2v` for explicit legacy LTX rollback).
 
 `--balance` / `--balances` does not require a prompt and prints the account username, subscription plan (`Plan: Sogni Unlimited (active)` / `Plan: none`), and current `SPARK`, `PREMIUM SPARK`, and `SOGNI` balances before exiting. In `--json` mode, `spark` is total Spark and `premiumSpark` is the Premium portion already included in that total. Premium is `null` in JSON or `unknown` in text when the client does not expose it; zero means a known zero balance. The payload also carries `username` and `subscription` fields (`null` when unavailable). Use this read-only command to check for a top-up; never submit a paid render to discover the balance. `--doctor` likewise reports the authenticated user and an explicit `plan` check, so a wrong-account API key or a missing subscription is visible at a glance.
 
@@ -1078,7 +1078,7 @@ Hosted API modes require `SOGNI_API_KEY`.
 - **`--durable-chat`** starts a hosted `/v1/chat/runs` record through the SDK transport. Set `SOGNI_SKILL_USE_SDK_TRANSPORT=1` before using it. The CLI streams assistant deltas and de-duplicated per-job progress / ETA / result lines from hosted run events.
 - **`--api-workflow`** targets `/v1/creative-agent/workflows` for durable, async workflow records with event streaming and cancellation. Requests carry `input.steps` plus snake_case controls such as `token_type`, `media_references`, `max_estimated_capacity_units`, and `confirm_cost`.
 - **`--workflow-input`** forwards exact durable workflow JSON (`{ title?, steps: [...] }`). Use this when you need exact multi-step behavior such as repeated `replace_video_segment` steps with `replacementStartSeconds` / `replacementEndSeconds` for interleaved video slices.
-- **`--api-workflow storyboard-video`** generates a storyline, creates a single storyboard sheet with GPT Image 2.5 Sunburst, then passes that artifact into Seedance 2.5 for 1080p video generation. The `-Q fast|hq|pro` preset maps to GPT Image low/medium/high quality for that storyboard sheet; explicit model and resolution choices still win.
+- **`--api-workflow storyboard-video`** generates a storyline, creates a single storyboard sheet with GPT Image 2.6 Sunburst, then passes that artifact into Seedance 2.6 for 1080p video generation. The `-Q fast|hq|pro` preset maps to GPT Image low/medium/high quality for that storyboard sheet; explicit model and resolution choices still win.
 - **Media references** from `-c`, `--ref`, `--ref-end`, `--keyframe`, `--ref-audio`, `--reference-audio-identity`, and `--ref-video` are forwarded as `media_references` metadata in hosted API requests; `--api-chat` / `--durable-chat` also tell the hosted agent which upload to pin at which time as MiniMax H3 `keyframes`. API chat also attaches image refs as vision inputs. Local file references are uploaded to Sogni media storage first, then forwarded as retrievable URLs so durable executors do not depend on `data:` URI support. Durable workflow JSON can bind those references into step arguments with `sourceStepId: "$input_media"`. Direct CLI generation also sends prompts and selected reference media to Sogni for remote processing.
 - **Cost controls** use `--workflow-max-cost <n>` to reject workflow starts above a capacity-unit ceiling, and `--confirm-cost` / `--no-confirm-cost` to forward explicit billing confirmation.
 - Manage runs with `--watch-workflow`, `--workflow-events`, `--stream-workflow`, `--list-workflows`, `--get-workflow`, `--cancel-workflow`, and `--resume-workflow`. Use `--workflow-input` to provide exact durable workflow JSON.

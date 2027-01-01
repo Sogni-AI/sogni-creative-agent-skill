@@ -1506,7 +1506,7 @@ function fatalCliError(message, opts = {}) {
 const INVALID_API_KEY_HINT =
   'Your Sogni API key was rejected. Run `sogni-agent login --replace` to sign in through the browser, ' +
   'or verify it — or generate a new one — at https://dashboard.sogni.ai/api-key. ' +
-  "If you don't have a Sogni account yet, you can create one on either page.";
+  "If you don't have a Sogni account yet, you can create one when you sign in.";
 
 // Detect an invalid/rejected API key across the several shapes the SDK can
 // surface it in. The SDK reports the REST 401 directly (ApiError with

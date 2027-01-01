@@ -97,10 +97,9 @@ saved personas and memories, or video editing with ffmpeg. See the
 [Claude Desktop](#claude-desktop), [Codex](#also-works-in-openai-codex) and [Goose](#goose)
 instructions for local setup.
 
-Sogni also documents a separate **hosted MCP** integration for remote clients
-that support Streamable HTTP and Bearer-token authentication. Check the
-[MCP connection guide](https://docs.sogni.ai/agents/mcp/) for its current
-availability and configuration. Hosted tools do not require this skill or CLI,
+Sogni also has a separate **hosted MCP** connection. ChatGPT, Claude and
+Claude Code connect by signing in. Other clients use an API key. See the
+[MCP connection guide](https://docs.sogni.ai/agents/mcp/). Hosted tools do not require this skill or CLI,
 but they cannot read your local files or use your saved local personas and
 memories. References must be uploaded; a local path is not a hosted asset.
 
@@ -157,7 +156,7 @@ Then ask your agent to do something:
 ## Requirements
 
 - **Node.js ≥ 22.11.0**
-- **Sogni API key** ([API Keys page](https://dashboard.sogni.ai/api-key))
+- **Sogni account** (the installer or `sogni-agent login` connects it)
 - **`ffmpeg` + `ffprobe`** *(optional)* — required for local utilities such as `--angles-360-video`, `--concat-videos`, timestamped frame extraction, and `--verify-video`; `--upscale-video` needs `ffprobe`, and when `ffprobe` is installed every ffmpeg step uses it to check its inputs first. Set `FFMPEG_PATH` / `FFPROBE_PATH` to override discovery (a leading `~` is expanded).
 - macOS, Linux, or Windows
 
@@ -390,7 +389,7 @@ If the checkout is missing, use the npm install path above or explicitly approve
 
 Claude Desktop can't run skills against your local files, so Sogni ships as a local MCP server instead. Two ways to install:
 
-**Recommended — one command (also installs the CLI, saves your API key, and offers to install ffmpeg):**
+**Recommended — one command (also installs the CLI, signs you in through your browser, and offers to install ffmpeg):**
 
     npx setup-sogni-agent-skill --version=latest
 
@@ -430,7 +429,7 @@ Sign in through your browser:
 sogni-agent login
 ```
 
-Your browser opens Sogni. Sign in or create an account, then click **Allow access**. The command saves an API key for this computer in `~/.config/sogni/credentials`, so you never copy or paste one. The key appears as "Sogni Creative Agent" on [the API Keys page](https://dashboard.sogni.ai/api-keys), where you can set a spending limit, pause it or revoke it. To switch accounts, run `sogni-agent login --replace`.
+Your browser opens Sogni. Sign in or create an account, then click **Allow access**. The command saves an API key on this computer, in `~/.config/sogni/credentials`, so you never copy or paste one. The key has no spending limit and does not expire. It appears as "Sogni Creative Agent" on [the API Keys page](https://dashboard.sogni.ai/api-keys), where you can set a spending limit, pause it or revoke it. To switch accounts, run `sogni-agent login --replace`.
 
 On a remote machine or in a container, where no browser can open, use a key instead:
 

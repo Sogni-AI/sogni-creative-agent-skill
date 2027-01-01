@@ -98,6 +98,7 @@
     "sogni-app-id.mjs",
     "sogni-hosted-client.mjs",
     "update-check.mjs",
+    "browser-login.mjs",
     "node-version-check.mjs",
     "generated/creative-agent-runtime.mjs",
     "sogni-agent.mjs",

@@ -63,7 +63,7 @@ for icons) and films through the capped H.264 streaming profile; see SKILL.md
 
 ```bash
 # One-command install: detects Claude Code, Codex CLI, and Hermes; installs the
-# CLI globally; prompts for the API key; points to ChatGPT Custom-GPT setup.
+# CLI globally; connects the Sogni account; points to ChatGPT Custom-GPT setup.
 # (Does NOT configure OpenClaw — see below.)
 npx setup-sogni-agent-skill --version=latest
 
@@ -145,7 +145,12 @@ sogni-agent              # OpenClaw (auto-detected) and everything else
 
 ## Configure Sogni API key
 
-Once-only setup, used by every integration above. Get an API key at
+Once-only setup, used by every integration above. Tell the person that
+their browser will open, then run `sogni-agent login`. They sign in to Sogni and
+click "Allow access", and the command saves an API key on this computer. It waits
+up to 10 minutes, so run it in the background or with a 10-minute timeout.
+
+On a computer without a browser, get an API key at
 https://dashboard.sogni.ai/api-key. It's shown only once, so save it when you create it.
 
 ```bash

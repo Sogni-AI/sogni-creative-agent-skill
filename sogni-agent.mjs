@@ -75,6 +75,7 @@ import {
   readState as readUpdateCheckState,
   compareSemver as compareSogniSemver,
 } from './update-check.mjs';
+import { browserLogin, canOpenBrowser, openBrowser, prepareCredentialsFile, saveApiKey } from './browser-login.mjs';
 import { fileURLToPath } from 'url';
 import {
   LTX23_WORKFLOW_MODELS,
@@ -1509,9 +1510,9 @@ function fatalCliError(message, opts = {}) {
 
 // Friendly guidance shown when the Sogni API key is missing or rejected.
 const INVALID_API_KEY_HINT =
-  'Your Sogni API key was rejected. Verify it — or generate a new one — at ' +
-  'https://dashboard.sogni.ai/api-key. ' +
-  "If you don't have a Sogni account yet, create one there first, then add its API key.";
+  'Your Sogni API key was rejected. Run `sogni-agent login --replace` to sign in through the browser, ' +
+  'or verify it — or generate a new one — at https://dashboard.sogni.ai/api-key. ' +
+  "If you don't have a Sogni account yet, you can create one when you sign in.";
 
 // Detect an invalid/rejected API key across the several shapes the SDK can
 // surface it in. The SDK reports the REST 401 directly (ApiError with
@@ -5342,6 +5343,13 @@ const cliSet = {
   storyboardFrames: false
 };
 
+// `sogni-agent login`: a command only as the first word, like `doctor`.
+if (args[0] === 'login') {
+  await runLogin(args.slice(1));
+  await flushStdout();
+  process.exit(0);
+}
+
 // Parse CLI args
 for (let i = 0; i < args.length; i++) {
   const arg = args[i];
@@ -6955,6 +6963,7 @@ General:
   --whats-new [version] Show bundled CHANGELOG entries (everything after <version> if given)
   --version, -V         Show sogni-agent version and exit
   --no-update-check     Skip the once-daily npm update check for this run
+  login [--replace]     Sign in through the browser and save an API key for this computer
   self-update           Upgrade sogni-agent in place (npm/pnpm/yarn/bun auto-detected)
   prompt-guide <model> [--mode <mode>] [--json]
                         Print the prompt rules Sogni's own writers use for a model and mode
@@ -10623,14 +10632,89 @@ function loadCredentials() {
   const err = new Error('No Sogni API key found.');
   err.code = 'MISSING_CREDENTIALS';
   err.hint = credentialsFileExisted
-    ? `Found ${CREDENTIALS_PATH} but it has no usable "SOGNI_API_KEY=..." line. Check for typos/extra quotes, or set SOGNI_API_KEY in the environment. Get your key at https://dashboard.sogni.ai/api-key.`
-    : 'Set SOGNI_API_KEY, or configure SOGNI_CREDENTIALS_PATH with SOGNI_API_KEY. You can get an API key at https://dashboard.sogni.ai/api-key.';
+    ? `Found ${CREDENTIALS_PATH} but it has no usable "SOGNI_API_KEY=..." line. Check for typos/extra quotes, or set SOGNI_API_KEY in the environment. You can also run \`sogni-agent login\` to sign in through the browser, or get a key at https://dashboard.sogni.ai/api-key.`
+    : 'Run `sogni-agent login` to sign in through the browser. Or set SOGNI_API_KEY, or configure SOGNI_CREDENTIALS_PATH with SOGNI_API_KEY. You can get an API key at https://dashboard.sogni.ai/api-key.';
   err.details = {
     triedEnv: ['SOGNI_API_KEY'],
     triedFile: CREDENTIALS_PATH,
     credentialsFileExisted
   };
   throw err;
+}
+
+async function runLogin(loginArgs) {
+  const unknown = loginArgs.find((arg) => !['--replace', '--json', '--no-update-check'].includes(arg));
+  if (unknown !== undefined) {
+    fatalCliError(`Unknown option for login: ${unknown}`, {
+      code: 'INVALID_ARGUMENT',
+      hint: 'Use `sogni-agent login [--replace] [--json]`. To generate an image, put the whole prompt in quotes.'
+    });
+  }
+  const replace = loginArgs.some((arg) => arg === '--replace');
+  const finish = (result, text) => {
+    console.log(CLI_WANTS_JSON
+      ? JSON.stringify({ success: true, type: 'login', ...result, credentialsPath: CREDENTIALS_PATH, timestamp: new Date().toISOString() })
+      : text);
+  };
+  try {
+    if (!replace && hasCredentials()) {
+      finish({ newKey: false }, 'This computer already has a Sogni API key. To check it, run: sogni-agent doctor\n'
+        + 'To sign in again or switch accounts, run: sogni-agent login --replace');
+      return;
+    }
+    prepareCredentialsFile(CREDENTIALS_PATH);
+    const api = new URL(await buildSafeApiUrl('/')).origin;
+    let key;
+    await browserLogin({
+      api,
+      onUrl: showLoginLink,
+      save: (made) => {
+        saveApiKey(CREDENTIALS_PATH, made);
+        key = made;
+      }
+    });
+    const username = await usernameForKey(api, key);
+    finish({ newKey: true, username }, `Signed in to Sogni${username ? ` as ${username}` : ''}. The key for this computer is saved in ${CREDENTIALS_PATH}.\n`
+      + 'Set a spending limit or revoke it at https://dashboard.sogni.ai/api-keys'
+      + (replace ? '\nYour previous key still works. Revoke it there if you no longer need it.' : ''));
+  } catch (err) {
+    fatalCliError(err?.message || String(err), { code: err?.code, hint: err?.hint, details: err?.details });
+  }
+}
+
+/** So the person sees which account they approved. The sign-in stands without an answer. */
+async function usernameForKey(api, key) {
+  try {
+    const response = await fetch(`${api}/v1/account/me`, {
+      headers: { 'api-key': key },
+      redirect: 'error',
+      signal: AbortSignal.timeout(5000)
+    });
+    return (await response.json())?.data?.username;
+  } catch {
+    return undefined;
+  }
+}
+
+function showLoginLink(url) {
+  const opens = canOpenBrowser();
+  if (opens) openBrowser(url);
+  console.error(opens
+    ? `Opening your browser to sign in to Sogni. If it does not open, use this link on this computer:\n\n${url}\n`
+    : `To sign in to Sogni, open this link in a browser on this computer:\n\n${url}\n\n`
+      + 'The link cannot finish from another computer. If this one has no browser, create a key at\n'
+      + `https://dashboard.sogni.ai/api-keys and save it as SOGNI_API_KEY=<your key> in ${CREDENTIALS_PATH}.\n`);
+  console.error('Waiting for your approval (up to 10 minutes)...');
+}
+
+function hasCredentials() {
+  try {
+    loadCredentials();
+    return true;
+  } catch (err) {
+    if (err?.code === 'MISSING_CREDENTIALS') return false;
+    throw err;
+  }
 }
 
 // Save last render info
@@ -18030,7 +18114,7 @@ async function runDoctor() {
       }
     } catch (err) {
       if (isInvalidApiKeyError(err)) {
-        add('auth', 'fail', 'API key rejected — get a fresh key at https://dashboard.sogni.ai/api-key');
+        add('auth', 'fail', 'API key rejected — run: sogni-agent login --replace (or get a fresh key at https://dashboard.sogni.ai/api-key)');
       } else {
         add('auth', 'warn', `could not verify the key (network?): ${err?.message || err}`);
       }

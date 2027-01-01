@@ -1,3 +1,10 @@
+## [3.85.0] - 2027-01-01
+
+- Make videos of 3 to 60 seconds with sound using PixVerse V7 (`-m pixverse-v7`), from text, one opening image, or up to 30 images, 5 videos and 5 audio clips as references, at 480p to 2K. It is safe for work only and uses Premium Spark. Run `sogni-agent prompt-guide pixverse-v7` for prompting help.
+- `--quote` and `--estimate-video-cost` now include LoRAs. Version 3.84.0 left them out, so its quotes were too low for a video that loads one.
+- Render MiniMax H3 Standard and Control videos faster and for less with `--forecast-cache conservative` or `--forecast-cache standard`. It stays off unless you ask for it.
+- Use Sogni SDK 5.119.0 and intelligence-client 4.53.0.
+
 ## [3.84.0] - 2026-12-30
 
 - Choose between MiniMax H3 Singularity V3 (`minimax-h3-r2v-singularity-v3` / `minimax-h3-singularity-v3-int8_r2v`, the filter-off reference-to-video default) and original MiniMax H3 Prism (`minimax-h3-r2v-prism` / `minimax-h3-prism-int8_r2v`) in single-stage and two-stage (`-2stage`) modes when you want tighter reference-character retention.

@@ -5439,16 +5439,81 @@ test('PixVerse separates a single opening image from Fusion images', () => {
   assert.equal(fusion.state.lastVideoProject.duration, 60);
 });
 
-test('PixVerse Fusion probes inputs before billing, rounds video seconds once and allows audio alone', async t => {
-  const dir = mkdtempSync(join(tmpdir(), 'pixverse-'));
+function pixverseReferences() {
+  const dir = makeTempHome('pixverse-');
   const probe = join(dir, 'probe');
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const setDuration = seconds => writeFileSync(probe,
-    `#!/usr/bin/env node\nconsole.log(JSON.stringify({format:{duration:${seconds}}}));\n`, { mode: 0o755 });
-  setDuration(3.2);
+  const setDuration = (duration, container = duration, streams = [{ duration }]) => writeFileSync(probe,
+    `#!/usr/bin/env node
+const selector = process.argv[process.argv.indexOf('-select_streams') + 1];
+const expected = process.argv.at(-1).endsWith('.mp3') ? 'a:0' : 'v:0';
+const streams = selector === expected && process.argv.some(arg => arg.includes('stream=duration'))
+  ? ${JSON.stringify(streams)} : [];
+console.log(JSON.stringify({format:{duration:${container}}, streams}));
+`, { mode: 0o755 });
   const video = join(dir, 'clip.mp4'), audio = join(dir, 'track.mp3');
   writeFileSync(video, Buffer.from([0, 0, 0, 24, 102, 116, 121, 112, 105, 115, 111, 109]));
   writeFileSync(audio, Buffer.from([73, 68, 51, 3, 0, 0, 0, 0, 0, 0]));
+  return { video, audio, probe, setDuration };
+}
+
+test('PixVerse renders without a prompt only for audio-only Fusion', async () => {
+  const { audio, video, probe, setDuration } = pixverseReferences();
+  setDuration(5);
+  const args = ['--video', '-m', 'pixverse', '--ref-audio', audio];
+  await withTestApiServer(async apiBaseUrl => {
+    const render = await runCliAsync([...args, '--api-base-url', apiBaseUrl],
+      { FFPROBE_PATH: probe, SOGNI_ALLOW_UNSAFE_API_BASE_URL: '1' });
+    assert.equal(render.exitCode, 0, render.stderr);
+    const project = render.state.lastVideoProject;
+    assert.equal(project.positivePrompt, '');
+    assert.match(project.referenceAudioUrls[0], /test-upload\/referenceAudio\//);
+    const { validateProjectConfig } = createRequire(import.meta.url)('@sogni-ai/sogni-intelligence-client');
+    validateProjectConfig({ ...project, type: 'video' });
+  });
+  for (const extra of [['-c', SCREENSHOT_FIXTURE], ['--ref-video', video]]) {
+    const mixed = runWan3Cli([...args, ...extra, '   '], { FFPROBE_PATH: probe, SOGNI_API_BASE_URL: 'http://127.0.0.1:9' });
+    assert.notEqual(mixed.exitCode, 0);
+    assert.match(mixed.stderr, /prompt/i);
+    assert.ok(!mixed.state?.lastEstimateVideoCost && !mixed.state?.lastVideoProject);
+  }
+});
+
+test('PixVerse bills the selected stream and tolerates padded containers', () => {
+  const { video, audio, probe, setDuration } = pixverseReferences();
+  const args = ['--video', '-m', 'pixverse', '--estimate-video-cost', '--duration', '5'];
+  const env = { FFPROBE_PATH: probe, SOGNI_AGENT_TEST_VIDEO_FIXTURE_PATH: video };
+  for (const [source, seconds, billed] of [
+    [video, 5, 5], ['https://example.com/sogni-agent-test-reference.mp4', 30, 30],
+    [video, 2.999, 3], [video, 30.001, 30]
+  ]) {
+    setDuration(seconds, seconds + 0.023);
+    const result = runWan3Cli([...args, '--ref-video', source], env);
+    assert.equal(result.exitCode, 0, result.stderr);
+    assert.equal(result.state.lastEstimateVideoCost.referenceVideoDurationSeconds, billed);
+  }
+  setDuration(30, 30.023);
+  const result = runWan3Cli([...args, '--ref-audio', audio], env);
+  assert.equal(result.exitCode, 0, result.stderr);
+  assert.equal(result.state.lastEstimateVideoCost.referenceVideoDurationSeconds, undefined);
+});
+
+test('PixVerse falls back to container duration only if the requested stream exists', () => {
+  const { video, probe, setDuration } = pixverseReferences();
+  const args = ['--video', '-m', 'pixverse', '--estimate-video-cost', '--ref-video', video];
+  setDuration('N/A', 5.023);
+  const fallback = runWan3Cli(args, { FFPROBE_PATH: probe });
+  assert.equal(fallback.exitCode, 0, fallback.stderr);
+  assert.equal(fallback.state.lastEstimateVideoCost.referenceVideoDurationSeconds, 6);
+  setDuration(null, 5, []);
+  const missing = runWan3Cli(args, { FFPROBE_PATH: probe });
+  assert.notEqual(missing.exitCode, 0);
+  assert.match(missing.stderr, /duration/i);
+  assert.ok(!missing.state?.lastEstimateVideoCost);
+});
+
+test('PixVerse Fusion probes inputs before billing, rounds video seconds once and allows audio alone', async () => {
+  const { video, audio, probe, setDuration } = pixverseReferences();
+  setDuration(3.2);
   const args = ['--video', '-m', 'pixverse', '--estimate-video-cost', '--duration', '10', '--ref-audio', audio];
   const combined = [...args, '--ref-video', video, '--ref-video', video];
   const quote = runWan3Cli(combined, { FFPROBE_PATH: probe });
@@ -5479,6 +5544,116 @@ test('PixVerse Fusion probes inputs before billing, rounds video seconds once an
   }
 });
 
+test('PixVerse preflight uses the same payable Spark price as --quote', () => {
+  const args = ['--video', '-m', 'pixverse', '--duration', '5', '--json', 'Pan left.'];
+  const env = {
+    SOGNI_AGENT_TEST_BALANCE_JSON: JSON.stringify({ spark: 85, premiumSpark: 85 }),
+    SOGNI_AGENT_TEST_ESTIMATE_JSON: JSON.stringify({ spark: '90' }),
+    SOGNI_AGENT_TEST_SUBSCRIPTION_JSON: JSON.stringify({ active: true, frontierDiscountBps: 1000 })
+  };
+  const quote = runWan3Cli(['--quote', ...args], env);
+  assert.equal(quote.exitCode, 0, quote.stderr);
+  assert.equal(JSON.parse(quote.stdout).memberPrice.spark, 81);
+  const render = runWan3Cli(args, env);
+  assert.equal(render.exitCode, 0, render.stdout);
+  assert.equal(render.state.lastVideoProject.tokenType, 'spark');
+  const short = runWan3Cli(args, { ...env, SOGNI_AGENT_TEST_BALANCE_JSON: '{"spark":100,"premiumSpark":80}' });
+  assert.notEqual(short.exitCode, 0);
+  assert.equal(JSON.parse(short.stdout).errorDetails.required, 81);
+  assert.ok(!short.state?.lastVideoProject);
+  const inactive = runWan3Cli(args, { ...env, SOGNI_AGENT_TEST_SUBSCRIPTION_JSON: '{"active":false}' });
+  assert.notEqual(inactive.exitCode, 0);
+  assert.equal(JSON.parse(inactive.stdout).errorDetails.required, 90);
+});
+
+test('PixVerse leaves membership eligibility to Socket if the subscription lookup fails', () => {
+  const result = runWan3Cli(['--video', '-m', 'pixverse', 'Pan left.'], {
+    SOGNI_AGENT_TEST_BALANCE_JSON: '{"spark":85,"premiumSpark":85}',
+    SOGNI_AGENT_TEST_ESTIMATE_JSON: '{"spark":90}',
+    SOGNI_AGENT_TEST_SUBSCRIPTION_ERROR: 'offline'
+  });
+  assert.equal(result.exitCode, 0, result.stderr);
+  assert.equal(result.state.lastEstimateVideoCost.modelId, 'pixverse-v7');
+  assert.equal(result.state.lastVideoProject.modelId, 'pixverse-v7');
+});
+
+test('PixVerse stops before upload or paid submission when the estimate fails', async () => {
+  await withTestApiServer(async (apiBaseUrl, requests) => {
+    const result = await runCliAsync([
+      '--video', '-m', 'pixverse', '--api-base-url', apiBaseUrl, '-c', SCREENSHOT_FIXTURE, '--json', 'Pan left.'
+    ], { SOGNI_ALLOW_UNSAFE_API_BASE_URL: '1', SOGNI_AGENT_TEST_VIDEO_COST_ERROR: 'estimate unavailable' });
+    assert.notEqual(result.exitCode, 0);
+    assert.equal(JSON.parse(result.stdout).errorCode, 'QUOTE_UNAVAILABLE');
+    assert.match(result.stdout, /PixVerse.*estimate unavailable/i);
+    assert.ok(!result.state?.lastVideoProject);
+    assert.deepEqual(requests, []);
+  });
+});
+
+test('PixVerse requires a valid estimate even when the balance is unavailable', () => {
+  for (const spark of ['0x5a', null, 0, -1, 'not a price', '90oops']) {
+    const result = runWan3Cli(['--video', '-m', 'pixverse', 'Pan left.'], {
+      SOGNI_AGENT_TEST_BALANCE_JSON: '{}', SOGNI_AGENT_TEST_ESTIMATE_JSON: JSON.stringify({ spark })
+    });
+    assert.notEqual(result.exitCode, 0);
+    assert.match(result.stderr, /PixVerse.*(quote|estimate)/i);
+    assert.ok(!result.state?.lastVideoProject);
+  }
+});
+
+test('HappyWan keeps its best-effort video estimate on render', () => {
+  const result = runWan3Cli(['--video', '-m', 'happywan', 'Pan left.'], {
+    SOGNI_AGENT_TEST_VIDEO_COST_ERROR: 'estimate unavailable'
+  });
+  assert.equal(result.exitCode, 0, result.stderr);
+  assert.match(result.stderr, /Warning: Could not estimate video cost \(estimate unavailable\)/);
+  assert.equal(result.state.lastVideoProject.modelId, 'happywan');
+});
+
+for (const [frames, seconds] of [[120, 5], [121, 5], [132, 6], [48, 3], [1500, 60]]) {
+  test(`PixVerse reports ${frames} frames as ${seconds}s in estimates, quotes and renders`, async () => {
+    const args = ['--video', '-m', 'pixverse', '--frames', String(frames), '--json', 'Pan left.'];
+    for (const flags of [['--estimate-video-cost'], ['--quote'], []]) {
+      const result = runWan3Cli([...flags, ...args]);
+      assert.equal(result.exitCode, 0, result.stderr || result.stdout);
+      const output = JSON.parse(result.stdout);
+      assert.equal((output.settings ?? output).duration, seconds);
+      const estimate = result.state.lastEstimateVideoCost;
+      if (frames === 120 || frames === 121) assert.equal(estimate.frames, frames);
+      if (!flags.length) {
+        const { SogniClientWrapper } = createRequire(import.meta.url)('@sogni-ai/sogni-intelligence-client');
+        const wrapper = new SogniClientWrapper({ apiKey: 'test-api-key', autoConnect: false });
+        wrapper.ensureConnected = async () => {};
+        wrapper.client = { projects: { estimateVideoCost: async params => params } };
+        const sdk = await wrapper.estimateVideoCost(estimate);
+        assert.equal(sdk.frames, result.state.lastVideoProject.frames);
+        assert.equal(sdk.duration, seconds);
+      }
+    }
+  });
+}
+
+test('PixVerse preserves explicit canvases and supported ratio overrides', () => {
+  for (const [width, height, ratio, flags] of [
+    [1000, 1000, '1:1', []], [1280, 720, '1:1', ['--video-ratio', '1:1']],
+    [901, 1400, '2:3', []], [2940, 1260, '21:9', []]
+  ]) {
+    const result = runWan3Cli(['--video', '-m', 'pixverse', '-w', String(width), '-h', String(height), ...flags, 'Pan left.']);
+    assert.equal(result.exitCode, 0, result.stderr);
+    const estimate = result.state.lastEstimateVideoCost;
+    assert.deepEqual([estimate.width, estimate.height], [width, height]);
+    assert.deepEqual(canvasOf(result.state), [width, height]);
+    assert.equal(result.state.lastVideoProject.ratio, ratio);
+  }
+});
+
+test('PixVerse uses the server canvas to infer a ratio after clamping', () => {
+  const result = runWan3Cli(['--video', '-m', 'pixverse', '-w', '600', '-h', '200', 'Pan left.']);
+  assert.equal(result.exitCode, 0, result.stderr);
+  assert.equal(result.state.lastVideoProject.ratio, '4:3');
+  assert.deepEqual(canvasOf(result.state), [600, 432]);
+});
+
 test('PixVerse moderation identifies the selected model without suggesting a filter override', () => {
   const result = runWan3Cli(['--video', '-m', 'pixverse', '--json', 'A dancer spins.'], {
     SOGNI_AGENT_TEST_VIDEO_PROJECT_ERROR: 'The content policy blocked this request.'
@@ -5492,10 +5667,10 @@ test('PixVerse refuses unsupported or out-of-range options before quoting or sub
   for (const flags of [
     ['-m', 'pixverse-v7-uncensored'], ['--ref-end', 'end.png'], ['--ref', 'frame.png', '-c', 'other.png'], ['--workflow', 'v2v'],
     ['--ref', 'one.png', '--ref', 'two.png'], ['--ref', 'one.png', '--ref-audio', 'track.mp3'],
-    ['--video-ratio', '1:1', '-w', '1280', '-h', '720'], ['-w', '1000', '-h', '1000'],
+    ['--video-ratio', 'adaptive', '-w', '1000', '-h', '1000'],
     ['--output-format', 'mov'], ['--return-last-frame'], ['--reference-task-type', 'edit'],
     ['--seedance-task-type', 'extend'], ['--negative-prompt', 'blur'], ['--expand-prompt'], ['--lora', 'x'],
-    ['--duration', '61'], ['--duration', '2'], ['--duration', '5.5'], ['--fps', '16'], ['--frames', '120'],
+    ['--duration', '61'], ['--duration', '2'], ['--duration', '5.5'], ['--fps', '16'], ['--frames', '-1'],
     ['--steps', '20'], ['--guidance', '4'], ['--sampler', 'euler'], ['--scheduler', 'simple'],
     ['--video-ratio', 'adaptive'], ['--target-resolution', '2160'], ['--seed', '2147483648'],
     Array(31).fill(['-c', 'ref.png']).flat(), Array(6).fill(['--ref-video', 'clip.mp4']).flat(),

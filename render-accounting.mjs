@@ -115,13 +115,19 @@ export function quoteBalance(balance) {
   return out.spark === undefined && out.sogni === undefined ? null : out;
 }
 
+/** The prices shown by --quote and the amount to check before submission. */
+export function quotePricing({ estimate, partnerModel, subscription }) {
+  const price = quotePrice(estimate);
+  const plan = planFromSubscription(subscription);
+  const discount = partnerModel && plan?.active ? memberPrice(price, plan.partnerDiscountBps) : null;
+  return { price, plan, discount, payable: discount ?? price };
+}
+
 /** The `--quote --json` object, fields in the documented order. */
 export function buildQuoteResult({
   media, model, network, tokenType, settings, estimate, partnerModel, subscription, balance, billingMode
 }) {
-  const price = quotePrice(estimate);
-  const plan = planFromSubscription(subscription);
-  const discount = partnerModel && plan?.active ? memberPrice(price, plan.partnerDiscountBps) : null;
+  const { price, plan, discount } = quotePricing({ estimate, partnerModel, subscription });
   const time = quoteTime(estimate);
   const dailyFairUsePct = parseAmount(estimate?.dailyFairUsePct);
   const balances = quoteBalance(balance);

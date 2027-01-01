@@ -796,6 +796,7 @@ re-encoding the picture: `--remix-audio film.mp4 out.mp4 --mix-audio take.mp4 --
 | `seedance2-6-flash-uncensored`, `seedance2-6-flash-uncensored-t2v`, `seedance2-6-flash-uncensored-ia2v`, `seedance2-6-flash-uncensored-v2v` | Variable | Seedance 2.6 Flash Uncensored: every Seedance 2.6 Flash mode and limit (480p/720p/1080p, no 4K, 10/5/5/20 refs) under its own model id; shares the likeness and consent agreement |
 | `wan3` / `wan3.0-video` | Variable | Alibaba Wan 3 unified text/frame/reference/audio/video generation, 2-30s, native audio, 480P/720P/1080P |
 | `wan3-enhanced` / `wan3.0-spicy-video` | Variable | MuleRouter `w3.0-video`: Wan 3.0 Enhanced text/frame/reference/audio/video generation, fixed or smart 2-30s, native audio, 480P/720P/1080P |
+| `pixverse-v7` | Variable | SFW text, one opening frame or Fusion, 3-60s at 24 fps, 480p through 2K, Premium Spark |
 | `happywan` | Variable | HappyWan unified text/frame/reference/audio/edit/extend video, 2-45s, 24 fps, native audio, 480p/720p/1080p, 21:9, MP4/MOV, last-frame export |
 | `happywan-prime` / `happywan-fast` | Variable | HappyWan Prime faster unified video, 2-45s, 24 fps, native audio, 480p/720p/1080p, 21:9, MP4/MOV, last-frame export |
 | `happywan-uncensored` / `happywan-spicy` | Variable | HappyWan Uncensored: looser-guardrail variant with every HappyWan mode and limit (2-45s, 24 fps, 480p/720p/1080p, 21:9, edit/extend, up to 70 refs); stick to I2V, FLF, or Edit for mature scenes; requires `--no-filter` |
@@ -1219,6 +1220,38 @@ says otherwise.
   one-time model credit of $10 on Unlimited or $20 on Unlimited Pro through
   September 1, 2026 00:00 UTC (August 31 at 5:00 PM PT). That credit is not
   subscription coverage; once used or expired, normal PAYG applies.
+
+## PixVerse V7
+
+Use `-m pixverse-v7` or the aliases `pixverse`, `pixverse-7`, `pixverse7`,
+`pixversev7` and `pixverse-video`. All select the same SFW-only model.
+There is no uncensored variant. Native audio is on by default at no extra
+charge. Use `--no-generate-audio` for silent MP4.
+
+- Text alone uses `t2v`. One `--ref` image opens an `i2v` clip. Keep that frame separate from Fusion inputs.
+- For Fusion (`r2v`), repeat `-c` for up to 30 loose images, `--ref-video` for up to 5 motion references and `--ref-audio` for up to 5 audio clips, 40 files total. Audio alone works (`a2v`). Each video or audio must be 3-30 seconds, with up to 30 seconds of video and 30 seconds of audio in all.
+- Use `--duration` in whole seconds from 3 to 60 (default 5), fixed 24 fps. Choose a seed from 0 through 2147483647. Prompts can contain 20,000 characters.
+- No end frame, edit, extend, MOV, last-frame export, task type, LoRAs, negative prompt, prompt extend, steps, guidance, sampler or scheduler.
+- Premium Spark pays for output seconds plus the combined duration of the video references rounded up once. A 10-second 720p clip without video inputs costs 180 Spark. Two 3.2-second video inputs add 7 billable seconds.
+
+```sh
+sogni-agent --video --estimate-video-cost -m pixverse-v7 --duration 10 -w 1280 -h 720
+```
+
+Choose `--video-ratio` and `--target-resolution` (default 720p), or use an exact pair of pixel dimensions.
+
+| Ratio | 480p | 720p | 1080p | 2K |
+| --- | --- | --- | --- | --- |
+| 21:9 | 992×432 | 1470×630 | 2240×960 | 2940×1260 |
+| 16:9 | 854×480 | 1280×720 | 1920×1080 | 2560×1440 |
+| 3:2 | 768×512 | 1200×800 | 1800×1200 | 2400×1600 |
+| 4:3 | 752×560 | 1112×834 | 1664×1248 | 2240×1680 |
+| 1:1 | 640×640 | 960×960 | 1440×1440 | 1920×1920 |
+| 3:4 | 560×752 | 834×1112 | 1248×1664 | 1680×2240 |
+| 2:3 | 512×768 | 800×1200 | 1200×1800 | 1600×2400 |
+| 9:16 | 480×854 | 720×1280 | 1080×1920 | 1440×2560 |
+
+See [PixVerse V7 prompting](./video-prompting.md#pixverse-v7-prompting) for Fusion labels and examples.
 
 ## HappyWan, HappyWan Prime, and Uncensored Variants
 

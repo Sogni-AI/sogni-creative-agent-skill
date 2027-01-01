@@ -6752,8 +6752,9 @@ Video Options:
                          Describe what each keyframe shows in the prompt at its time. Two keyframes
                          are included in the price; each extra one adds a little.
   --forecast-cache <mode> MiniMax H3 Standard and Control: off (default), conservative or standard.
-                         Renders finish sooner and cost less: standard takes 25% off Standard
-                         and 40% off Control; conservative takes 12% and 35%.
+                         Renders finish sooner. The base price drops 25% on Standard and 40% on
+                         Control with standard, or 12% and 35% with conservative. Two-stage,
+                         reference and extra keyframe charges stay the same.
   --ref-audio <path|url> Audio reference. Repeatable on Seedance and H3 r2v (up to 3 total);
                          first entry is the primary, extras must be HTTPS URLs in CLI
                          direct-gen for Seedance; H3 r2v uploads local/remote files.
@@ -17200,10 +17201,11 @@ function activeLoraCount(loras = [], strengths = []) {
 }
 
 // A video quote also counts the transition LoRA that applyLtxTransitionLora adds.
+// LoRAs the request names replace it.
 function videoLoraCount() {
   const addsTransition = Boolean(options.refImage && options.refImageEnd)
     && isLtxI2vTransitionModelId(options.model)
-    && !options.loras.includes(LTX_TRANSITION_LORA_ID);
+    && options.loras.length === 0;
   return activeLoraCount(options.loras, options.loraStrengths) + (addsTransition ? 1 : 0);
 }
 

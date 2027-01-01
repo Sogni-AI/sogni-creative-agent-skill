@@ -11272,6 +11272,15 @@ test('quotes count active LoRAs, and a LoRA at strength 0 is free', () => {
     '--ref-end', SCREENSHOT_FIXTURE, '--duration', '5', '--estimate-video-cost', 'She turns to the window.']);
   assert.equal(morph.exitCode, 0, morph.stderr);
   assert.equal(morph.state.lastEstimateVideoCost.loraCount, 1);
+
+  // A LoRA the request names replaces the automatic one, in the render and in the quote.
+  const named = ['--json', '--video', '-m', 'ltx23-22b-fp8_i2v_dev', '--no-filter', '--lora', 'dr34ml4y-v3',
+    '--ref', SCREENSHOT_FIXTURE, '--ref-end', SCREENSHOT_FIXTURE, '--duration', '5'];
+  const namedQuote = runCli([...named, '--estimate-video-cost', 'She turns to the window.']);
+  assert.equal(namedQuote.exitCode, 0, namedQuote.stderr);
+  const namedRender = runCli([...named, 'She turns to the window.']);
+  assert.equal(namedRender.exitCode, 0, namedRender.stderr);
+  assert.equal(namedQuote.state.lastEstimateVideoCost.loraCount, namedRender.state.lastVideoProject.loras.length);
 });
 
 test('--keyframe changes the prompt-hash seed only when keyframes are present', () => {

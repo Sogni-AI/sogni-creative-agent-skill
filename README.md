@@ -112,16 +112,15 @@ account's normal billing, including eligible Unlimited coverage.
 
 ## Quick Start
 
-1. Get a Sogni API key from [the API Keys page](https://dashboard.sogni.ai/api-key) and save it — see [Setup](#setup-sogni-api-key).
-2. Install (one command):
+1. Install (one command):
 
    ```bash
    npx setup-sogni-agent-skill --version=latest
    ```
 
    This auto-detects Claude Code, OpenAI Codex CLI, and Hermes Agent; installs the
-   CLI globally; registers the skill into each detected runtime; prompts for your
-   API key; and tells you how to request ChatGPT Custom-GPT setup instructions.
+   CLI globally; registers the skill into each detected runtime; connects your
+   Sogni account; and tells you how to request ChatGPT Custom-GPT setup instructions.
    (It does **not** configure OpenClaw — see the [OpenClaw plugin](#openclaw-plugin)
    section.)
 
@@ -133,6 +132,8 @@ account's normal billing, including eligible Unlimited coverage.
    ```
 
    Then point your agent runtime at this repository's [`SKILL.md`](./SKILL.md).
+
+2. If setup didn't connect your Sogni account, run `sogni-agent login` and click **Allow access** in your browser. See [Setup](#setup-sogni-api-key).
 
 3. Verify the install:
 
@@ -422,6 +423,16 @@ Codex also runs the Skill natively (see [OpenAI Codex CLI](#openai-codex-cli)) �
 ---
 
 ## Setup (Sogni API key)
+
+Sign in through your browser:
+
+```bash
+sogni-agent login
+```
+
+Your browser opens Sogni. Sign in or create an account, then click **Allow access**. The command saves an API key for this computer in `~/.config/sogni/credentials`, so you never copy or paste one. The key appears as "Sogni Creative Agent" on [the API Keys page](https://dashboard.sogni.ai/api-keys), where you can set a spending limit, pause it or revoke it. To switch accounts, run `sogni-agent login --replace`.
+
+On a remote machine or in a container, where no browser can open, use a key instead:
 
 1. Get your API key from [the API Keys page](https://dashboard.sogni.ai/api-key).
 2. Save it to a credentials file (skip overwriting if `~/.config/sogni/credentials` already exists):

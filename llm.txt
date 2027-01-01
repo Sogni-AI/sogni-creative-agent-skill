@@ -145,7 +145,11 @@ sogni-agent              # OpenClaw (auto-detected) and everything else
 
 ## Configure Sogni API key
 
-Once-only setup, used by every integration above. Get an API key at
+Once-only setup, used by every integration above. Run `sogni-agent login`. The
+person signs in to Sogni in their browser and clicks "Allow access", and the
+command saves an API key for this computer. It waits up to 10 minutes.
+
+On a computer without a browser, get an API key at
 https://dashboard.sogni.ai/api-key. It's shown only once, so save it when you create it.
 
 ```bash

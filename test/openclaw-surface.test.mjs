@@ -45,6 +45,10 @@ test('non-OpenClaw skill distribution keeps a single root skill source', () => {
   assert.ok(rootPackage.files.includes('SKILL.md'), 'root SKILL.md must be published');
   assert.ok(rootPackage.files.includes('skill-package.json'), 'skill-package.json must be published');
   assert.ok(rootPackage.files.includes('sogni-agent.mjs'), 'CLI must be published for skill runtimes');
+  // The CLI does not start without the modules it imports.
+  for (const [, file] of readFileSync(join(repoRoot, 'sogni-agent.mjs'), 'utf8').matchAll(/^(?:import|\}).* from '\.\/([\w/.-]+)';$/gm)) {
+    assert.ok(rootPackage.files.some((entry) => entry === file || (entry.endsWith('/') && file.startsWith(entry))), `${file} must be published`);
+  }
   assert.ok(rootPackage.files.includes('sogni-app-id.mjs'), 'persistent app ID helper must be published with the CLI');
   assert.ok(rootPackage.files.includes('generated/creative-agent-runtime.mjs'), 'generated runtime policy must be published');
   assert.ok(!rootPackage.files.includes('.openclaw-link'), 'generated OpenClaw link surface must not be published');

@@ -3837,6 +3837,16 @@ const VIDEO_CONTROLNET_NAME_SET = new Set(VIDEO_CONTROLNET_NAMES);
 const OUTPAINT_POSITIONS = ['center', 'top', 'bottom', 'left', 'right'];
 const OUTPAINT_POSITION_SET = new Set(OUTPAINT_POSITIONS);
 const LTX_TRANSITION_LORA_ID = 'transition';
+// MiniMax H3 models that take ForecastCache, as the SDK's isMinimaxH3ForecastCacheModel lists them.
+const FORECAST_CACHE_MODES = new Set(['off', 'conservative', 'standard']);
+const FORECAST_CACHE_MODEL_IDS = new Set([
+  'minimax-h3-fl2va-fp8_t2v',
+  'minimax-h3-fl2va-fp8_i2v',
+  'minimax-h3-fl2va-fp8_flf2v',
+  'minimax-h3-ref2va-fp8_r2v',
+  'minimax-h3-ref2va-fp8_r2v_2stage',
+  'minimax-h3-ref2va-fp8_v2v_controlnet'
+]);
 const LTX_TRANSITION_TRIGGER = 'zhuanchang';
 const LTX_TRANSITION_DEFAULT_STRENGTH = 1.0;
 const LTX23_10EROS_MODEL_ID = 'ltx23-22b-10eros-v1.4-fp8mixed_i2v';
@@ -5006,6 +5016,7 @@ const options = {
   angles360Video: null,
   refImage: null, // Reference image for video (start frame)
   refImageEnd: null, // End frame for video interpolation
+  forecastCache: null, // MiniMax H3 Standard and Control: off | conservative | standard
   keyframes: [], // MiniMax H3 intermediate keyframes from repeatable --keyframe <image>@<seconds>: [{ image, seconds, frameIndex }]
   refAudio: null, // Uploaded/generated audio for ia2v/a2v, or s2v lip-sync (primary)
   refAudios: [], // Additional Seedance loose audio refs; first --ref-audio fills refAudio, subsequent calls append here
@@ -5661,6 +5672,16 @@ for (let i = 0; i < args.length; i++) {
     i++;
     options.refImageEnd = raw;
     cliSet.refImageEnd = true;
+  } else if (arg === '--forecast-cache') {
+    const raw = requireFlagValue(args, i, arg).trim().toLowerCase();
+    i++;
+    if (!FORECAST_CACHE_MODES.has(raw)) {
+      fatalCliError('--forecast-cache must be off, conservative or standard.', {
+        code: 'INVALID_ARGUMENT',
+        details: { flag: '--forecast-cache', value: raw, allowed: [...FORECAST_CACHE_MODES] }
+      });
+    }
+    options.forecastCache = raw;
   } else if (arg === '--keyframe') {
     const raw = requireFlagValue(args, i, arg);
     i++;
@@ -6730,6 +6751,10 @@ Video Options:
                          first and last frame. H3 i2v/flf2v, FastH3 Sound to Video and Ref2VA models.
                          Describe what each keyframe shows in the prompt at its time. Two keyframes
                          are included in the price; each extra one adds a little.
+  --forecast-cache <mode> MiniMax H3 Standard and Control: off (default), conservative or standard.
+                         Renders finish sooner. The base price drops 25% on Standard and 40% on
+                         Control with standard, or 12% and 35% with conservative. Two-stage,
+                         reference and extra keyframe charges stay the same.
   --ref-audio <path|url> Audio reference. Repeatable on Seedance and H3 r2v (up to 3 total);
                          first entry is the primary, extras must be HTTPS URLs in CLI
                          direct-gen for Seedance; H3 r2v uploads local/remote files.
@@ -9927,6 +9952,25 @@ if (options.video && !options.frames) {
   options.fps = h3Fps;
 }
 
+// --forecast-cache speeds up the full-step MiniMax H3 models only. Checked once the
+// model is final, so a request that cannot use it stops before anything is uploaded.
+function validateForecastCacheOption() {
+  if (!options.forecastCache) return;
+  const fail = (message, hint) => fatalCliError(message, {
+    code: 'INVALID_ARGUMENT',
+    details: { flag: '--forecast-cache', model: options.model ?? null },
+    hint
+  });
+  if (options.apiChat || options.apiWorkflowAction) {
+    fail('--forecast-cache applies to direct renders only.',
+      'For hosted tools, ask for it in the message, or set forecastCache in the step arguments of --workflow-input.');
+  }
+  if (!options.video || !FORECAST_CACHE_MODEL_IDS.has(options.model)) {
+    fail('--forecast-cache works with MiniMax H3 Standard and MiniMax H3 Control videos only.',
+      'Use --video with -m minimax-h3-t2v, minimax-h3-i2v or minimax-h3-r2v. Turbo, FastH3, Balanced, Singularity V3 and Prism already run in few steps.');
+  }
+}
+
 // MiniMax H3 intermediate keyframes (--keyframe <image>@<seconds>), checked once
 // the model and the frame count are final so every error names the clip it was
 // checked against. Direct renders pin each time to a frame of the job's 24fps
@@ -10032,6 +10076,7 @@ function validateMiniMaxH3KeyframeOptions() {
 }
 
 validateMiniMaxH3KeyframeOptions();
+validateForecastCacheOption();
 
 // Video dimensions:
 // - Sogni video pipelines have model-specific min/max dimensions and divisors.
@@ -17150,6 +17195,20 @@ function seedanceFinalResolutionOptions() {
     : {};
 }
 
+// LoRAs Sogni charges for: every one the request names, except at strength 0.
+function activeLoraCount(loras = [], strengths = []) {
+  return loras.filter((_id, index) => strengths[index] !== 0).length;
+}
+
+// A video quote also counts the transition LoRA that applyLtxTransitionLora adds.
+// LoRAs the request names replace it.
+function videoLoraCount() {
+  const addsTransition = Boolean(options.refImage && options.refImageEnd)
+    && isLtxI2vTransitionModelId(options.model)
+    && options.loras.length === 0;
+  return activeLoraCount(options.loras, options.loraStrengths) + (addsTransition ? 1 : 0);
+}
+
 async function buildVideoEstimateParams({ tokenType, steps }) {
   const isSeedanceVideo = isSeedanceModel(options.model);
   const isWan3Video = isWan3ModelLocal(options.model);
@@ -17157,6 +17216,7 @@ async function buildVideoEstimateParams({ tokenType, steps }) {
   const isMiniMaxH3R2v = isMiniMaxH3R2vModel(options.model);
   const videoSources = [options.refVideo, ...options.refVideos].filter(Boolean);
   const referenceImageCount = miniMaxH3R2vReferenceImageCount();
+  const loraCount = videoLoraCount();
   const params = {
     modelId: options.model,
     width: options.width,
@@ -17171,6 +17231,8 @@ async function buildVideoEstimateParams({ tokenType, steps }) {
     ...(referenceImageCount !== undefined ? { referenceImageCount } : {}),
     // MiniMax H3 keyframes: two are included, each extra one adds output time.
     ...(options.keyframes.length > 0 ? { keyframeCount: options.keyframes.length } : {}),
+    ...(loraCount > 0 ? { loraCount } : {}),
+    ...(options.forecastCache ? { forecastCache: options.forecastCache } : {}),
     // Seedance 2.5 draft mode: a draft is quoted as its 480p job, a finalize
     // from its draft (the server ignores this request's size and length).
     ...(options.seedanceDraft ? { seedanceDraft: true } : {}),
@@ -17438,6 +17500,8 @@ async function quoteVideoConfig(client, config) {
         ...(Number.isFinite(params.steps) ? { steps: params.steps } : {}),
         count: params.numberOfMedia,
         ...(params.keyframeCount ? { keyframeCount: params.keyframeCount } : {}),
+        ...(params.loraCount ? { loraCount: params.loraCount } : {}),
+        ...(params.forecastCache ? { forecastCache: params.forecastCache } : {}),
         ...(params.referenceImageCount !== undefined ? { referenceImageCount: params.referenceImageCount } : {}),
         ...(params.referenceVideoCount ? { referenceVideoCount: params.referenceVideoCount } : {}),
         ...(params.seedanceDraft ? { seedanceDraft: true } : {})
@@ -17549,6 +17613,7 @@ async function quoteImageConfig(client, config) {
   }
   const contextImages = Array.isArray(config.contextImages) ? config.contextImages.length : 0;
   const outputFormat = IMAGE_ESTIMATE_OUTPUT_FORMATS.has(config.outputFormat) ? config.outputFormat : undefined;
+  const loraCount = activeLoraCount(config.loras, config.loraStrengths);
   const params = {
     network: config.network,
     tokenType,
@@ -17565,6 +17630,7 @@ async function quoteImageConfig(client, config) {
     ...(config.sampler ? { sampler: config.sampler } : {}),
     ...(config.guidance !== undefined ? { guidance: config.guidance } : {}),
     contextImages,
+    ...(loraCount > 0 ? { loraCount } : {}),
     ...(outputFormat ? { outputFormat } : {}),
     ...(config.billingMode ? { billingMode: config.billingMode } : {}),
     ...(config.priorityMode !== undefined ? { priorityMode: config.priorityMode } : {})
@@ -18518,6 +18584,8 @@ async function main() {
           count: options.count,
           ...(delivered ? { deliveredWidth: delivered.width, deliveredHeight: delivered.height } : {}),
           ...(options.keyframes.length > 0 ? { keyframeCount: options.keyframes.length } : {}),
+          ...(estimateParams.loraCount ? { loraCount: estimateParams.loraCount } : {}),
+          ...(estimateParams.forecastCache ? { forecastCache: estimateParams.forecastCache } : {}),
           // A finalize is quoted at the selected final resolution in the
           // draft's ratio and length, rather than this request's defaults.
           ...(options.seedanceFinalize !== null
@@ -19195,6 +19263,7 @@ async function main() {
       if (contextImageBuffers.length > 0) {
         projectConfig.contextImages = contextImageBuffers;
       }
+      if (options.forecastCache) projectConfig.forecastCache = options.forecastCache;
       // MiniMax H3 intermediate keyframes, in time order.
       if (options.keyframes.length > 0) {
         projectConfig.keyframes = await prepareMiniMaxH3Keyframes();

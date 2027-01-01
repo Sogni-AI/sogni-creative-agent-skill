@@ -36,7 +36,7 @@ CLI defaults are 512×512 images, count 1, spark tokens, prompt-hash seeds):
           "defaultNetwork": "fast",
           "defaultTokenType": "spark",
           "apiBaseUrl": "https://api.sogni.ai",
-          "defaultLlmModel": "qwen3.6-35b-a3b-gguf-iq4xs",
+          "defaultLlmModel": "qwen4-35b-a3b-gguf-iq4xs",
           "defaultTaskProfile": "general",
           "defaultApiMaxTokens": 1600,
           "defaultApiThinking": false,

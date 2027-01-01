@@ -31,7 +31,7 @@ With this skill, an agent can:
 - generate images from prompts and edit/restyle existing images
 - select an object in an original image and return its SAM 3 mask (`--segment`; see the [object selection guide](references/object-selection.md))
 - track an object across a video and return a frame-aligned mask (`--segment-video`; see the [object selection guide](references/object-selection.md))
-- create videos from text, images, first/last frames, audio, or source video (LTX-2.5), with LTX-2.3 retained for voice ID, transition, and 10Eros workflows
+- create videos from text, images, first/last frames, audio, or source video (LTX-2.5), with LTX-2.3 retained for voice ID and transition workflows
 - turn an image folder into a visually deduplicated, music-backed seamless loop with one plugin skill invocation
 - generate instrumental music or full songs with lyrics
 - run hosted creative workflows including storyboard-driven video
@@ -852,8 +852,7 @@ Prefer `-Q fast|hq|pro` for images and automatic workflow routing for video. Pas
 | MiniMax H3 1080p or 2K video (FastH3 Two-Stage, delivered at twice the canvas) | `minimax-h3-fasth3-turbo-2stage` (infers the frame mode; 2K default, `--target-resolution 1080` or `720`), or `minimax-h3-fasth3-t2v-turbo-2stage` / `-i2v-turbo-2stage` / `-flf2v-turbo-2stage` |
 | MiniMax H3 1080p or 2K reference-to-video (Ref2VA Two-Stage, delivered at twice the canvas) | `minimax-h3-r2v-balanced-2stage` (Balanced with the filter on; default to `minimax-h3-r2v-singularity-v3-2stage`, or `minimax-h3-r2v-prism-2stage` for original Prism V2, with `--no-filter` when the filter is off): the same references, durations and LoRAs as `minimax-h3-r2v` / `minimax-h3-r2v-balanced` / `minimax-h3-fasth3-r2v-turbo`; 2K default, `--target-resolution 1080` or `720` |
 | MiniMax H3 video driven by your own voice or song (FastH3 audio-to-video) | `minimax-h3-fasth3-ia2v-turbo` (`--ref` + `--ref-audio`), `minimax-h3-fasth3-flfa2v-turbo` (`--ref` + `--ref-end` + `--ref-audio`), or `minimax-h3-fasth3-a2v-turbo` (`--ref-audio`); `minimax-h3-fasth3-turbo` with `--ref-audio` picks the mode; add `-2stage` for Two-Stage; `--lora` works as on the frame modes |
-| Text-to-video with native dialogue/audio | `ltx25` (Distilled) or `ltx25-22b-int8_t2v_dev` (Dev/HQ) |
-| LTX-2.3 10Eros, only when you name it (older uncensored image-to-video on 30GB+ GPUs) | `ltx23-eros` with `--no-filter` |
+| Text-to-video with native dialogue/audio | `ltx25` |
 | Mature-theme video (default: MiniMax H3 Singularity V3) | `minimax-h3-r2v-singularity-v3` with `--no-filter` |
 | Mature-theme 1080p or 2K video (MiniMax H3 Singularity V3 Two-Stage) | `minimax-h3-r2v-singularity-v3-2stage` with `--no-filter`; 2K default, `--target-resolution 1080` or `720` |
 | Original MiniMax H3 Prism (V2), explicitly selectable for tighter reference character retention or explicit Prism requests | `minimax-h3-r2v-prism` with `--no-filter` |

@@ -127,15 +127,19 @@ beauty boilerplate to every prompt.
 ## Photo Restoration recipes
 
 ```bash
-# Basic restoration
-sogni-agent -c damaged_photo.jpg -o restored.png \
+# Basic restoration: FLUX 3 Image Klein, at the photo's own shape and size
+sogni-agent -c damaged_photo.jpg -m flux3_image_klein_sd_int8_convrot -o restored.png \
   "professionally restore this vintage photograph, remove damage and scratches"
 
 # Detailed restoration with preservation hints
-sogni-agent -c old_photo.jpg -o restored.png -w 1024 -h 1280 \
+sogni-agent -c old_photo.jpg -m flux3_image_klein_sd_int8_convrot -o restored.png \
   "restore this vintage photo, remove peeling, tears and wear marks, \
   preserve natural features and expression, maintain warm nostalgic color tones"
 ```
+
+Name the model and give no size. The default edit model (Krea 2) tends to leave
+tears and scratches or add new ones, and renders a square unless you set a size;
+Klein follows the photo.
 
 **Tips:** describe the damage ("peeling", "scratches", "tears", "fading");
 specify what to preserve ("natural features", "eye color", "expression");

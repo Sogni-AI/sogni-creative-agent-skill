@@ -1,3 +1,9 @@
+## [Unreleased]
+
+- Photo restoration recipes now use FLUX 3 Image Klein, which repairs tears and scratches and keeps the photo's own shape and size.
+- Hosted chat (`--api-chat` and `--durable-chat`) uses Qwen 4 by default under its current name. The server already ran the old default, Qwen 3.6, as Qwen 4. A model you chose yourself stays.
+- Help and docs no longer list LTX-2.5 Dev, which the network does not run, or LTX-2.3 10Eros, which was retired in December. Use LTX-2.5 (`-m ltx25`) or MiniMax H3 instead.
+
 ## [3.85.0] - 2027-01-01
 
 - Make videos of 3 to 60 seconds with sound using PixVerse V7 (`-m pixverse-v7`), from text, one opening image, or up to 30 images, 5 videos and 5 audio clips as references, at 480p to 2K. It is safe for work only and uses Premium Spark. Run `sogni-agent prompt-guide pixverse-v7` for prompting help.

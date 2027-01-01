@@ -337,15 +337,15 @@ async function withTestApiServer(fn, { durableEvents = [] } = {}) {
         res.end(JSON.stringify({
           object: 'list',
           data: [
-            { id: 'qwen3.6-35b-a3b-gguf-iq4xs', object: 'model', owned_by: 'sogni' },
+            { id: 'qwen4-35b-a3b-gguf-iq4xs', object: 'model', owned_by: 'sogni' },
             { id: 'qwen3.6-35b-a3b-gguf-q4km', object: 'model', owned_by: 'sogni' }
           ]
         }));
         return;
       }
-      if (req.url === '/v1/models/qwen3.6-35b-a3b-gguf-iq4xs' && req.method === 'GET') {
+      if (req.url === '/v1/models/qwen4-35b-a3b-gguf-iq4xs' && req.method === 'GET') {
         res.end(JSON.stringify({
-          id: 'qwen3.6-35b-a3b-gguf-iq4xs',
+          id: 'qwen4-35b-a3b-gguf-iq4xs',
           object: 'model',
           owned_by: 'sogni'
         }));
@@ -358,7 +358,7 @@ async function withTestApiServer(fn, { durableEvents = [] } = {}) {
             schemaVersion: 1,
             userRequest: 'generate a poster',
             finalResponse: 'done',
-            modelId: 'qwen3.6-35b-a3b-gguf-iq4xs',
+            modelId: 'qwen4-35b-a3b-gguf-iq4xs',
             rounds: 2
           }]
         }));
@@ -6411,7 +6411,7 @@ test('--api-chat omits safeContentFilter when --no-filter is absent', async () =
     assert.equal(exitCode, 0);
     const request = requests.find(item => item.url === '/v1/chat/completions');
     assert.ok(request);
-    assert.equal(request.body.model, 'qwen3.6-35b-a3b-gguf-iq4xs');
+    assert.equal(request.body.model, 'qwen4-35b-a3b-gguf-iq4xs');
     assert.equal(Object.hasOwn(request.body, 'safeContentFilter'), false);
   });
 });
@@ -7069,7 +7069,7 @@ test('--list-api-models fetches hosted LLM models', async () => {
     const payload = JSON.parse(stdout.trim());
     assert.equal(payload.success, true);
     assert.equal(payload.type, 'api-models');
-    assert.equal(payload.models[0].id, 'qwen3.6-35b-a3b-gguf-iq4xs');
+    assert.equal(payload.models[0].id, 'qwen4-35b-a3b-gguf-iq4xs');
     assert.equal(requests.length, 1);
     assert.equal(requests[0].url, '/v1/models');
   });
@@ -7078,7 +7078,7 @@ test('--list-api-models fetches hosted LLM models', async () => {
 test('--get-api-model fetches one hosted LLM model descriptor', async () => {
   await withTestApiServer(async (apiBaseUrl, requests) => {
     const { exitCode, stdout } = await runCliAsync([
-      '--get-api-model', 'qwen3.6-35b-a3b-gguf-iq4xs',
+      '--get-api-model', 'qwen4-35b-a3b-gguf-iq4xs',
       '--api-base-url', apiBaseUrl,
       '--json'
     ], {
@@ -7090,9 +7090,9 @@ test('--get-api-model fetches one hosted LLM model descriptor', async () => {
     const payload = JSON.parse(stdout.trim());
     assert.equal(payload.success, true);
     assert.equal(payload.action, 'get');
-    assert.equal(payload.model.id, 'qwen3.6-35b-a3b-gguf-iq4xs');
+    assert.equal(payload.model.id, 'qwen4-35b-a3b-gguf-iq4xs');
     assert.equal(requests.length, 1);
-    assert.equal(requests[0].url, '/v1/models/qwen3.6-35b-a3b-gguf-iq4xs');
+    assert.equal(requests[0].url, '/v1/models/qwen4-35b-a3b-gguf-iq4xs');
   });
 });
 

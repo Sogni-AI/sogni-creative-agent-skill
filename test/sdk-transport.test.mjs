@@ -145,7 +145,7 @@ test('sdkStreamCreativeWorkflowEvents forwards options to client.workflows.strea
 test('sdkChatHostedCreate forwards the full hosted chat body to client.chat.hosted.create', async () => {
   const client = recordingClient();
   const body = {
-    model: 'qwen3.6-35b-a3b-gguf-iq4xs',
+    model: 'qwen4-35b-a3b-gguf-iq4xs',
     messages: [{ role: 'user', content: 'hi' }],
     temperature: 0.4,
     max_tokens: 1600,
@@ -166,7 +166,7 @@ test('sdkChatHostedCreate forwards the full hosted chat body to client.chat.host
 test('sdkChatRunsCreate forwards the durable run params to client.chat.runs.create', async () => {
   const client = recordingClient();
   const params = {
-    model: 'qwen3.6-35b-a3b-gguf-iq4xs',
+    model: 'qwen4-35b-a3b-gguf-iq4xs',
     messages: [{ role: 'user', content: 'kick off durable run' }],
     tokenType: 'spark',
     appSource: 'sogni-creative-agent-skill',

@@ -769,15 +769,12 @@ re-encoding the picture: `--remix-audio film.mp4 out.mp4 --mix-audio take.mp4 --
 | `ltx25-ia2v` → `ltx25-22b-int8_ia2v_distilled` | Distilled | Image+audio-to-video |
 | `ltx25-a2v` → `ltx25-22b-int8_a2v_distilled` | Distilled | Audio-to-video |
 | `ltx25-v2v` → `ltx25-22b-int8_v2v_distilled` | Distilled | Video-to-video canny, depth, pose, detailer, inpaint, and outpaint templates; pose requires both source video and subject reference image |
-| `ltx25-22b-int8_{t2v,i2v,ia2v,a2v,v2v}_dev` | Dev/HQ | Official two-stage Dev workflow for the matching mode |
 | `ltx23-22b-fp8_t2v_distilled` | Fast (~2-3min) | Explicit LTX-2.3 text-to-video with native dialogue/audio; current default is LTX-2.5 |
 | `ltx23-22b-fp8_i2v_distilled` | Fast (~2-3min) | Explicit LTX-2.3 image-to-video; current first/last-frame default is LTX-2.5, with no transition LoRA |
 | `ltx23-22b-fp8_{t2v,i2v,ia2v,a2v,v2v}_dev` | Dev/HQ | Explicit older LTX-2.3 modes; use the matching LTX-2.5 model for new requests without a version preference |
-| `ltx23-eros` → `ltx23-22b-10eros-v1.4-fp8mixed_i2v` | Fast | Older uncensored I2V, only when the user names 10Eros; 30GB+ GPU and `--no-filter` required |
 | `ltx23-22b-fp8_ia2v_distilled` | Fast (~2-3min) | Image+audio-to-video |
 | `ltx23-22b-fp8_a2v_distilled` | Fast (~2-3min) | Audio-to-video |
 | `ltx23-22b-fp8_v2v_distilled` | Fast (~3min) | Video-to-video with ControlNet, plus canvas outpaint and masked inpaint |
-| `ltx23-22b-10eros-v1.4-fp8mixed_i2v` | Fast, 32GB+ Fast workers | Older mature-theme image-to-video with native audio, only when the user names 10Eros |
 | `seedance2` | Variable | Seedance 2.0 text-to-video, 4-15s, native audio, up to native 4K |
 | `seedance2-mini` | Variable | Seedance 2.0 Mini text-to-video, lower-cost 720p path |
 | `seedance2-mini-uncensored` | Variable | Seedance 2.0 Mini Uncensored: every Seedance 2.0 Mini mode and limit under its own model id; shares the Seedance 2.5 Uncensored likeness and consent agreement |
@@ -853,7 +850,6 @@ here.
 | `ltx23-ia2v` | `ltx23-22b-fp8_ia2v_distilled` |
 | `ltx23-a2v` | `ltx23-22b-fp8_a2v_distilled` |
 | `ltx23-v2v` | `ltx23-22b-fp8_v2v_distilled` |
-| `ltx23-eros`, `10eros` | `ltx23-22b-10eros-v1.4-fp8mixed_i2v` |
 | `wan22-t2v` | `wan_v2.2-14b-fp8_t2v_lightx2v` |
 | `wan22` | LTX-2.5 (`ltx25-22b-int8_<workflow>_distilled`) for t2v, i2v, v2v, a2v and ia2v runs; `wan_v2.2-14b-fp8_s2v_lightx2v` and the Animate models for s2v and animate workflows |
 | `wan22-i2v` | `wan_v2.2-14b-fp8_i2v_lightx2v` |
@@ -1772,21 +1768,9 @@ markers and detailed field semantics.
 
 ## LTX-2 / LTX-2.3 models
 
-### LTX-2.3 10Eros
-
-10Eros is an older model. Use `-m ltx23-eros` only when the user asks for
-10Eros by name and explicitly permits disabling the content filter; mature-theme
-video otherwise defaults to MiniMax H3 Singularity V3 (see
-[`private-mature-video.md`](private-mature-video.md)). It is
-image-to-video only and requires `--ref`, `--no-filter`, and a worker with at
-least 30GB VRAM. The CLI resolves it to
-`ltx23-22b-10eros-v1.4-fp8mixed_i2v` and pins 9 steps, guidance 1,
-`euler_ancestral`, and `manual_sigmas`.
-
-```bash
-sogni-agent --video --workflow i2v --ref input.png \
-  -m ltx23-eros --no-filter -o output.mp4 "<LTX-rewritten paragraph>"
-```
+LTX-2.3 10Eros (`ltx23-eros`, `10eros`) was retired in December 2026 and no longer
+runs. Mature-theme video uses MiniMax H3 Singularity V3; see
+[`private-mature-video.md`](private-mature-video.md).
 
 | Model | Speed | Use Case |
 |-------|-------|----------|
@@ -1807,7 +1791,7 @@ general recommendations. When an adult user explicitly requests mature
 content, read
 [`private-mature-video.md`](private-mature-video.md) for the compatible model,
 LoRA, filter, and specialized prompt-token contract. Its default is MiniMax H3
-Singularity V3; LTX-2.3 10Eros is used only when the user names it.
+Singularity V3.
 
 Keep specialized prompt tokens in the scoped reference rather than general
 model recommendations.
@@ -1841,7 +1825,6 @@ model recommendations.
 | Image-to-video from one start frame (default) | `wan_v2.2-14b-fp8_i2v_lightx2v` |
 | Animate two images together (first frame → last frame) | `ltx25-i2v` with `--ref A --ref-end B` (FLF template, no transition LoRA) |
 | Video editing, character replacement, or motion transfer (never Wan 2.2 Animate) | `minimax-h3-r2v-singularity-v3-2stage` (filter off; or `minimax-h3-r2v-prism-2stage` for original Prism V2) / `minimax-h3-r2v-balanced-2stage` (filter on), `happywan-uncensored` / `happywan`, `seedance2-6` / `seedance2-5`, or `wan3` |
-| LTX-2.3 10Eros, only when the user names it (older uncensored image-to-video on 30GB+ GPUs) | `ltx23-eros` with `--no-filter` |
 | Image+audio-to-video | `ltx25-ia2v` |
 | Audio-to-video | `ltx25-a2v` |
 | Video-to-video with ControlNet/edit templates | `ltx25-v2v` |

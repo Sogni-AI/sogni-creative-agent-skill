@@ -43,10 +43,11 @@ Other models:
   Video, the provider may heavily tone down or override the prompt, reference
   images, and reference videos; for most mature generations, prefer **Wan 3
   Uncensored** (`wan3.0-spicy-video`).
-- [LTX-2.3 10Eros](#ltx-23-10eros-only-when-named) (`10eros`, `ltx23-eros`),
-  an older model, only when the creator names it. Never choose it because a
+- [LTX-2.3 with DR34ML4Y](#ltx-23-with-dr34ml4y-only-when-named), an older
+  model and LoRA, only when the creator names it. Never choose it because a
   request is mature, and never as a fallback when another model refuses or
-  fails.
+  fails. LTX-2.3 10Eros (`10eros`, `ltx23-eros`) is retired and no longer runs:
+  say so and offer Singularity V3.
 
 Seedance 2.5 Flash Uncensored uses `seedance2-5-flash-uncensored` (SDK ID `seedance-2-5-flash-uncensored`). Select it explicitly for 4–30 seconds at 480p or 720p. It uses the shared likeness agreement; the live estimate shows its price.
 
@@ -235,23 +236,12 @@ write it like this:
 - With a climax keyframe (on MiniMax H3 Singularity V3, for example), place the squirt
   the climax keyframe shows at that keyframe's time, in the shot on screen then.
 
-## LTX-2.3 10Eros (only when named)
+## LTX-2.3 with DR34ML4Y (only when named)
 
-`ltx23-22b-10eros-v1.4-fp8mixed_i2v` (`10eros`, `ltx23-eros`) is an older, fast
-LTX image-to-video model with generated audio. Use it only when the creator
-asks for 10Eros by name. It accepts a first frame, a last frame, or both, and
-requires `--no-filter`.
-
-Use `dr34ml4y-v3` at strength 1 with 10Eros by default. It improves mature-theme
-prompt adherence, motion, and physical behavior even when no action token is
-needed. Omit it only when the creator requests the base 10Eros model alone or
-when comparing/troubleshooting the model and LoRA separately.
-
-The LoRA supports:
-
-- `ltx23-22b-fp8_i2v`
-- `ltx23-22b-fp8_i2v_dev`
-- `ltx23-22b-10eros-v1.4-fp8mixed_i2v` (preferred)
+`dr34ml4y-v3` is a mature-theme LoRA for the older LTX-2.3 image-to-video model
+`ltx23-22b-fp8_i2v_dev`. Use it at strength 1, only when the creator asks for
+DR34ML4Y by name. It accepts a first frame, a last frame, or both, and requires
+`--no-filter`.
 
 Sogni installs the LT3X v3 LoRA, not the separately trained WAN release. Do not
 use this LoRA ID with WAN models.
@@ -276,7 +266,7 @@ When a single continuous transition is preferred, keep the sequence short,
 describe it chronologically, and place each token beside its corresponding
 action.
 
-### Prompt construction for 10Eros + DR34ML4Y
+### Prompt construction for LTX-2.3 + DR34ML4Y
 
 Write the prompt solely to produce the result the creator requested. Use one
 unbroken, chronological LTX paragraph of 4-8 present-tense sentences. Do not
@@ -334,12 +324,12 @@ difficult poses, transitions, or multi-action clips.
   A→B and B→A and joins them; this mode creates its own return endpoint and
   therefore does not accept `--ref-end`.
 
-The optional DR34ML4Y LoRA works with each compatible 10Eros frame mode.
+The LoRA works with each of these frame modes.
 
 Command shape:
 
 ```bash
-sogni-agent --video --ref ./start.png -m 10eros \
+sogni-agent --video --ref ./start.png -m ltx23-22b-fp8_i2v_dev \
   --lora dr34ml4y-v3 --lora-strength 1 --no-filter \
   "<purpose-built LTX prompt matching the creator's intended result>"
 ```

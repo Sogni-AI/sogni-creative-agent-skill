@@ -158,11 +158,9 @@ test('SKILL.md reference pointers resolve to real files', () => {
   }
 });
 
-test('10Eros prompting guidance preserves start-frame and cinematic performance intent', () => {
-  const skill = read('SKILL.md');
+test('LTX-2.3 mature prompting guidance preserves start-frame and cinematic performance intent', () => {
   const text = read('references/private-mature-video.md');
 
-  assert.match(skill, /Whenever the creator explicitly requests 10Eros/);
   assert.match(text, /4-8 present-tense sentences/);
   assert.match(text, /Use the supplied start image exactly as the first frame/);
   assert.match(text, /passing it through\s+`--ref`/);
@@ -174,31 +172,42 @@ test('10Eros prompting guidance preserves start-frame and cinematic performance 
   assert.match(text, /Do not\s+emit section labels such as `Performance:` or `Dialogue:`/);
 });
 
-// Mark, 2026-11-17: mature-theme video defaults to MiniMax H3 Singularity V3; the older
-// LTX-2.3 10Eros is used only when the creator asks for it by name.
-test('mature-theme video defaults to MiniMax H3 Singularity V3 and 10Eros stays name-only', () => {
+// Mark, 2026-11-17: mature-theme video defaults to MiniMax H3 Singularity V3.
+test('mature-theme video defaults to MiniMax H3 Singularity V3 and the LTX-2.3 LoRA stays name-only', () => {
   const mature = read('references/private-mature-video.md');
   const routing = mature.slice(mature.indexOf('## Routing'), mature.indexOf('## MiniMax H3 Singularity V3'));
   assert.match(routing, /default to MiniMax H3 Singularity V3 for every lawful adult mature-theme\nvideo request/);
-  assert.match(routing, /an older model, only when the creator names it\. Never choose it because a\n\s*request is mature/);
-  assert.doesNotMatch(routing, /Prefer `ltx23-22b-10eros/);
-  assert.match(mature, /## LTX-2\.3 10Eros \(only when named\)/);
-  assert.match(read('SKILL.md'), /Use it only when the user asks for 10Eros by name/);
-  for (const docFile of ['references/models.md', 'README.md']) {
-    const rows = read(docFile).split('\n').filter(line => line.startsWith('|') && /10eros|ltx23-eros/i.test(line));
-    assert.ok(rows.length > 0, `${docFile}: expected 10Eros rows`);
-    for (const row of rows) {
-      // The alias table only maps names; every other row must keep 10Eros name-only.
-      if (row.startsWith('| `ltx23-eros`, `10eros` |')) continue;
-      assert.match(row, /only when (?:the user|you) names? (?:it|10Eros)/, `${docFile}: 10Eros row must stay name-only: ${row}`);
-    }
+  assert.match(routing, /only when the creator names it\. Never choose it because a\n\s*request is mature/);
+  assert.match(mature, /## LTX-2\.3 with DR34ML4Y \(only when named\)/);
+});
+
+// The network has no LTX-2.5 Dev model, and retired 10Eros in December 2026.
+test('help and docs never offer the LTX-2.5 Dev or 10Eros models', () => {
+  const docs = ['README.md', 'SKILL.md', 'references/models.md', 'references/private-mature-video.md', 'references/video-prompting.md'];
+  const source = read('sogni-agent.mjs');
+  const help = source.slice(source.indexOf('\nImage Models:'), source.indexOf('\nMusic Models:'));
+  assert.ok(help.includes('ltx25-22b-int8_t2v_distilled') || help.includes('ltx25-t2v'), 'found the model help');
+  for (const [name, text] of [...docs.map(file => [file, read(file)]), ['--help', help]]) {
+    assert.doesNotMatch(text, /ltx25-22b-int8_\S*_dev/, `${name}: LTX-2.5 Dev is not served`);
+    assert.doesNotMatch(text, /(?:-m|--model) (?:10eros|ltx23-eros)|ltx23-22b-10eros/i, `${name}: 10Eros is retired`);
+  }
+});
+
+test('the photo restoration recipes use FLUX 3 Image Klein at the photo\'s own size', () => {
+  const text = read('references/personas-memory.md');
+  const section = text.slice(text.indexOf('## Photo Restoration recipes'));
+  const commands = section.match(/^sogni-agent (?:.*\\\n)*.*$/gm);
+  assert.equal(commands?.length, 2);
+  for (const command of commands) {
+    assert.match(command, / -m flux3_image_klein_sd_int8_convrot /);
+    assert.doesNotMatch(command, / (?:-w|-h|--width|--height) /, 'a fixed size reshapes the photo');
   }
 });
 
 test('MiniMax H3 Singularity V3 and original Prism (V2) docs stay discreet and the climax wording stays in the mature reference', () => {
   const skill = read('SKILL.md');
   const mature = read('references/private-mature-video.md');
-  assert.match(skill, /Whenever the creator explicitly requests 10Eros, MiniMax H3 Singularity V3, or original MiniMax H3 Prism/);
+  assert.match(skill, /Whenever the creator explicitly requests MiniMax H3 Singularity V3 or original MiniMax H3 Prism/);
   assert.match(skill, /Sensitive Content Filter off[^\n]*default to \*\*Singularity V3\*\*[^\n]*`minimax-h3-r2v-singularity-v3`[^\n]*`minimax-h3-r2v-prism`[^\n]*require `--no-filter`/);
   for (const docFile of ['references/models.md', 'references/h3-video-loras.md', 'README.md']) {
     const text = read(docFile);

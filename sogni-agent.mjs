@@ -590,7 +590,7 @@ const VENDOR_REFERENCE_UPLOAD_CONTENT_TYPES = Object.freeze({
 const DEFAULT_API_BASE_URL = 'https://api.sogni.ai';
 const DEFAULT_SAFE_API_HOSTS = Object.freeze(['api.sogni.ai']);
 const LOOPBACK_API_HOSTS = Object.freeze(['localhost', '127.0.0.1', '::1']);
-const DEFAULT_LLM_MODEL = 'qwen3.6-35b-a3b-gguf-iq4xs';
+const DEFAULT_LLM_MODEL = 'qwen4-35b-a3b-gguf-iq4xs';
 const VALID_API_TASK_PROFILES = new Set(['general', 'coding', 'reasoning']);
 const OPENCLAW_CONFIG_PATH = getEnv('OPENCLAW_CONFIG_PATH') || DEFAULT_OPENCLAW_CONFIG_PATH;
 const IS_OPENCLAW_INVOCATION = Boolean(getEnv('OPENCLAW_PLUGIN_CONFIG'));
@@ -7057,16 +7057,13 @@ Recommended LTX 2.5 Video Models:
   ltx25-a2v                        Distilled audio-to-video
   ltx25-ia2v                       Distilled image+audio-to-video
   ltx25-v2v                        Distilled video-to-video control, inpaint, and outpaint
-  ltx25-22b-int8_<mode>_dev        Dev/HQ two-stage workflow for t2v/i2v/a2v/ia2v/v2v
 
 LTX 2.3 rollback-only capabilities:
   ltx23-22b-fp8_t2v_distilled     Text-to-video with native dialogue/audio
   ltx23-22b-fp8_i2v_distilled     Image-to-video; transition LoRA only when both frames are supplied
-  ltx23-eros                       Older uncensored I2V, only when asked by name (30GB+ worker; requires --no-filter)
   ltx23-22b-fp8_ia2v_distilled    Image+audio-to-video
   ltx23-22b-fp8_a2v_distilled     Audio-to-video
   ltx23-22b-fp8_v2v_distilled     Video-to-video rollback
-  ltx23-22b-10eros-v1.4-fp8mixed_i2v  Older mature-theme I2V, only when asked by name; first and/or last frame; requires --no-filter
 
 Video Upscale Model:
   flashvsr_v1.1_tiny_long_bf16    Promptless FlashVSR upscale to 1080p/1440p (--upscale-video)
@@ -7763,7 +7760,7 @@ if (options.video && options.loras.length > 0) {
     if (!DR34ML4Y_SUPPORTED_MODEL_IDS.has(options.model)) {
       fatalCliError(
         `"${DR34ML4Y_LORA_ID}" requires a supported LTX-2.3 I2V model: ` +
-        'ltx23-22b-fp8_i2v, ltx23-22b-fp8_i2v_dev, or 10eros. ' +
+        'use -m ltx23-22b-fp8_i2v_dev. ' +
         'The separately trained WAN DR34ML4Y artifact is not installed on Sogni.',
         { code: 'INVALID_ARGUMENT' }
       );

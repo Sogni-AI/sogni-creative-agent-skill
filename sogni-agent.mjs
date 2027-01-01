@@ -109,7 +109,7 @@ import {
   planCliVideoBrain,
   resolveVideoControlNetStrength,
   resolveVideoModelAlias,
-  resolveVideoSteps,
+  resolveVideoSteps as resolveSharedVideoSteps,
   sanitizeMessagesForLlm,
   sanitizeBatchPrompt,
   selectDefaultVideoModel,
@@ -1328,6 +1328,12 @@ function classifyCliError(error, context = {}) {
     if (happyhorseClassified) return happyhorseClassified;
   }
 
+  if (!isClientSideCliPayload && resolvePixverseVideoModelId(modelHint)) {
+    const classified = classifySkillError(error, modelHint);
+    if (classified.error_type === 'SAFETY_REJECTED') {
+      return { ...classified, metadata: { error: 'pixverse_content_policy' } };
+    }
+  }
   const isHappywanOrWan3 = isHappywanModelLocal(modelHint)
     || isHappywanModelSelectionLocal(modelHint)
     || isWan3ModelLocal(modelHint)
@@ -3038,6 +3044,24 @@ const HAPPYWAN_DEFAULT_RESOLUTION = 1080;
 const HAPPYWAN_MIN_SIDE = 432;
 const HAPPYWAN_MAX_SIDE = 2206;
 
+const PIXVERSE_MODEL_IDS = new Set(['pixverse-v7', 'pixverse', 'pixverse-7', 'pixverse7', 'pixversev7', 'pixverse-video']);
+
+function resolvePixverseVideoModelId(modelId) {
+  return PIXVERSE_MODEL_IDS.has(String(modelId || '').trim().toLowerCase().replace(/[\s_.]+/g, '-')) ? 'pixverse-v7' : null;
+}
+
+// The first three tiers share six exact canvases with HappyWan.
+const PIXVERSE_DIMENSION_BUCKETS = {
+  '21:9': { 480: [992, 432], 720: [1470, 630], 1080: [2240, 960], 1440: [2940, 1260] },
+  '16:9': { 480: [854, 480], 720: [1280, 720], 1080: [1920, 1080], 1440: [2560, 1440] },
+  '3:2': { 480: [768, 512], 720: [1200, 800], 1080: [1800, 1200], 1440: [2400, 1600] },
+  '4:3': { 480: [752, 560], 720: [1112, 834], 1080: [1664, 1248], 1440: [2240, 1680] },
+  '1:1': { 480: [640, 640], 720: [960, 960], 1080: [1440, 1440], 1440: [1920, 1920] },
+  '3:4': { 480: [560, 752], 720: [834, 1112], 1080: [1248, 1664], 1440: [1680, 2240] },
+  '2:3': { 480: [512, 768], 720: [800, 1200], 1080: [1200, 1800], 1440: [1600, 2400] },
+  '9:16': { 480: [480, 854], 720: [720, 1280], 1080: [1080, 1920], 1440: [1440, 2560] }
+};
+
 function normalizeHappywanModelSelectionLocal(modelId) {
   return String(modelId || '').trim().toLowerCase().replace(/[\s_]+/g, '-').replace(/-+/g, '-');
 }
@@ -3050,9 +3074,13 @@ function happywanResolutionTier(value) {
 }
 
 function nearestHappywanRatio(width, height) {
+  return nearestVideoRatio(width, height, HAPPYWAN_DIMENSION_BUCKETS);
+}
+
+function nearestVideoRatio(width, height, buckets) {
   const aspect = Number(width) / Number(height);
   if (!(aspect > 0) || !Number.isFinite(aspect)) return '16:9';
-  return Object.keys(HAPPYWAN_DIMENSION_BUCKETS)
+  return Object.keys(buckets)
     .map((ratio) => {
       const [ratioW, ratioH] = ratio.split(':').map(Number);
       return { ratio, distance: Math.abs(Math.log(aspect / (ratioW / ratioH))) };
@@ -3341,6 +3369,7 @@ function requiresSparkOnlyToken(modelId) {
     || isSeedanceModel(modelId)
     || isHappyHorseModel(modelId)
     || isWan3ModelSelectionLocal(modelId)
+    || Boolean(resolvePixverseVideoModelId(modelId))
     || isHappywanModelSelectionLocal(modelId);
 }
 
@@ -3414,6 +3443,7 @@ function getMaxContextImages(modelId) {
 
 function videoDurationLimitsLikeWrapper(modelId) {
   if (isMiniMaxH3Model(modelId)) return { ...MINIMAX_H3_DURATION_LIMITS };
+  if (resolvePixverseVideoModelId(modelId)) return { min: 3, max: 60 };
   if (isHappywanModelSelectionLocal(modelId)) return { min: 2, max: 45 };
   if (isWan3ModelSelectionLocal(modelId)) return { min: 2, max: 30 };
   if (isSeedance25Or26ModelSelectionLocal(modelId)) return { min: 4, max: 30 };
@@ -5673,6 +5703,7 @@ for (let i = 0; i < args.length; i++) {
   } else if (arg === '--ref' || arg === '--reference') {
     const raw = expandHomePath(requireFlagValue(args, i, arg));
     i++;
+    if (cliSet.refImage) cliSet.repeatedRef = true;
     options.refImage = raw;
     cliSet.refImage = true;
   } else if (arg === '--ref-end' || arg === '--end') {
@@ -6732,6 +6763,14 @@ Video Options:
   --workflow <type>     Video workflow: t2v|i2v|r2v|s2v|ia2v|a2v|v2v|animate-move|animate-replace
                         Seedance also takes the prompt guide's frame modes: i2v (--ref), l2v (--ref-end), flf (both)
   --seedance-task-type <type> Seedance 2.5/2.6 loose-reference operation: reference|edit|extend
+  PixVerse V7 (-m pixverse-v7, pixverse, pixverse-7, pixverse7, pixversev7, pixverse-video)
+    SFW only. Premium Spark per output second plus combined reference video seconds rounded up.
+    3-60 whole seconds (default 5), 24 fps, free native audio on by default, MP4 only.
+    --target-resolution 480|720|1080|2K (default 720), --video-ratio 21:9|16:9|3:2|4:3|1:1|3:4|2:3|9:16
+    Use --ref for one opening image alone. Fusion accepts -c images (30), --ref-video (5),
+    --ref-audio (5, audio alone allowed), 40 total. Clips must be 3-30s, 30s combined per type.
+    Follow @Image1 , @Video1 and @Audio1 with spaces. Up to 20,000 characters. Seed 0-2147483647.
+    No end frame, edit, extend, last-frame export, task type, LoRAs, negative prompt, prompt extend or sampling controls.
   --reference-task-type <type> HappyWan loose-reference operation: reference|edit|extend (edit/extend require --ref-video)
   --seedance-draft      Seedance 2.5: render a 480p draft that --seedance-finalize can render at 1080p or 4K
   --seedance-finalize <draft-job-id> Seedance 2.5: render that draft at 1080p by default; --target-resolution 2160 selects 4K.
@@ -7707,6 +7746,9 @@ if (options.music && options.loras.length > 0) {
   fatalCliError('--lora options are not supported for music.', { code: 'INVALID_ARGUMENT' });
 }
 
+if (options.video && resolvePixverseVideoModelId(options.model) && options.loras.length) {
+  fatalCliError('PixVerse V7 does not support LoRAs.', { code: 'INVALID_ARGUMENT' });
+}
 if (options.video && options.loras.length > 0) {
   if (options.loras.length > 8) {
     fatalCliError('Video generation supports at most 8 LoRAs per render.', {
@@ -7880,6 +7922,7 @@ if (options.video) {
         || isMiniMaxH3ModelSelectionLocal(options.model)
         || isWan3ModelSelectionLocal(options.model)
         || isHappywanModelSelectionLocal(options.model)
+        || resolvePixverseVideoModelId(options.model)
       )
     ) {
       // These unified/reference models accept loose reference-to-video input
@@ -7902,7 +7945,21 @@ if (options.video) {
     delete options._lastImagePath;
   }
 
-  applyCreativeBrainPreflight();
+  const pixverse = resolvePixverseVideoModelId(options.model);
+  if (!pixverse && String(options.model || '').trim().toLowerCase().startsWith('pixverse')) {
+    fatalCliError('Unknown PixVerse model. Use pixverse-v7. There is no uncensored variant.', { code: 'INVALID_ARGUMENT' });
+  }
+  if (pixverse) {
+    options.model = pixverse;
+    options._literalPrompt = true;
+    if (!options.videoWorkflow) {
+      options.videoWorkflow = options.refImage ? 'i2v'
+        : options.contextImages.length || options.refVideo ? 'r2v'
+        : options.refAudio ? 'a2v' : 't2v';
+    }
+  } else {
+    applyCreativeBrainPreflight();
+  }
 
   if (!options.videoWorkflow && resolveMiniMaxH3ControlAlias(String(options.model || '').trim().toLowerCase(), null) !== null) {
     options.videoWorkflow = 'v2v';
@@ -8272,7 +8329,8 @@ if (options.music) {
   // of it, from the Intelligence Client's size table. Anything else is refused,
   // never guessed.
   const isTwoStageVideo = isMiniMaxH3TwoStageModel(options.model);
-  if (cliSet.targetResolution2K && !isTwoStageVideo) {
+  const isPixverseCanvas = options.model === 'pixverse-v7';
+  if (cliSet.targetResolution2K && !isTwoStageVideo && !isPixverseCanvas) {
     fatalCliError(`--target-resolution 2K is the MiniMax H3 Two-Stage delivered size; ${options.model} takes a short side in pixels.`, {
       code: 'INVALID_ARGUMENT',
       details: { flag: '--target-resolution', value: '2K', model: options.model },
@@ -8318,12 +8376,33 @@ if (options.music) {
   // short-side or prompt-aspect scaling below.
   const isWan3Canvas = isWan3ModelLocal(options.model);
   const isHappywanCanvas = isHappywanModelLocal(options.model);
-  if (isWan3Canvas && !hasExplicitVideoCanvas) {
+  if (isPixverseCanvas) {
+    const tier = cliSet.targetResolution || targetResolutionFromPrompt ? options.targetResolution : undefined;
+    const ratio = cliSet.videoRatio ? options.wan3Ratio : aspectRatioFromPrompt;
+    if (hasExplicitVideoCanvas) {
+      options._pixverseRatio = Object.keys(PIXVERSE_DIMENSION_BUCKETS).find(key =>
+        (!ratio || ratio === key) && Object.entries(PIXVERSE_DIMENSION_BUCKETS[key]).some(([resolution, [w, h]]) =>
+          (tier === undefined || Number(resolution) === tier) && w === options.width && h === options.height));
+    } else {
+      const frame = options.videoWorkflow === 'i2v' && options.refImage && !isHttpUrl(options.refImage) && existsSync(options.refImage)
+        ? getImageDimensionsFromBuffer(readFileSync(options.refImage)) : null;
+      const key = ratio || (frame ? nearestVideoRatio(frame.width, frame.height, PIXVERSE_DIMENSION_BUCKETS) : '16:9');
+      const size = PIXVERSE_DIMENSION_BUCKETS[key]?.[tier ?? 720];
+      if (size) {
+        options._pixverseRatio = key;
+        [options.width, options.height] = size;
+      }
+    }
+    if (!options._pixverseRatio) {
+      fatalCliError('PixVerse V7 requires an exact canvas at 480p, 720p, 1080p or 2K and a fixed ratio of 21:9, 16:9, 3:2, 4:3, 1:1, 3:4, 2:3 or 9:16.', { code: 'INVALID_ARGUMENT' });
+    }
+    if (!cliSet.fps) options.fps = 24;
+  } else if (isWan3Canvas && !hasExplicitVideoCanvas) {
     applyWan3Canvas();
   } else if (isHappywanCanvas && !hasExplicitVideoCanvas) {
     applyHappywanCanvas();
   }
-  const videoShortSide = (isTwoStageVideo || isWan3Canvas || isHappywanCanvas)
+  const videoShortSide = (isTwoStageVideo || isWan3Canvas || isHappywanCanvas || isPixverseCanvas)
     ? null
     : ((cliSet.targetResolution || targetResolutionFromPrompt)
       ? options.targetResolution
@@ -8333,7 +8412,7 @@ if (options.music) {
     options.width = dims.width;
     options.height = dims.height;
   }
-  if (aspectRatioFromPrompt && !cliSet.width && !cliSet.height && !isTwoStageVideo && !isWan3Canvas && !isHappywanCanvas) {
+  if (aspectRatioFromPrompt && !cliSet.width && !cliSet.height && !isTwoStageVideo && !isWan3Canvas && !isHappywanCanvas && !isPixverseCanvas) {
     const dims = dimensionsForAspectRatio(options.width, options.height, aspectRatioFromPrompt);
     if (dims) {
       options.width = dims.width;
@@ -8935,6 +9014,7 @@ if (options.video) {
   const isWan3Video = isWan3ModelLocal(options.model);
   const isWan3EnhancedVideo = isWan3EnhancedModelLocal(options.model);
   const isHappywanVideo = isHappywanModelLocal(options.model);
+  const isPixverseVideo = options.model === 'pixverse-v7';
   const isMiniMaxH3Video = isMiniMaxH3Model(options.model);
   const isMiniMaxH3R2v = isMiniMaxH3R2vModel(options.model);
   if (options.seedanceTaskType && !SEEDANCE_TASK_TYPES.has(options.seedanceTaskType)) {
@@ -9013,7 +9093,7 @@ if (options.video) {
       details: { model: options.model }
     });
   }
-  if (cliSet.videoRatio && !isWan3Video && !isHappywanVideo) {
+  if (cliSet.videoRatio && !isWan3Video && !isHappywanVideo && !isPixverseVideo) {
     fatalCliError('--video-ratio is supported only by Wan 3 and HappyWan models.', {
       code: 'INVALID_ARGUMENT',
       details: { model: options.model, ratio: options.wan3Ratio }
@@ -9391,6 +9471,37 @@ if (options.video) {
       }
     }
     enforceWan3ReferenceCaps({ images: looseImages, videos: looseVideos, audios: looseAudios });
+  } else if (isPixverseVideo) {
+    const refuse = message => fatalCliError('PixVerse V7 ' + message, { code: 'INVALID_ARGUMENT' });
+    const mode = options.videoWorkflow;
+    const images = options.contextImages.length + Number(Boolean(options.refImage));
+    const videos = options.refVideos.length + Number(Boolean(options.refVideo));
+    const audios = options.refAudios.length + Number(Boolean(options.refAudio));
+    const total = images + videos + audios;
+    if (!['t2v', 'i2v', 'r2v', 'a2v'].includes(mode)) refuse('supports t2v, i2v and Fusion (r2v or a2v) only. Video editing and extension are unavailable.');
+    if (options.refImageEnd || options.looping) refuse('does not support end frames or first+last frame video.');
+    if (cliSet.repeatedRef) refuse('accepts one --ref opening image. Use repeated -c for Fusion images.');
+    if (mode === 'i2v' && (!options.refImage || total !== 1)) refuse('i2v requires one --ref opening image and cannot combine it with other references. Use -c for loose images.');
+    if (mode === 't2v' && total) refuse('t2v cannot use references. Use r2v for Fusion.');
+    if (mode === 'a2v' && (!audios || videos || images)) refuse('a2v requires audio alone. Use r2v for mixed Fusion inputs.');
+    if (mode === 'r2v' && !total) refuse('Fusion requires an image, video or audio reference.');
+    if (images > 30 || videos > 5 || audios > 5) refuse('Fusion accepts at most 30 images, 5 videos and 5 audio clips (40 total).');
+    if (options.videoControlNetName || options.refMask || options.refMaskVideo || options.controlVideo || options.referenceAudioIdentity) {
+      refuse('does not support ControlNet, masks or voice identity.');
+    }
+    if (options.videoStart !== null || options.audioStart !== null || options.audioDuration !== null) {
+      refuse('uses complete Fusion clips. Trim the input before attaching it.');
+    }
+    if (cliSet.steps || cliSet.guidance || cliSet.sampler || cliSet.scheduler) refuse('does not accept --steps, --guidance, --sampler or --scheduler.');
+    if (options.apiNegativePrompt || options.apiExpandPrompt) refuse('does not support --negative-prompt or --expand-prompt.');
+    if (Array.from(options.prompt || '').length > 20000) refuse('accepts at most 20,000 prompt characters.');
+    if (options.fps !== 24) refuse('is fixed at 24 fps.');
+    if (options.frames) {
+      const seconds = (options.frames - 1) / 24;
+      if (cliSet.duration && options.duration !== seconds) refuse('requires --frames to match --duration at 24 fps plus one frame.');
+      options.duration = seconds;
+    }
+    if (!Number.isInteger(options.duration) || options.duration < 3 || options.duration > 60) refuse('requires 3-60 whole seconds at 24 fps (73-1441 frames in steps of 24).');
   } else if (isHappywanVideo) {
     const looseImages = (options.refImage && options.videoWorkflow !== 'i2v' ? 1 : 0)
       + options.contextImages.length;
@@ -9703,7 +9814,7 @@ if (options.video) {
   }
   // Non-Seedance video models do not understand multi-ref audio/video extras —
   // they only support a single primary --ref-audio / --ref-video each.
-  if (!isSeedanceVideo && !isMiniMaxH3R2v && !isWan3Video && !isHappywanVideo) {
+  if (!isSeedanceVideo && !isMiniMaxH3R2v && !isWan3Video && !isHappywanVideo && !isPixverseVideo) {
     if (Array.isArray(options.refAudios) && options.refAudios.length > 0) {
       fatalCliError('Multiple --ref-audio entries are supported only for Seedance loose references and MiniMax H3 r2v.', {
         code: 'INVALID_ARGUMENT',
@@ -10092,7 +10203,7 @@ validateForecastCacheOption();
 // - When using i2v (or any ref-based workflow), the Sogni client wrapper will *resize the reference image*
 //   with sharp `fit: inside` and then override the project width/height with the resized reference dims.
 //   That means a "valid" requested size can still fail if the resized ref lands off the model divisor.
-if (options.video) {
+if (options.video && options.model !== 'pixverse-v7') {
   const baseVideoDimensionRules = videoDimensionRulesFromDefaults(getModelDefaults(options.model, openclawConfig), options.model);
   // A reference image routes through the wrapper's resize, and the wrapper then adopts the
   // resized reference's dimensions as the project's. Honour the wrapper's ceiling up front so
@@ -10434,7 +10545,11 @@ if (commandUsesGenerationSeed && (options.seed === null || options.seed === unde
   options.seed = normalized === 'random'
     ? generateRandomSeed()
     : computePromptHashSeed(options);
+  if (options.model === 'pixverse-v7') options.seed %= 2147483648;
   if (!options.quiet) console.error(`Using ${normalized} seed: ${options.seed}`);
+}
+if (options.model === 'pixverse-v7' && options.seed != null && (!Number.isInteger(options.seed) || options.seed < 0 || options.seed > 2147483647)) {
+  fatalCliError('PixVerse V7 requires a seed from 0 through 2147483647.', { code: 'INVALID_ARGUMENT' });
 }
 if (commandUsesGenerationSeed && isWan3ModelLocal(options.model) && options.seed > WAN3_MAX_SEED) {
   options.seed %= WAN3_MAX_SEED + 1;
@@ -13825,9 +13940,9 @@ async function inspectWan3ReferenceMedia(source, kind) {
   const duration = await probeLocalMediaDurationSeconds(source)
     ?? await probeMediaBufferDurationSeconds(buffer, filename);
   if (!Number.isFinite(duration)) {
-    const modelLabel = isHappywanModelLocal(options.model) ? 'HappyWan' : 'Wan 3';
+    const modelLabel = options.model === 'pixverse-v7' ? 'PixVerse V7' : isHappywanModelLocal(options.model) ? 'HappyWan' : 'Wan 3';
     const error = new Error(`Unable to read the duration of ${modelLabel} ${kind} reference "${source}".`);
-    error.code = isHappywanModelLocal(options.model)
+    error.code = options.model === 'pixverse-v7' ? 'PIXVERSE_REFERENCE_DURATION_UNAVAILABLE' : isHappywanModelLocal(options.model)
       ? 'HAPPYWAN_REFERENCE_DURATION_UNAVAILABLE'
       : 'WAN3_REFERENCE_DURATION_UNAVAILABLE';
     error.hint = `Install ffprobe and provide a playable local file or reachable URL; ${modelLabel} reference duration limits cannot be enforced safely without probing.`;
@@ -13908,6 +14023,25 @@ function reportedVideoDuration(fallback) {
   return isHappywanModelLocal(options.model) && options.referenceTaskType === 'edit' && wan3ReferenceVideoDurationSeconds > 0
     ? wan3ReferenceVideoDurationSeconds
     : fallback;
+}
+
+async function preparePixverseReferenceMediaPlan() {
+  for (const [kind, sources] of [
+    ['video', [options.refVideo, ...options.refVideos]],
+    ['audio', [options.refAudio, ...options.refAudios]]
+  ]) {
+    let total = 0;
+    for (const source of sources.filter(Boolean)) {
+      const { duration } = await inspectWan3ReferenceMedia(source, kind);
+      total += duration;
+      if (duration < 3 || duration > 30 || total > 30) {
+        fatalCliError(`PixVerse V7 ${kind} references must be 3-30 seconds each and at most 30 seconds combined.`, {
+          code: 'INVALID_ARGUMENT', details: { duration, total }
+        });
+      }
+    }
+    if (kind === 'video') wan3ReferenceVideoDurationSeconds = Math.ceil(total);
+  }
 }
 
 async function prepareHappywanReferenceMediaPlan() {
@@ -17293,10 +17427,20 @@ function videoLoraCount() {
   return activeLoraCount(options.loras, options.loraStrengths) + (addsTransition ? 1 : 0);
 }
 
+function resolveVideoSteps(model, defaults, explicit) {
+  return model === 'pixverse-v7' ? undefined : resolveSharedVideoSteps(model, defaults, explicit);
+}
+
+function isStepFreeVendorVideo(model) {
+  return isSeedanceModel(model) || isHappyHorseModel(model) || isWan3ModelLocal(model)
+    || isHappywanModelLocal(model) || model === 'pixverse-v7';
+}
+
 async function buildVideoEstimateParams({ tokenType, steps }) {
   const isSeedanceVideo = isSeedanceModel(options.model);
   const isWan3Video = isWan3ModelLocal(options.model);
   const isHappywanVideo = isHappywanModelLocal(options.model);
+  const isPixverseVideo = options.model === 'pixverse-v7';
   const isMiniMaxH3R2v = isMiniMaxH3R2vModel(options.model);
   const videoSources = [options.refVideo, ...options.refVideos].filter(Boolean);
   const referenceImageCount = miniMaxH3R2vReferenceImageCount();
@@ -17325,14 +17469,14 @@ async function buildVideoEstimateParams({ tokenType, steps }) {
     ...seedanceFinalResolutionOptions()
   };
 
-  if ((isSeedanceVideo || isWan3Video || isHappywanVideo || isMiniMaxH3R2v) && videoSources.length > 0) {
+  if ((isSeedanceVideo || isWan3Video || isHappywanVideo || isPixverseVideo || isMiniMaxH3R2v) && videoSources.length > 0) {
     params.hasVideoInput = true;
     params.referenceVideoUrls = videoSources.filter(isHttpsUrl);
     if (videoSources.some(source => !isHttpsUrl(source))) {
       params.referenceVideo = true;
     }
     params.referenceVideoCount = videoSources.length;
-    if (isWan3Video || isHappywanVideo) {
+    if (isWan3Video || isHappywanVideo || isPixverseVideo) {
       params.referenceVideoDurationSeconds = wan3ReferenceVideoDurationSeconds;
     } else if (isMiniMaxH3R2v) {
       const durations = await Promise.all(videoSources.map(async (source, index) => {
@@ -17409,12 +17553,7 @@ async function ensureSufficientVideoBalance(client, log) {
 
   const modelDefaults = getModelDefaults(options.model, openclawConfig);
   const steps = resolveVideoSteps(options.model, modelDefaults, options.steps);
-  const isSeedanceVideo = isSeedanceModel(options.model);
-  const isStepFreeVendorVideo = isSeedanceVideo
-    || isHappyHorseModel(options.model)
-    || isWan3ModelLocal(options.model)
-    || isHappywanModelLocal(options.model);
-  if (!isStepFreeVendorVideo && (!Number.isFinite(steps) || steps <= 0)) return;
+  if (!isStepFreeVendorVideo(options.model) && (!Number.isFinite(steps) || steps <= 0)) return;
 
   let estimate;
   try {
@@ -17535,11 +17674,7 @@ async function quoteVideoConfig(client, config) {
 
   const modelDefaults = getModelDefaults(options.model, openclawConfig);
   const steps = resolveVideoSteps(options.model, modelDefaults, options.steps);
-  const isStepFreeVendorVideo = isSeedanceModel(options.model)
-    || isHappyHorseModel(options.model)
-    || isWan3ModelLocal(options.model)
-    || isHappywanModelLocal(options.model);
-  if (!isStepFreeVendorVideo && (!Number.isFinite(steps) || steps <= 0)) {
+  if (!isStepFreeVendorVideo(options.model) && (!Number.isFinite(steps) || steps <= 0)) {
     const err = new Error('--quote needs --steps for this video model (it has no default).');
     err.code = 'MISSING_STEPS';
     err.hint = 'Pass --steps explicitly (e.g. --steps 4 for lightx2v models).';
@@ -18031,6 +18166,8 @@ async function main() {
     resultDownloadBudget();
     if (options.video && isWan3ModelLocal(options.model)) {
       await prepareWan3ReferenceMediaPlan();
+    } else if (options.video && options.model === 'pixverse-v7') {
+      await preparePixverseReferenceMediaPlan();
     } else if (options.video && isHappywanModelLocal(options.model)) {
       await prepareHappywanReferenceMediaPlan();
     }
@@ -18632,12 +18769,7 @@ async function main() {
     if (options.estimateVideoCost) {
       const modelDefaults = getModelDefaults(options.model, openclawConfig);
       const steps = resolveVideoSteps(options.model, modelDefaults, options.steps);
-      const isSeedanceVideo = isSeedanceModel(options.model);
-      const isStepFreeVendorVideo = isSeedanceVideo
-        || isHappyHorseModel(options.model)
-        || isWan3ModelLocal(options.model)
-        || isHappywanModelLocal(options.model);
-      if (!isStepFreeVendorVideo && (!Number.isFinite(steps) || steps <= 0)) {
+      if (!isStepFreeVendorVideo(options.model) && (!Number.isFinite(steps) || steps <= 0)) {
         const err = new Error('--estimate-video-cost requires --steps (or modelDefaults for this model).');
         err.code = 'MISSING_STEPS';
         err.hint = 'Pass --steps explicitly (e.g. --steps 4 for lightx2v models).';
@@ -18799,11 +18931,12 @@ async function main() {
       const isWan3Video = isWan3ModelLocal(options.model);
       const isWan3EnhancedVideo = isWan3EnhancedModelLocal(options.model);
       const isHappywanVideo = isHappywanModelLocal(options.model);
+      const isPixverseVideo = options.model === 'pixverse-v7';
       const isMiniMaxH3R2v = isMiniMaxH3R2vModel(options.model);
       // Vendor video models forward image references as HTTPS URL arrays (or
       // Sogni-hosted uploads) instead of inline buffers; HappyHorse takes
       // image-only references (i2v first_frame, r2v reference_image).
-      const isVendorReferenceVideo = isSeedanceVideo || isHappyHorseVideo || isWan3Video || isHappywanVideo;
+      const isVendorReferenceVideo = isSeedanceVideo || isHappyHorseVideo || isWan3Video || isHappywanVideo || isPixverseVideo;
       if (isSeedanceVideo) {
         // Source of truth: @sogni-ai/sogni-protocol catalogs/seedance-reference-limits.json
         // surfaced through @sogni-ai/sogni-intelligence-client/tools.
@@ -18858,7 +18991,7 @@ async function main() {
         );
       } else if (
         (isSeedanceVideo && options.videoWorkflow === 'ia2v' && options.refImage)
-        || ((isWan3Video || isHappywanVideo) && options.videoWorkflow !== 'i2v' && options.refImage)
+        || ((isWan3Video || isHappywanVideo || isPixverseVideo) && options.videoWorkflow !== 'i2v' && options.refImage)
       ) {
         if (isHttpsUrl(options.refImage)) {
           useRefImageUrl = await appendSafeSeedanceReferenceUrl(
@@ -18884,7 +19017,7 @@ async function main() {
         : 'unknown';
       let projectVideoStart = options.videoStart;
       let useRefAudioUrl = false;
-      if ((isWan3Video || isHappywanVideo) && options.refAudio) {
+      if ((isWan3Video || isHappywanVideo || isPixverseVideo) && options.refAudio) {
         seedanceReferenceAudioUrls.push(await uploadWan3ReferenceAudioUrl(
           options.refAudio,
           creds.SOGNI_API_KEY,
@@ -18910,7 +19043,7 @@ async function main() {
         }
       }
       let useRefVideoUrl = false;
-      if ((isWan3Video || isHappywanVideo) && options.refVideo) {
+      if ((isWan3Video || isHappywanVideo || isPixverseVideo) && options.refVideo) {
         seedanceReferenceVideoUrls.push(await uploadWan3ReferenceVideoUrl(
           options.refVideo,
           creds.SOGNI_API_KEY,
@@ -18959,9 +19092,9 @@ async function main() {
       // Loose extras: Seedance forwards compatible HTTPS assets; Wan 3 uploads
       // the already-probed assets without silently dividing or trimming them.
       // HappyHorse takes no reference audio or video.
-      if (isSeedanceVideo || isWan3Video || isHappywanVideo) {
+      if (isSeedanceVideo || isWan3Video || isHappywanVideo || isPixverseVideo) {
         for (const [extraAudioIndex, extraAudio] of options.refAudios.entries()) {
-          if (isWan3Video || isHappywanVideo) {
+          if (isWan3Video || isHappywanVideo || isPixverseVideo) {
             seedanceReferenceAudioUrls.push(await uploadWan3ReferenceAudioUrl(
               extraAudio,
               creds.SOGNI_API_KEY,
@@ -18993,7 +19126,7 @@ async function main() {
           }
         }
         for (const [extraVideoIndex, extraVideo] of options.refVideos.entries()) {
-          if (isWan3Video || isHappywanVideo) {
+          if (isWan3Video || isHappywanVideo || isPixverseVideo) {
             seedanceReferenceVideoUrls.push(await uploadWan3ReferenceVideoUrl(
               extraVideo,
               creds.SOGNI_API_KEY,
@@ -19209,7 +19342,7 @@ async function main() {
       // Pre-resize reference images to model-compatible dimensions if needed for i2v workflow.
       // The earlier preflight can inspect local files, but HTTPS references are downloaded only
       // here. Re-check the actual buffer so remote and local inputs follow the same grid rules.
-      if (!sendSeedanceFramesAsGiven && videoWorkflowHasFrameAnchors() && imageBuffer) {
+      if (!isPixverseVideo && !sendSeedanceFramesAsGiven && videoWorkflowHasFrameAnchors() && imageBuffer) {
         const dims = await getVideoImageDimensionsFromBuffer(imageBuffer);
         if (dims?.width && dims?.height) {
           const predicted = predictSharpInsideResizeDims(dims.width, dims.height, options.width, options.height);
@@ -19290,7 +19423,11 @@ async function main() {
         waitForCompletion: false,
         disableNSFWFilter: options.noFilter === true
       };
-      if (!isWan3Video && !isHappywanVideo && !isHappyHorseVideo && !isSeedanceVideo) {
+      if (isPixverseVideo) {
+        projectConfig.ratio = options._pixverseRatio;
+        projectConfig.generateAudio = options.apiGenerateAudio ?? true;
+      }
+      if (!isPixverseVideo && !isWan3Video && !isHappywanVideo && !isHappyHorseVideo && !isSeedanceVideo) {
         projectConfig.negativePrompt = '';
       }
       if (options.seedanceTaskType) {
@@ -19411,24 +19548,24 @@ async function main() {
           `(twice the ${projectConfig.width}x${projectConfig.height} canvas), same length and audio.`
         );
       }
-      if (Number.isFinite(steps) && !isHappyHorseVideo && !isMiniMaxH3Model(options.model) && !isWan3Video && !isHappywanVideo) {
+      if (Number.isFinite(steps) && !isHappyHorseVideo && !isMiniMaxH3Model(options.model) && !isWan3Video && !isHappywanVideo && !isPixverseVideo) {
         // HappyHorse routes through the vendor-job path and ignores `steps`,
         // mirroring Seedance (whose model defaults already omit them). H3 has
         // fixed sampling parameters and should receive no overrides.
         projectConfig.steps = steps;
       }
-      if (guidance !== null && guidance !== undefined && !isMiniMaxH3Model(options.model) && !isWan3Video && !isHappywanVideo) {
+      if (guidance !== null && guidance !== undefined && !isMiniMaxH3Model(options.model) && !isWan3Video && !isHappywanVideo && !isPixverseVideo) {
         projectConfig.guidance = guidance;
       }
       if (cliSet.sampler && isMiniMaxH3TurboModel(options.model)) {
         projectConfig.sampler = options.sampler;
-      } else if (modelDefaults?.sampler && !isMiniMaxH3Model(options.model) && !isWan3Video && !isHappywanVideo) {
+      } else if (modelDefaults?.sampler && !isMiniMaxH3Model(options.model) && !isWan3Video && !isHappywanVideo && !isPixverseVideo) {
         projectConfig.sampler = modelDefaults.sampler;
       }
-      if (modelDefaults?.scheduler && !isMiniMaxH3Model(options.model) && !isWan3Video && !isHappywanVideo) {
+      if (modelDefaults?.scheduler && !isMiniMaxH3Model(options.model) && !isWan3Video && !isHappywanVideo && !isPixverseVideo) {
         projectConfig.scheduler = modelDefaults.scheduler;
       }
-      if (modelDefaults?.shift !== null && modelDefaults?.shift !== undefined && !isMiniMaxH3Model(options.model) && !isWan3Video && !isHappywanVideo) {
+      if (modelDefaults?.shift !== null && modelDefaults?.shift !== undefined && !isMiniMaxH3Model(options.model) && !isWan3Video && !isHappywanVideo && !isPixverseVideo) {
         projectConfig.shift = modelDefaults.shift;
       }
       if (isMiniMaxH3ControlModel(options.model)) {

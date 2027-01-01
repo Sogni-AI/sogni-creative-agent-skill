@@ -35,7 +35,7 @@ import {
 } from './media-utilities.mjs';
 import { SAM3_VIDEO_MODEL_ID, videoSegmentationConfig } from './sam-video-segmentation.mjs';
 import {
-  QUOTE_UNAVAILABLE, buildQuoteResult, chargeFromProjectRecords, quoteUnavailableError
+  QUOTE_UNAVAILABLE, buildQuoteResult, chargeFromProjectRecords, quotePricing, quoteUnavailableError
 } from './render-accounting.mjs';
 import { attachProgressEvents, createProgressEventWriter } from './progress-events.mjs';
 import { MING_LAYER_MODEL_ID, readLayerOptions, runLayerDecomposition } from './ming-image-layers.mjs';
@@ -8368,9 +8368,16 @@ if (options.music) {
     const tier = cliSet.targetResolution || targetResolutionFromPrompt ? options.targetResolution : undefined;
     const ratio = cliSet.videoRatio ? options.wan3Ratio : aspectRatioFromPrompt;
     if (hasExplicitVideoCanvas) {
-      options._pixverseRatio = Object.keys(PIXVERSE_DIMENSION_BUCKETS).find(key =>
-        (!ratio || ratio === key) && Object.entries(PIXVERSE_DIMENSION_BUCKETS[key]).some(([resolution, [w, h]]) =>
-          (tier === undefined || Number(resolution) === tier) && w === options.width && h === options.height));
+      // Socket infers the ratio after clamping each side. Preserve the input
+      // pixels (including 2940x1260) wherever the wrapper can carry them.
+      const clampSide = side => Math.min(2880, Math.max(432, side));
+      const width = clampSide(options.width);
+      const height = clampSide(options.height);
+      const key = ratio || nearestVideoRatio(width, height, PIXVERSE_DIMENSION_BUCKETS);
+      if (PIXVERSE_DIMENSION_BUCKETS[key]?.[tier ?? 720]) options._pixverseRatio = key;
+      const limits = getWrapperVideoDimensionRules?.(options.model);
+      if (options.width < limits?.minDimension || options.width > limits?.maxDimension) options.width = width;
+      if (options.height < limits?.minDimension || options.height > limits?.maxDimension) options.height = height;
     } else {
       const frame = options.videoWorkflow === 'i2v' && options.refImage && !isHttpUrl(options.refImage) && existsSync(options.refImage)
         ? getImageDimensionsFromBuffer(readFileSync(options.refImage)) : null;
@@ -8382,7 +8389,7 @@ if (options.music) {
       }
     }
     if (!options._pixverseRatio) {
-      fatalCliError('PixVerse V7 requires an exact canvas at 480p, 720p, 1080p or 2K and a fixed ratio of 21:9, 16:9, 3:2, 4:3, 1:1, 3:4, 2:3 or 9:16.', { code: 'INVALID_ARGUMENT' });
+      fatalCliError('PixVerse V7 supports 480p, 720p, 1080p or 2K and a fixed ratio of 21:9, 16:9, 3:2, 4:3, 1:1, 3:4, 2:3 or 9:16.', { code: 'INVALID_ARGUMENT' });
     }
     if (!cliSet.fps) options.fps = 24;
   } else if (isWan3Canvas && !hasExplicitVideoCanvas) {
@@ -8780,7 +8787,12 @@ const wan3HasMediaInput = isWan3ModelLocal(options.model) && Boolean(
   || options.wan3ReferenceFileUrl
   || options.wan3ReferenceLinkUrl
 );
-if (!options.prompt && !options.seedAudio && !options.decomposeImage && !options.projectLookup && !options.seedanceFinalize && !wan3HasMediaInput && !options.segmentImage && !options.segmentVideo && !options.imageTo3d && !options.removeBackground && !options.upscaleImage && !options.upscaleVideo && !options.apiChat && !apiWorkflowUtilityAction && !apiWorkflowStartAction && !apiModelUtilityAction && !liveModelUtilityAction && !loraCatalogUtilityAction && !apiReplayUtilityAction && !contractUtilityAction && !storyboardPlanUtilityAction && !options.estimateVideoCost && !options.multiAngle && !options.showBalance && !options.showVersion && !options.doctor && !options.extractLastFrame && !options.extractFirstFrame && !options.extractFrameAt && !options.trimVideo && !options.verifyVideo && !options.concatVideos && !options.sourceReelDir && !options.remixAudio && !options.listMedia && !options.memoryAction && !options.personalityAction && !personaUtilityAction) {
+const pixverseAudioOnlyFusion = options.video && options.model === 'pixverse-v7'
+  && (options.refAudio || options.refAudios.length)
+  && !options.refImage && !options.refImageEnd && !options.contextImages.length
+  && !options.refVideo && !options.refVideos.length;
+if (pixverseAudioOnlyFusion) options.prompt ??= '';
+if (!options.prompt && !options.seedAudio && !options.decomposeImage && !options.projectLookup && !options.seedanceFinalize && !wan3HasMediaInput && !pixverseAudioOnlyFusion && !options.segmentImage && !options.segmentVideo && !options.imageTo3d && !options.removeBackground && !options.upscaleImage && !options.upscaleVideo && !options.apiChat && !apiWorkflowUtilityAction && !apiWorkflowStartAction && !apiModelUtilityAction && !liveModelUtilityAction && !loraCatalogUtilityAction && !apiReplayUtilityAction && !contractUtilityAction && !storyboardPlanUtilityAction && !options.estimateVideoCost && !options.multiAngle && !options.showBalance && !options.showVersion && !options.doctor && !options.extractLastFrame && !options.extractFirstFrame && !options.extractFrameAt && !options.trimVideo && !options.verifyVideo && !options.concatVideos && !options.sourceReelDir && !options.remixAudio && !options.listMedia && !options.memoryAction && !options.personalityAction && !personaUtilityAction) {
   fatalCliError('No prompt provided. Use --help for usage.', { code: 'INVALID_ARGUMENT' });
 }
 
@@ -9484,12 +9496,15 @@ if (options.video) {
     if (options.apiNegativePrompt || options.apiExpandPrompt) refuse('does not support --negative-prompt or --expand-prompt.');
     if (Array.from(options.prompt || '').length > 20000) refuse('accepts at most 20,000 prompt characters.');
     if (options.fps !== 24) refuse('is fixed at 24 fps.');
+    const { min, max } = videoDurationLimitsLikeWrapper(options.model);
+    if (!Number.isInteger(options.duration) || options.duration < min || options.duration > max) refuse('requires 3-60 whole seconds at 24 fps.');
     if (options.frames) {
-      const seconds = (options.frames - 1) / 24;
-      if (cliSet.duration && options.duration !== seconds) refuse('requires --frames to match --duration at 24 fps plus one frame.');
-      options.duration = seconds;
+      // Socket gives frames precedence and rounds to the nearest allowed second.
+      const seconds = Math.round(options.frames / options.fps);
+      options.duration = Math.min(max, Math.max(min, seconds));
+      // The wrapper rejects out-of-range lengths before Socket can clamp them.
+      if (seconds !== options.duration) options.frames = options.duration * options.fps;
     }
-    if (!Number.isInteger(options.duration) || options.duration < 3 || options.duration > 60) refuse('requires 3-60 whole seconds at 24 fps (73-1441 frames in steps of 24).');
   } else if (isHappywanVideo) {
     const looseImages = (options.refImage && options.videoWorkflow !== 'i2v' ? 1 : 0)
       + options.contextImages.length;
@@ -13815,25 +13830,36 @@ function withMediaExtension(filename, extension) {
 }
 
 // The media duration ffprobe reports in seconds, or undefined when it reports none.
-async function probeMediaDurationSeconds(filePath, label) {
-  const { result, probe } = await probeMediaFile(filePath, { label, entries: ['format=duration'] });
+async function probeMediaDurationSeconds(filePath, label, streamSelector) {
+  const { result, probe } = await probeMediaFile(filePath, {
+    label,
+    entries: streamSelector ? ['stream=duration', 'format=duration'] : ['format=duration'],
+    args: streamSelector ? ['-select_streams', streamSelector] : []
+  });
   if (result.error || result.status !== 0) return undefined;
+  if (streamSelector) {
+    // The API uses the container only when the selected track exists but has no duration.
+    const stream = probe?.streams?.[0];
+    if (!stream) return undefined;
+    const seconds = Number(stream.duration);
+    if (Number.isFinite(seconds) && seconds > 0) return seconds;
+  }
   const raw = probe?.format?.duration;
   const parsed = raw === undefined || raw === null || raw === '' ? Number.NaN : Number(raw);
-  return Number.isFinite(parsed) && parsed >= 0 ? parsed : undefined;
+  return Number.isFinite(parsed) && (streamSelector ? parsed > 0 : parsed >= 0) ? parsed : undefined;
 }
 
-async function probeLocalMediaDurationSeconds(pathOrUrl) {
+async function probeLocalMediaDurationSeconds(pathOrUrl, streamSelector) {
   if (isHttpUrl(pathOrUrl)) return undefined;
-  return probeMediaDurationSeconds(pathOrUrl, pathOrUrl);
+  return probeMediaDurationSeconds(pathOrUrl, pathOrUrl, streamSelector);
 }
 
-async function probeMediaBufferDurationSeconds(buffer, filename) {
+async function probeMediaBufferDurationSeconds(buffer, filename, streamSelector) {
   const tempDir = createTrackedTempDir('sogni-wan3-probe-');
   const inputPath = mediaTempInputPath(tempDir, filename, '.media');
   try {
     writeFileSync(inputPath, Buffer.from(buffer));
-    return await probeMediaDurationSeconds(inputPath, filename);
+    return await probeMediaDurationSeconds(inputPath, filename, streamSelector);
   } finally {
     try { if (existsSync(inputPath)) unlinkSync(inputPath); } catch {}
     try { rmdirSync(tempDir); } catch {}
@@ -13850,8 +13876,9 @@ async function inspectWan3ReferenceMedia(source, kind) {
   if (cached) return cached;
   const buffer = await fetchMediaBuffer(source);
   const filename = mediaFilenameFromSource(source, `wan3-reference-${kind}`);
-  const duration = await probeLocalMediaDurationSeconds(source)
-    ?? await probeMediaBufferDurationSeconds(buffer, filename);
+  const selector = options.model === 'pixverse-v7' ? (kind === 'video' ? 'v:0' : 'a:0') : undefined;
+  const duration = await probeLocalMediaDurationSeconds(source, selector)
+    ?? await probeMediaBufferDurationSeconds(buffer, filename, selector);
   if (!Number.isFinite(duration)) {
     const modelLabel = options.model === 'pixverse-v7' ? 'PixVerse V7' : isHappywanModelLocal(options.model) ? 'HappyWan' : 'Wan 3';
     const error = new Error(`Unable to read the duration of ${modelLabel} ${kind} reference "${source}".`);
@@ -13930,15 +13957,16 @@ async function prepareWan3ReferenceMediaPlan() {
   wan3ReferenceVideoDurationSeconds = totalVideoDuration;
 }
 
-// Editing follows the selected reference window. Keep the SDK request and
-// pricing untouched and use the measured target only for user-facing reports.
+// PixVerse reports rounded output seconds. HappyWan edits follow the reference window.
 function reportedVideoDuration(fallback) {
+  if (options.model === 'pixverse-v7') return options.duration;
   return isHappywanModelLocal(options.model) && options.referenceTaskType === 'edit' && wan3ReferenceVideoDurationSeconds > 0
     ? wan3ReferenceVideoDurationSeconds
     : fallback;
 }
 
 async function preparePixverseReferenceMediaPlan() {
+  const tolerance = 0.001; // API reference duration tolerance, in seconds.
   for (const [kind, sources] of [
     ['video', [options.refVideo, ...options.refVideos]],
     ['audio', [options.refAudio, ...options.refAudios]]
@@ -13947,13 +13975,13 @@ async function preparePixverseReferenceMediaPlan() {
     for (const source of sources.filter(Boolean)) {
       const { duration } = await inspectWan3ReferenceMedia(source, kind);
       total += duration;
-      if (duration < 3 || duration > 30 || total > 30) {
+      if (duration < 3 - tolerance || duration > 30 + tolerance || total > 30 + tolerance) {
         fatalCliError(`PixVerse V7 ${kind} references must be 3-30 seconds each and at most 30 seconds combined.`, {
           code: 'INVALID_ARGUMENT', details: { duration, total }
         });
       }
     }
-    if (kind === 'video') wan3ReferenceVideoDurationSeconds = Math.ceil(total);
+    if (kind === 'video') wan3ReferenceVideoDurationSeconds = Math.ceil(Math.min(30, total));
   }
 }
 
@@ -17382,6 +17410,10 @@ async function buildVideoEstimateParams({ tokenType, steps }) {
     ...seedanceFinalResolutionOptions()
   };
 
+  // Otherwise the wrapper derives seconds from (frames - 1), one second short
+  // at half-second boundaries. The SDK sends the original frame count to Socket.
+  if (isPixverseVideo && options.frames) params.duration = options.duration;
+
   if ((isSeedanceVideo || isWan3Video || isHappywanVideo || isPixverseVideo || isMiniMaxH3R2v) && videoSources.length > 0) {
     params.hasVideoInput = true;
     params.referenceVideoUrls = videoSources.filter(isHttpsUrl);
@@ -17446,6 +17478,7 @@ async function ensureSufficientVideoBalance(client, log) {
   }
   const tokenType = options.tokenType || 'spark';
   const tokenLabel = tokenType.toUpperCase();
+  const isPixverse = options.model === 'pixverse-v7';
   let balance;
   try {
     balance = await client.getBalance();
@@ -17453,11 +17486,15 @@ async function ensureSufficientVideoBalance(client, log) {
     if (!options.quiet) {
       log(`Warning: Could not fetch balance (${err?.message || 'error'})`);
     }
-    return;
+    if (!isPixverse) return;
   }
-  const available = tokenType === 'sogni' ? balance.sogni : balance.spark;
-  if (!Number.isFinite(available)) return;
-  if (available <= 0) {
+  if (isPixverse) balance ??= {};
+  let available = tokenType === 'sogni' ? balance.sogni : balance.spark;
+  if (isPixverse && Number.isFinite(balance?.premiumSpark)) {
+    available = Number.isFinite(available) ? Math.min(available, balance.premiumSpark) : balance.premiumSpark;
+  }
+  if (!isPixverse && !Number.isFinite(available)) return;
+  if (Number.isFinite(available) && available <= 0) {
     throw buildBalanceError(
       `Insufficient ${tokenLabel} balance (have ${formatTokenValue(available)}).`,
       { tokenType, available }
@@ -17472,13 +17509,29 @@ async function ensureSufficientVideoBalance(client, log) {
   try {
     estimate = await client.estimateVideoCost(await buildVideoEstimateParams({ tokenType, steps }));
   } catch (err) {
+    if (isPixverse) {
+      throw quoteUnavailableError(`PixVerse V7 render not submitted. Could not estimate video cost: ${cliErrorMessage(err)}`, { cause: err });
+    }
     if (!options.quiet) {
       log(`Warning: Could not estimate video cost (${err?.message || 'error'})`);
     }
     return;
   }
   scaleDefaultVideoTimeoutFromEstimate(estimate, log);
-  const required = parseCostEstimate(estimate, tokenType);
+  let required;
+  if (isPixverse) {
+    const subscription = await fetchSubscriptionSnapshot(client, log);
+    const { price, plan, payable } = quotePricing({ estimate, partnerModel: true, subscription });
+    const spark = typeof estimate?.spark === 'string' ? Number(estimate.spark) : estimate?.spark;
+    if (!(payable.spark > 0) || spark !== price.spark) {
+      throw quoteUnavailableError('PixVerse V7 render not submitted. The estimate had no valid Spark price.');
+    }
+    // Only Socket can decide affordability if the member discount or balance is unknown.
+    if (!plan || !Number.isFinite(available)) return;
+    required = payable.spark;
+  } else {
+    required = parseCostEstimate(estimate, tokenType);
+  }
   if (Number.isFinite(required) && available < required) {
     throw buildBalanceError(
       `Insufficient ${tokenLabel} balance for video render (need ~${formatTokenValue(required)}, ` +

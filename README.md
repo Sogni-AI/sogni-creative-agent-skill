@@ -759,6 +759,7 @@ Run `sogni-agent --help` for the full CLI. Below are the options and tables most
 | `--remove-background <image>`, `--matte` | BiRefNet transparent PNG or soft mask |
 | `--ref`, `-c`, `--ref-audio`, `--ref-video` | Frame/loose image/audio/video references; audio/video repeat for H3 r2v and Seedance loose refs |
 | `--keyframe <image>@<sec>` | MiniMax H3 keyframe: pin an image at that time strictly inside the clip, in addition to `--ref`/`--ref-end`; repeat for up to 8 (H3 i2v/flf2v, FastH3 Sound to Video, Ref2VA) |
+| `--forecast-cache <mode>` | MiniMax H3 Standard and Control: `off` (default), `conservative` or `standard`. Renders finish sooner, and `standard` takes 25% off the base price of Standard and 40% off Control. Two-stage, reference and extra keyframe charges stay the same |
 | `--audio-start <sec>` | Where the `--ref-audio` window begins; on FastH3 audio-to-video the window is the clip length (no `--audio-duration`) |
 | `--target-resolution <px>` | Target the short side, preserving aspect ratio; on MiniMax H3 FastH3 and Ref2VA Two-Stage, the delivered size `720`, `1080`, or `2K` (default 2K) |
 | `--workflow <type>` | Force `t2v`, `i2v`, `r2v`, `s2v`, `ia2v`, `a2v`, `v2v`, or animate workflows |

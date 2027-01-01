@@ -11229,6 +11229,60 @@ test('--keyframe quotes pass keyframeCount to the video estimate', () => {
   assert.equal('keyframeCount' in JSON.parse(without.stdout.trim()), false);
 });
 
+test('--forecast-cache reaches the quote and the render, and is absent unless asked for', () => {
+  const args = ['--json', '--video', '-m', 'minimax-h3-t2v', '--duration', '8'];
+  const quoted = runCli([...args, '--forecast-cache', 'standard', '--estimate-video-cost', 'A cyclist crosses the bridge.']);
+  assert.equal(quoted.exitCode, 0, quoted.stderr);
+  assert.equal(quoted.state.lastEstimateVideoCost.forecastCache, 'standard');
+  assert.equal(JSON.parse(quoted.stdout.trim()).forecastCache, 'standard');
+
+  const rendered = runCli([...args, '--forecast-cache', 'conservative', 'A cyclist crosses the bridge.']);
+  assert.equal(rendered.exitCode, 0, rendered.stderr);
+  assert.equal(rendered.state.lastVideoProject.forecastCache, 'conservative');
+
+  const plain = runCli([...args, 'A cyclist crosses the bridge.']);
+  assert.equal(plain.exitCode, 0, plain.stderr);
+  assert.equal('forecastCache' in plain.state.lastVideoProject, false);
+});
+
+test('--forecast-cache is refused where it cannot apply', () => {
+  for (const [args, pattern] of [
+    [['--video', '-m', 'minimax-h3-fasth3-t2v-turbo', '--forecast-cache', 'standard'], /MiniMax H3 Standard and MiniMax H3 Control videos only/],
+    [['--forecast-cache', 'standard'], /MiniMax H3 Standard and MiniMax H3 Control videos only/],
+    [['--video', '-m', 'minimax-h3-t2v', '--forecast-cache', 'heavy'], /must be off, conservative or standard/]
+  ]) {
+    const result = runCli(['--json', ...args, 'A cyclist crosses the bridge.']);
+    assert.notEqual(result.exitCode, 0, args.join(' '));
+    assert.match(result.stdout + result.stderr, pattern);
+  }
+});
+
+test('quotes count active LoRAs, and a LoRA at strength 0 is free', () => {
+  const quote = (extra) => runCli(['--json', '--quote', '-m', 'krea2_turbo_fp8_scaled', ...extra, 'A red kite.']);
+  for (const [extra, expected] of [
+    [['--loras', 'krea2-a,krea2-b'], 2],
+    [['--loras', 'krea2-a,krea2-b', '--lora-strengths', '1,0'], 1],
+    [[], undefined]
+  ]) {
+    const result = quote(extra);
+    assert.equal(result.exitCode, 0, result.stderr);
+    assert.equal(result.state.lastEstimateImageCost.loraCount, expected, extra.join(' '));
+  }
+  const morph = runCli(['--json', '--video', '-m', 'ltx23-22b-fp8_i2v_distilled', '--ref', SCREENSHOT_FIXTURE,
+    '--ref-end', SCREENSHOT_FIXTURE, '--duration', '5', '--estimate-video-cost', 'She turns to the window.']);
+  assert.equal(morph.exitCode, 0, morph.stderr);
+  assert.equal(morph.state.lastEstimateVideoCost.loraCount, 1);
+
+  // A LoRA the request names replaces the automatic one, in the render and in the quote.
+  const named = ['--json', '--video', '-m', 'ltx23-22b-fp8_i2v_dev', '--no-filter', '--lora', 'dr34ml4y-v3',
+    '--ref', SCREENSHOT_FIXTURE, '--ref-end', SCREENSHOT_FIXTURE, '--duration', '5'];
+  const namedQuote = runCli([...named, '--estimate-video-cost', 'She turns to the window.']);
+  assert.equal(namedQuote.exitCode, 0, namedQuote.stderr);
+  const namedRender = runCli([...named, 'She turns to the window.']);
+  assert.equal(namedRender.exitCode, 0, namedRender.stderr);
+  assert.equal(namedQuote.state.lastEstimateVideoCost.loraCount, namedRender.state.lastVideoProject.loras.length);
+});
+
 test('--keyframe changes the prompt-hash seed only when keyframes are present', () => {
   const args = ['--video', '-m', 'minimax-h3-fasth3-i2v-turbo', '--ref', SCREENSHOT_FIXTURE, '--duration', '8', 'A cyclist.'];
   const plain = runCli(args);

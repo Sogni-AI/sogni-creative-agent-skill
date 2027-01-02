@@ -6,7 +6,7 @@
 - Photo restoration recipes now use FLUX 3 Image Klein, which repairs tears and scratches and keeps the photo's own shape and size.
 - Hosted chat (`--api-chat` and `--durable-chat`) uses Qwen 4 by default under its current name. The server already ran the old default, Qwen 3.6, as Qwen 4. A model you chose yourself stays.
 - Help and docs no longer list LTX-2.5 Dev, which the network does not run, or LTX-2.3 10Eros, which was retired in December. Use LTX-2.5 (`-m ltx25`) or MiniMax H3 instead.
-- Use Sogni SDK 5.120.0 and intelligence-client 4.54.0.
+- Use Sogni SDK 5.120.0 and intelligence-client 4.54.1.
 
 ## [3.84.0] - 2026-12-30
 
